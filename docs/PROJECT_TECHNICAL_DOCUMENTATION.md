@@ -13,32 +13,9 @@ The system is intended to help support teams understand incoming tickets, identi
 
 ### 2.1 High-level architecture
 
-```mermaid
-flowchart TB
-    U[Support agent / user] --> FE[React + Vite frontend]
-    FE --> API[FastAPI application]
-    API --> SVC[Ticket service]
-    SVC --> CLS[Classification pipeline]
-    SVC --> PRI[Priority analysis]
-    SVC --> SEN[Sentiment analysis]
-    SVC --> SUM[Ticket summarization]
-    CLS --> BART[BART zero-shot classifier]
-    CLS --> GEM[Gemini classification]
-    CLS --> KB[Knowledge Base retrieval]
-    CLS --> TEAM[Gemini team recommender]
-    KB --> EMB[MiniLM sentence embeddings]
-    KB --> PG[(PostgreSQL + pgvector)]
-    PRI --> GEX[Gemini impact-signal extraction]
-    GEX --> RULES[Deterministic priority engine]
-    TEAM --> GEM
-    SUM --> GEM
-    SEN --> SM[Horizon Labs sentiment model]
-    SVC --> STORE[(submitted_tickets)]
-    API --> CONF[(classification_confirmations)]
-    API --> FE
-```
+See [Architecture Diagrams](architecture/ARCHITECTURE_DIAGRAMS.md) for the canonical, source-checked system context, processing sequence, classification and human-review flow, knowledge-base retrieval, priority, persistence, and API routing diagrams.
 
-The diagram is a logical view of the main processing components. It does not imply that every component is a separate deployable service: the AI engine and FastAPI backend run as application modules.
+The application is a modular monolith for the current implementation: React communicates with one FastAPI application; backend services call AI-engine Python modules in-process; those modules use local transformer runtimes, the external Gemini API, and PostgreSQL/pgvector. These modules are not independently deployed microservices.
 
 ### 2.2 Main repository areas
 
