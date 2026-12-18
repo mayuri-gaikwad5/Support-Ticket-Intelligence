@@ -61,8 +61,17 @@ data/processed/*
 *.npz
 *.faiss
 *.index
-models/
+
+# Downloaded model directories
+/models/
+
+# Allow sentiment model source package
+!ai_engine/sentiment/models/
+!ai_engine/sentiment/models/**
+
+# Generated artifacts
 artifacts/
+
 # Archived old dataset and experiments
 /archive/
 
@@ -81,3 +90,6 @@ backend/backup_before_refactor/
 
 # Frontend backup files
 *.backup.*
+# Never track Python bytecode or cache directories
+**/__pycache__/
+*.py[cod]
