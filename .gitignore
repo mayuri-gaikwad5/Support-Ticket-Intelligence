@@ -1,0 +1,83 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+frontend/build/
+*.log
+npm-debug.log*
+
+# Build outputs
+dist/
+build/
+
+# Temporary / OS / editor
+*.tmp
+*.temp
+*.bak
+*.swp
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# Datasets (keep folder structure only)
+data/raw/**/*.csv
+data/interim/*
+data/processed/*
+!data/raw/**/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+
+# Model artifacts / large files
+*.pkl
+*.joblib
+*.h5
+*.pt
+*.pth
+*.onnx
+*.npy
+*.npz
+*.faiss
+*.index
+models/
+artifacts/
+# Archived old dataset and experiments
+/archive/
+
+# Database backups and generated ticket exports
+backups/
+exported_test_tickets.csv
+test_bulk_upload.csv
+
+# Historical knowledge-base backups
+data/knowledge_base/*backup*.csv
+data/knowledge_base/knowledge_base_before_*.csv
+
+# Old source-code backups
+backend/backup_before_refactor/
+*.backup
+
+# Frontend backup files
+*.backup.*

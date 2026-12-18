@@ -1,0 +1,63 @@
+
+/* Dashboard search and filters */
+
+.dashboard-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 18px 0 12px;
+}
+
+.dashboard-filter-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.dashboard-filter-grid label span {
+  color: #475467;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dashboard-filter-grid select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border: 1px solid #d9e0ea;
+  border-radius: 8px;
+  background: #fff;
+  color: #344054;
+  font: inherit;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-filter-grid select:focus {
+  border-color: #4263eb;
+  box-shadow: 0 0 0 3px rgba(66, 99, 235, 0.12);
+}
+
+.bi-dashboard .content-panel > .muted-text {
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.bi-dashboard .panel-heading .text-button {
+  white-space: nowrap;
+}
+
+@media (max-width: 768px) {
+  .dashboard-filter-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (min-width: 769px) and (max-width: 1050px) {
+  .dashboard-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

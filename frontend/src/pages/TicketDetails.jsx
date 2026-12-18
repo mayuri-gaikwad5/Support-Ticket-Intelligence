@@ -1,0 +1,685 @@
+﻿
+import React, { useEffect, useState } from "react";
+import { apiPatch, apiPost } from "../services/api";
+
+const CATEGORIES = [
+  "Technical Issue",
+  "Payment / Billing",
+  "Account / Authentication",
+  "Application Performance",
+  "Data / Reporting Issue",
+  "General Inquiry",
+  "Feature Request",
+  "Other",
+];
+
+const SIGNAL_OPTIONS = {
+  security: ["Yes", "Suspected", "No", "Unknown"],
+  scope: ["Organization-wide", "Multiple users", "Individual", "Unknown"],
+  severity: ["Total outage", "Degraded", "Minor", "Unknown"],
+  business_impact: ["Critical", "Important", "Non-critical", "None", "Unknown"],
+  workaround: ["Available", "Unavailable", "Unknown"],
+};
+
+const DEFAULT_SIGNALS = {
+  security: "Unknown",
+  scope: "Unknown",
+  severity: "Unknown",
+  business_impact: "Unknown",
+  workaround: "Unknown",
+};
+
+function formatSimilarity(score) {
+  if (score == null) return "N/A";
+  return `${(Number(score) * 100).toFixed(1)}% match`;
+}
+
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+export default function TicketDetails({ ticket, onBack }) {
+  const [status, setStatus] = useState(ticket?.ticket_status || "Open");
+  const [acceptedResolutions, setAcceptedResolutions] = useState(
+    ticket?.accepted_resolutions || []
+  );
+
+  const [confirmedCategory, setConfirmedCategory] = useState(
+    ticket?.confirmed_primary_category ||
+      ticket?.gemini_primary_category ||
+      ticket?.bart_primary_category ||
+      ""
+  );
+
+  const [secondaryCategories, setSecondaryCategories] = useState(
+    asArray(ticket?.confirmed_secondary_categories)
+  );
+
+  const [classificationStatus, setClassificationStatus] = useState(
+    ticket?.classification_status || "Pending"
+  );
+
+  const [recommendation, setRecommendation] = useState(
+    ticket?.team_recommendation || {}
+  );
+
+  const [recommendationFeedback, setRecommendationFeedback] = useState("");
+  const [recommendationStatus, setRecommendationStatus] = useState(
+    ticket?.team_recommendation ? "available" : "unknown"
+  );
+
+  const [signals, setSignals] = useState({
+    ...DEFAULT_SIGNALS,
+    ...(ticket?.confirmed_priority_signals ||
+      ticket?.priority_signals ||
+      {}),
+  });
+
+  const [priority, setPriority] = useState(ticket?.priority || "");
+  const [priorityStatus, setPriorityStatus] = useState(
+    ticket?.priority_status || "Pending"
+  );
+
+  const [savingStatus, setSavingStatus] = useState(false);
+  const [savingResolution, setSavingResolution] = useState(null);
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [savingPriority, setSavingPriority] = useState(false);
+  const [categoryFeedback, setCategoryFeedback] = useState("");
+  const [priorityFeedback, setPriorityFeedback] = useState("");
+
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setStatus(ticket?.ticket_status || "Open");
+    setAcceptedResolutions(ticket?.accepted_resolutions || []);
+
+    setConfirmedCategory(
+      ticket?.confirmed_primary_category ||
+        ticket?.gemini_primary_category ||
+        ticket?.bart_primary_category ||
+        ""
+    );
+
+    setSecondaryCategories(
+      asArray(ticket?.confirmed_secondary_categories)
+    );
+
+    setClassificationStatus(ticket?.classification_status || "Pending");
+    setRecommendation(ticket?.team_recommendation || {});
+    setRecommendationFeedback("");
+    setRecommendationStatus(
+      ticket?.team_recommendation ? "available" : "unknown"
+    );
+
+    setSignals({
+      ...DEFAULT_SIGNALS,
+      ...(ticket?.confirmed_priority_signals ||
+        ticket?.priority_signals ||
+        {}),
+    });
+
+    setPriority(ticket?.priority || "");
+    setPriorityStatus(ticket?.priority_status || "Pending");
+
+    setCategoryFeedback("");
+    setPriorityFeedback("");
+    setMessage("");
+    setError("");
+  }, [ticket]);
+
+  if (!ticket) {
+    return (
+      <section className="content-panel empty-state">
+        Select a ticket to view details.
+      </section>
+    );
+  }
+
+  const category = confirmedCategory || "Pending";
+  const team = recommendation?.primary_team || "Not available";
+  const additionalTeams = asArray(recommendation?.recommended_teams);
+
+  const similarIssues = Array.isArray(ticket.similar_tickets)
+    ? ticket.similar_tickets
+    : [];
+
+  const updateStatus = async (newStatus) => {
+    setSavingStatus(true);
+    setError("");
+    setMessage("");
+
+    try {
+      await apiPatch(`/tickets/${ticket.ticket_id}/status`, {
+        status: newStatus,
+      });
+
+      setStatus(newStatus);
+      setMessage("Ticket status updated successfully.");
+    } catch (err) {
+      setError(err.message || "Could not update ticket status.");
+    } finally {
+      setSavingStatus(false);
+    }
+  };
+
+  const toggleSecondaryCategory = (value) => {
+    setSecondaryCategories((current) =>
+      current.includes(value)
+        ? current.filter((item) => item !== value)
+        : [...current, value]
+    );
+  };
+
+  const confirmCategory = async () => {
+    if (!confirmedCategory) {
+      setError("Please select a primary category.");
+      return;
+    }
+
+    setSavingCategory(true);
+    setCategoryFeedback("");
+    setRecommendationFeedback("");
+    setError("");
+    setMessage("");
+
+    try {
+      const selectedSecondary = secondaryCategories.filter(
+        (item) => item !== confirmedCategory
+      );
+
+      const response = await apiPost(
+        `/tickets/${ticket.ticket_id}/confirm-classification`,
+        {
+          confirmed_primary_category: confirmedCategory,
+          confirmed_secondary_categories: selectedSecondary,
+        }
+      );
+
+      setConfirmedCategory(response.confirmed_primary_category);
+      setSecondaryCategories(
+        asArray(response.confirmed_secondary_categories)
+      );
+      setClassificationStatus("confirmed");
+
+      if (response.team_recommendation) {
+        setRecommendation(response.team_recommendation);
+      } else {
+        setRecommendation({});
+      }
+
+      const currentRecommendationStatus =
+        response.team_recommendation_status || "unknown";
+
+      setRecommendationStatus(currentRecommendationStatus);
+
+      setCategoryFeedback(
+        response.message || "Category confirmation saved successfully!"
+      );
+
+      if (currentRecommendationStatus !== "available") {
+        setRecommendationFeedback(
+          response.team_recommendation_message ||
+            "The team recommendation could not be generated. Your category confirmation has been saved."
+        );
+      }
+    } catch (err) {
+      setError(err.message || "Could not save category confirmation.");
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
+  const updateSignal = (key, value) => {
+    setSignals((current) => ({
+      ...current,
+      [key]: value,
+    }));
+  };
+
+  const confirmPriority = async () => {
+    setSavingPriority(true);
+    setPriorityFeedback("");
+    setError("");
+    setMessage("");
+
+    try {
+      const response = await apiPost(
+        `/tickets/${ticket.ticket_id}/confirm-priority`,
+        { signals }
+      );
+
+      setPriority(response.priority || "");
+      setPriorityStatus(response.status || "Review");
+      setSignals(response.confirmed_signals || signals);
+
+      setPriorityFeedback(
+        `Priority saved successfully! Calculated priority: ${
+          response.priority || "Requires review"
+        }.`
+      );
+    } catch (err) {
+      setError(err.message || "Could not save priority confirmation.");
+    } finally {
+      setSavingPriority(false);
+    }
+  };
+
+  const acceptResolution = async (item) => {
+    setSavingResolution(item.issue_id);
+    setError("");
+    setMessage("");
+
+    const resolution = {
+      issue_id: item.issue_id,
+      issue_title: item.issue_title,
+      category: item.category,
+      resolution_steps: item.resolution_steps,
+      similarity_score: item.similarity_score,
+      application: item.application,
+    };
+
+    try {
+      const response = await apiPost(
+        `/tickets/${ticket.ticket_id}/accepted-resolutions`,
+        { resolution }
+      );
+
+      setAcceptedResolutions(
+        response.accepted_resolutions || [
+          ...acceptedResolutions,
+          resolution,
+        ]
+      );
+
+      setMessage("Resolution accepted and saved successfully.");
+    } catch (err) {
+      setError(err.message || "Could not save accepted resolution.");
+    } finally {
+      setSavingResolution(null);
+    }
+  };
+
+  const isAccepted = (item) =>
+    acceptedResolutions.some(
+      (accepted) => accepted.issue_id === item.issue_id
+    );
+
+  return (
+    <section className="ticket-details-page">
+      <div className="page-heading">
+        <div>
+          <span className="eyebrow">TICKET DETAILS</span>
+          <h1>{ticket.ticket_title || "Support Request"}</h1>
+          <p className="ticket-id">{ticket.ticket_id}</p>
+        </div>
+
+        <button className="secondary-button" onClick={onBack}>
+          Back to Tickets
+        </button>
+      </div>
+
+      {error && <div className="error-message">{error}</div>}
+      {message && <div className="success-message">{message}</div>}
+
+      <div className="details-grid">
+        <section className="content-panel">
+          <span className="eyebrow">CUSTOMER REQUEST</span>
+          <h2>Ticket Information</h2>
+
+          <div className="detail-row">
+            <span>Customer</span>
+            <strong>{ticket.customer_name || "Not provided"}</strong>
+          </div>
+
+          <div className="detail-row">
+            <span>Email</span>
+            <strong>{ticket.customer_email || "Not provided"}</strong>
+          </div>
+
+          <div className="detail-row status-management-row">
+            <span>Ticket Status</span>
+            <select
+              value={status}
+              onChange={(e) => updateStatus(e.target.value)}
+              disabled={savingStatus}
+              className="ticket-status-select"
+            >
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+
+          <div className="detail-row">
+            <span>Submitted</span>
+            <strong>
+              {ticket.created_at
+                ? new Date(ticket.created_at).toLocaleString()
+                : "Not available"}
+            </strong>
+          </div>
+
+          <div className="detail-description">
+            <h3>Description</h3>
+            <p>{ticket.ticket_description || "No description available."}</p>
+          </div>
+        </section>
+
+        <section className="content-panel">
+          <span className="eyebrow">AI ANALYSIS</span>
+          <h2>Analysis Overview</h2>
+
+          <div className="detail-row">
+            <span>Category</span>
+            <strong>{category}</strong>
+          </div>
+
+          <div className="detail-row">
+            <span>Classification</span>
+            <strong>{classificationStatus}</strong>
+          </div>
+
+          <div className="detail-row">
+            <span>Priority</span>
+            <strong>{priority || "Requires review"}</strong>
+          </div>
+
+          <div className="detail-row">
+            <span>Priority status</span>
+            <strong>{priorityStatus}</strong>
+          </div>
+
+          <div className="detail-row">
+            <span>Sentiment</span>
+            <strong>{ticket.sentiment || "Pending"}</strong>
+          </div>
+
+          <div className="detail-row">
+            <span>Primary Team</span>
+            <strong>{team}</strong>
+          </div>
+
+          {recommendationFeedback && (
+            <div
+              className="recommendation-warning"
+              role="status"
+              style={{
+                marginTop: "12px",
+                padding: "12px",
+                borderLeft: "4px solid #d69e36",
+                borderRadius: "6px",
+                background: "rgba(214, 158, 54, 0.10)",
+              }}
+            >
+              <strong>
+                {recommendationStatus === "temporarily_unavailable"
+                  ? "Team recommendation temporarily unavailable"
+                  : "Team recommendation unavailable"}
+              </strong>
+              <p style={{ margin: "6px 0 0" }}>
+                {recommendationFeedback}
+              </p>
+            </div>
+          )}
+
+          {additionalTeams.length > 0 && (
+            <div className="team-recommendations">
+              <h3>Team Recommendation Details</h3>
+              {additionalTeams.map((item, index) => (
+                <div key={`${item.team}-${index}`} className="team-item">
+                  <strong>{item.team}</strong>
+                  <span>{item.role}</span>
+                  <p>{item.reason}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* CATEGORY HUMAN REVIEW */}
+      <section className="content-panel human-review-panel">
+        <span className="eyebrow">HUMAN REVIEW</span>
+        <h2>Category Confirmation</h2>
+        <p>
+          Review the AI predictions and confirm the correct ticket category.
+          Your decision updates the saved classification and team recommendation.
+        </p>
+
+        <div className="detail-row">
+          <span>BART prediction</span>
+          <strong>{ticket.bart_primary_category || "Not available"}</strong>
+        </div>
+
+        <div className="detail-row">
+          <span>Gemini prediction</span>
+          <strong>{ticket.gemini_primary_category || "Not available"}</strong>
+        </div>
+
+        <label className="review-field">
+          <strong>Confirmed primary category</strong>
+          <select
+            value={confirmedCategory}
+            onChange={(e) => setConfirmedCategory(e.target.value)}
+            disabled={savingCategory}
+          >
+            <option value="">Select primary category</option>
+            {CATEGORIES.map((item) => (
+              <option key={item} value={item}>
+                {item}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div className="review-field">
+          <strong>Secondary categories</strong>
+          <div className="review-checkbox-list">
+            {CATEGORIES.filter(
+              (item) => item !== confirmedCategory
+            ).map((item) => (
+              <label key={item} className="review-checkbox">
+                <input
+                  type="checkbox"
+                  checked={secondaryCategories.includes(item)}
+                  onChange={() => toggleSecondaryCategory(item)}
+                  disabled={savingCategory}
+                />
+                <span>{item}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+
+        <div className="review-actions">
+          <button
+            className="primary-button"
+            onClick={confirmCategory}
+            disabled={savingCategory || !confirmedCategory}
+          >
+            {savingCategory
+              ? "Saving..."
+              : classificationStatus === "confirmed"
+                ? "Update Confirmation"
+                : "Confirm Category"}
+          </button>
+
+          <span>
+            {classificationStatus === "confirmed"
+              ? "Category confirmed"
+              : "Awaiting human confirmation"}
+          </span>
+
+          {categoryFeedback && (
+            <span className="success-message">
+              {categoryFeedback}
+            </span>
+          )}
+        </div>
+      </section>
+
+      {/* PRIORITY HUMAN REVIEW */}
+      <section className="content-panel human-review-panel">
+        <span className="eyebrow">HUMAN REVIEW</span>
+        <h2>Priority Confirmation</h2>
+        <p>
+          Review the impact signals extracted by AI. Adjust them if needed.
+          The existing priority engine will calculate the final priority.
+        </p>
+
+        <div className="priority-review-grid">
+          {Object.entries(SIGNAL_OPTIONS).map(([key, options]) => (
+            <label className="review-field" key={key}>
+              <strong>
+                {key.replaceAll("_", " ").replace(/\b\w/g, (c) =>
+                  c.toUpperCase()
+                )}
+              </strong>
+
+              <select
+                value={signals[key]}
+                onChange={(e) => updateSignal(key, e.target.value)}
+                disabled={savingPriority}
+              >
+                {options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+        </div>
+
+        <div className="detail-row">
+          <span>Current calculated priority</span>
+          <strong>{priority || "Requires review"}</strong>
+        </div>
+
+        <div className="detail-row">
+          <span>Priority status</span>
+          <strong>{priorityStatus}</strong>
+        </div>
+
+        <div className="review-actions">
+          <button
+            className="primary-button"
+            onClick={confirmPriority}
+            disabled={savingPriority}
+          >
+            {savingPriority ? "Saving..." : "Confirm Priority"}
+          </button>
+
+          <span>
+            {ticket.confirmed_priority_signals
+              ? "Previously confirmed signals are loaded"
+              : "Review the AI-extracted signals before confirming"}
+          </span>
+
+          {priorityFeedback && (
+            <span className="success-message">
+              {priorityFeedback}
+            </span>
+          )}
+        </div>
+      </section>
+
+      <section className="content-panel">
+        <span className="eyebrow">AI-GENERATED SUMMARY</span>
+        <h2>Ticket Summary</h2>
+        <p>{ticket.ticket_summary || "Summary not available."}</p>
+      </section>
+
+      <section className="content-panel">
+        <span className="eyebrow">KNOWLEDGE BASE</span>
+        <h2>Similar Knowledge Base Issues</h2>
+
+        {similarIssues.length > 0 ? (
+          <div className="similar-tickets-list">
+            {similarIssues.map((item, index) => (
+              <article
+                className="similar-ticket-item"
+                key={item.issue_id || index}
+              >
+                <div className="similar-ticket-header">
+                  <strong>
+                    {item.issue_title ||
+                      item.issue_id ||
+                      `Related issue ${index + 1}`}
+                  </strong>
+                  <span className="similarity-score">
+                    {formatSimilarity(item.similarity_score)}
+                  </span>
+                </div>
+
+                <div className="similar-ticket-meta">
+                  {item.issue_id && <span>{item.issue_id}</span>}
+                  {item.category && <span>{item.category}</span>}
+                  {item.application && <span>{item.application}</span>}
+                  {item.verification_status && (
+                    <span>{item.verification_status}</span>
+                  )}
+                </div>
+
+                <p className="similar-ticket-description">
+                  <strong>Symptoms:</strong>{" "}
+                  {item.symptoms || "Not available"}
+                </p>
+
+                <p className="similar-ticket-description">
+                  <strong>Possible causes:</strong>{" "}
+                  {item.possible_causes || "Not available"}
+                </p>
+
+                <p className="similar-ticket-description">
+                  <strong>Resolution guidance:</strong>{" "}
+                  {item.resolution_steps || "Not available"}
+                </p>
+
+                <div className="resolution-action">
+                  <button
+                    className={
+                      isAccepted(item)
+                        ? "accepted-button"
+                        : "primary-button"
+                    }
+                    onClick={() => acceptResolution(item)}
+                    disabled={
+                      isAccepted(item) || savingResolution !== null
+                    }
+                  >
+                    {savingResolution === item.issue_id
+                      ? "Saving..."
+                      : isAccepted(item)
+                        ? "Resolution Accepted"
+                        : "Accept Resolution"}
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <p>No similar knowledge base issues found.</p>
+        )}
+      </section>
+
+      {acceptedResolutions.length > 0 && (
+        <section className="content-panel">
+          <span className="eyebrow">SAVED BY SUPPORT TEAM</span>
+          <h2>Accepted Resolutions</h2>
+
+          {acceptedResolutions.map((item, index) => (
+            <div className="detail-row" key={item.issue_id || index}>
+              <span>
+                {item.issue_title || item.issue_id || "Accepted resolution"}
+              </span>
+              <strong>{item.category || "Resolution saved"}</strong>
+            </div>
+          ))}
+        </section>
+      )}
+    </section>
+  );
+}

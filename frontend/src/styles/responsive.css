@@ -1,0 +1,76 @@
+@media (max-width: 760px) {
+  .main-container {
+    padding: 30px 18px 22px;
+  }
+
+  .model-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .confirmation-controls {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .navbar {
+    height: 60px;
+    padding: 0 16px;
+  }
+
+  .brand {
+    font-size: 19px;
+  }
+
+  .nav-label {
+    font-size: 10px;
+  }
+
+  .main-container {
+    padding: 25px 13px 18px;
+  }
+
+  .hero h1 {
+    font-size: 29px;
+  }
+
+  .panel {
+    padding: 16px;
+    border-radius: 12px;
+  }
+
+  .section-heading {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .form-footer {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .form-footer .button {
+    width: 100%;
+  }
+
+  .comparison-strip {
+    align-items: flex-start;
+  }
+
+  .insight-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .confirm-footer .button {
+    width: 100%;
+  }
+
+  .insight-card .feedback-buttons {
+    width: 100%;
+  }
+
+  .insight-card .feedback-buttons .button {
+    flex: 1;
+    min-width: 0;
+  }
+}

@@ -1,0 +1,26 @@
+﻿variation_id,issue_id,query_text,query_type
+variation_id,issue_id,query_text,query_type
+V001,KB001,"My laptop is unable to connect to office Wi-Fi.",Short
+V002,KB001,"The Wi-Fi keeps disconnecting every few minutes.",Informal
+V003,KB001,"I can see the office network but cannot connect to it.",Detailed
+V004,KB001,"My device says connected but there is no internet access.",Detailed
+V005,KB001,"I am unable to access the internet through the wireless network.",Short
+V006,KB001,"The Wi-Fi network is not appearing in the available networks list.",Short
+V007,KB001,"I have tried connecting several times but the wireless connection fails.",Informal
+V008,KB001,"Since this morning, my laptop has been repeatedly losing its office network connection.",Urgent
+V009,KB002,"My printer is not printing any documents.",Short
+V010,KB002,"Print jobs are stuck in the queue and nothing comes out.",Detailed
+V011,KB002,"The printer shows as offline even though it is switched on.",Detailed
+V012,KB002,"I sent a document to print but the printer is not responding.",Informal
+V013,KB002,"Documents remain pending whenever I try to print.",Short
+V014,KB002,"My computer cannot communicate with the office printer.",Short
+V015,KB002,"The printer has stopped printing after a connection change.",Detailed
+V016,KB002,"Several print requests are failing and the printer is not producing output.",Urgent
+V017,KB003,"The application keeps freezing while I am working.",Short
+V018,KB003,"The software suddenly closes whenever I open it.",Informal
+V019,KB003,"The application becomes unresponsive after a few minutes of use.",Detailed
+V020,KB003,"I am experiencing repeated crashes in the application.",Short
+V021,KB003,"The screen freezes and I cannot perform any actions in the software.",Detailed
+V022,KB003,"The application closes unexpectedly when I try to save my work.",Detailed
+V023,KB003,"The software has become very unstable since the latest update.",Informal
+V024,KB003,"Multiple users are reporting that the application freezes during normal operations.",Urgent
