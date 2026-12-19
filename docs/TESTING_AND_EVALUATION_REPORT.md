@@ -155,28 +155,26 @@ Gemini extracts five evidence-based signals from the ticket description:
 
 The extractor is responsible for structured signal extraction, not final priority assignment. The prompt instructs it to use explicit evidence and avoid unsupported assumptions. Sentiment is not used.
 
-### 5.2 Execution status and available metrics
+### 5.2 Final evaluation results
 
-The final saved prediction file contains 120 ticket records after retrying five transient API failures (SYN-044, SYN-049, SYN-093, SYN-096, and SYN-118). All five retries succeeded, leaving 120 completed records and zero unresolved API errors.
+The final saved prediction file contains 120 unique ticket records. Five transient API failures (SYN-044, SYN-049, SYN-093, SYN-096, and SYN-118) were retried successfully. All 120 records have a completed classification status, with zero unresolved API errors. The following metrics were recalculated directly from the final saved predictions; no additional Gemini requests were made.
 
-The first-pass metric report was calculated on only 115 successful records, before those five retries:
-
-| Signal | First-pass accuracy | Correct / 115 |
+| Signal | Correct predictions | Accuracy |
 |---|---:|---:|
-| Security | 66.09% | 76 |
-| Scope | 33.04% | 38 |
-| Severity | 50.43% | 58 |
-| Business impact | 88.70% | 102 |
-| Workaround | 98.26% | 113 |
-| Exact match across all five signals | 13.04% | 15/115 |
+| Security | 79/120 | 65.83% |
+| Scope | 41/120 | 34.17% |
+| Severity | 61/120 | 50.83% |
+| Business impact | 106/120 | 88.33% |
+| Workaround | 118/120 | 98.33% |
+| **Exact match across all five signals** | **16/120** | **13.33%** |
 
-These are explicitly **partial first-pass metrics**, not final 120-ticket metrics. The saved predictions were completed after retry, but the aggregate metrics were not recomputed in the recorded evaluation evidence. The first-pass average model latency was 1.2308 seconds.
+The exact-match result counts a ticket as correct only when all five predicted signals match their corresponding expected labels. The mean recorded model-call latency across the 120 completed records was 1.2223 seconds.
 
 ### 5.3 Interpretation and limitations
 
-The first-pass results indicate that extraction quality varied substantially by signal. Workaround extraction performed strongly in this sample, while scope and exact five-signal agreement were weak. These numbers must not be presented as final 120-ticket performance. A metric-only recalculation from the final saved predictions, with no additional Gemini calls, is still required for a final quantitative result.
+Performance varies substantially by signal. Workaround extraction was strongest (98.33%), followed by business impact (88.33%). Security (65.83%) and severity (50.83%) were lower, while scope was the weakest signal (34.17%). Only 16 of 120 tickets (13.33%) matched all five expected signals simultaneously, showing that strong performance on individual fields does not imply reliable complete signal extraction.
 
-The dataset itself also requires careful review: expected labels may not always align with the wording of a ticket. Ambiguous or contradictory labels can distort measured extraction accuracy.
+These measurements are calculated against the evaluation dataset's expected labels. Ambiguous or contradictory expected labels can distort measured performance; for example, a ticket's narrative may describe impact across an office while its expected scope label says Individual. The results therefore reflect agreement with this synthetic evaluation set, not independently established production accuracy. Human review remains important when evidence is ambiguous or the extracted signals may affect priority assignment.
 
 ## 6. Priority assignment — deterministic rules engine
 
@@ -342,6 +340,6 @@ This is a small synthetic manual evaluation, not a representative production ben
 
 ## 12. Conclusion
 
-SupportIQ's seven AI/ML capabilities have varying levels of evaluation evidence. Category classification has the strongest quantitative comparison in the available synthetic evaluation, with Gemini outperforming BART on the tested dataset. Sentiment selection is supported by a small labelled synthetic comparison and limited manual spot checking, but real-world accuracy remains unknown. Priority extraction completed all 120 saved records, although its final aggregate metrics still need recalculation. The deterministic priority engine's measured accuracy is 46.67%, highlighting a clear area for improvement. Ticket summarization has now received a 13-case manual synthetic content review: all sampled outputs preserved the ticket facts without observed unsupported additions, but none followed the requested 2–3 sentence format. This small sample does not establish general performance. The current production knowledge-base retriever received a six-query manual evaluation: the expected issue appeared in the top five in four cases, but only one query crossed the configured similarity threshold and produced a candidate match. Team recommendation received a nine-case synthetic review, with correct primary teams in eight labelled cases and one appropriate abstention; one speculative additional team was observed. Both evaluations remain small and do not establish production-wide quality.
+SupportIQ's seven AI/ML capabilities have varying levels of evaluation evidence. Category classification has the strongest quantitative comparison in the available synthetic evaluation, with Gemini outperforming BART on the tested dataset. Sentiment selection is supported by a small labelled synthetic comparison and limited manual spot checking, but real-world accuracy remains unknown. Priority signal extraction completed all 120 saved records; final per-signal accuracy ranged from 34.17% to 98.33%, while exact five-signal agreement was 13.33%. The deterministic priority engine's measured accuracy is 46.67%, highlighting a clear area for improvement. Ticket summarization has now received a 13-case manual synthetic content review: all sampled outputs preserved the ticket facts without observed unsupported additions, but none followed the requested 2–3 sentence format. This small sample does not establish general performance. The current production knowledge-base retriever received a six-query manual evaluation: the expected issue appeared in the top five in four cases, but only one query crossed the configured similarity threshold and produced a candidate match. Team recommendation received a nine-case synthetic review, with correct primary teams in eight labelled cases and one appropriate abstention; one speculative additional team was observed. Both evaluations remain small and do not establish production-wide quality.
 
-The 144 passing backend and API tests provide supporting evidence that the tested software paths work. They do not replace model-quality evaluation. Further work should prioritize reliable human-labelled datasets, final priority-signal metric recalculation, and quality benchmarks for summarization, retrieval, and team recommendations.
+The 144 passing backend and API tests provide supporting evidence that the tested software paths work. They do not replace model-quality evaluation. Further work should prioritize reliable human-labelled datasets, improvement of scope and severity extraction, and quality benchmarks for summarization, retrieval, and team recommendations.
