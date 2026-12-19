@@ -220,7 +220,21 @@ The current threshold constant is `SIMILARITY_THRESHOLD = 0.70`.
 
 A candidate match is not proof that two tickets have the same root cause. The pipeline message explicitly requires human verification. The knowledge-base content should be checked for applicability before a resolution is accepted or applied.
 
-### 5.5 Retrieval workflow diagram
+The ticket-details UI displays the returned similar Knowledge Base records with their similarity score, issue metadata, symptoms, possible causes, and resolution guidance. Results below 0.70 can still be returned for review; the UI does not automatically hide them or disable the acceptance action based only on the score. Operators must therefore treat below-threshold and otherwise uncertain results as review candidates, not confirmed solutions.
+
+### 5.5 Operator review and resolution acceptance
+
+Implementation: `frontend/src/pages/TicketDetails.jsx` and `backend/app/api/routes/tickets.py`.
+
+1. The operator inspects the suggested issue, similarity score, symptoms, possible causes, and resolution guidance.
+2. The operator can select **Accept Resolution** for a result considered applicable.
+3. The frontend sends the selected issue metadata and resolution steps to `POST /api/tickets/{ticket_id}/accepted-resolutions`.
+4. The backend appends the resolution to the ticket's `accepted_resolutions` JSONB array, avoids inserting an identical resolution object twice, and returns the updated list.
+5. The UI marks a saved issue as **Resolution Accepted** and lists saved resolutions in the ticket details.
+
+**Current workflow limitation:** the inspected UI and API implement acceptance and duplicate prevention, but no explicit reject action, rejection reason, or rejected-resolution record was found. A result not accepted remains an unaccepted suggestion; the application does not persist an explicit rejection decision. Do not describe this as a complete accept/reject lifecycle.
+
+### 5.6 Retrieval workflow diagram
 
 ```mermaid
 flowchart TD
@@ -350,7 +364,7 @@ The service inserts into `submitted_tickets`. The insert includes fields for:
 - Retrieved similar Knowledge Base results
 - Submission source, upload batch ID, and source row number
 
-The ticket API also reads and updates ticket status, classification confirmation, priority confirmation, and accepted resolutions. Accepted resolution entries are stored in the ticket's `accepted_resolutions` JSONB field; the endpoint avoids adding a duplicate JSON object already present in the array.
+The ticket API also reads and updates ticket status, classification confirmation, priority confirmation, and accepted resolutions. Accepted resolution entries are stored in the ticket's `accepted_resolutions` JSONB field; the endpoint avoids adding a duplicate JSON object already present in the array. The current workflow records acceptance only: it has no separate rejection endpoint or persisted rejection state.
 
 ### 9.3 Submission workflow diagram
 
