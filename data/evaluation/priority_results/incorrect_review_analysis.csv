@@ -1,0 +1,62 @@
+ticket_id,expected_priority,predicted_priority,rule_fired,expected_security,security,expected_scope,scope,expected_severity,severity,expected_business_impact,business_impact,expected_workaround,workaround
+SYN-001,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Available
+SYN-002,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-003,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-004,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-005,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Multiple users,Degraded,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-006,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-007,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-008,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Multiple users,Minor,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-009,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-010,Medium,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-011,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-012,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-014,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Multiple users,Total outage,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-015,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-016,Medium,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-017,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Degraded,Unknown,Important,Unknown,Unknown
+SYN-019,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-020,Medium,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-021,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-022,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Unknown,Unknown,Unknown,Unknown,Unknown
+SYN-023,Medium,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-024,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Total outage,Unknown,Unknown,Unknown,Unknown
+SYN-025,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-026,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Unknown,Unknown,Unknown,Unknown,Unknown
+SYN-027,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Important,Unknown,Unknown
+SYN-030,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-031,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-032,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Total outage,Unknown,Unknown,Unknown,Unavailable
+SYN-033,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-034,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Unknown,Unknown,Unknown,Unknown,Unknown
+SYN-036,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-038,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-039,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Unknown,Unknown,Unknown,Unknown,Unknown
+SYN-042,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Unknown,Unknown,Unknown,Unknown,Unknown
+SYN-045,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-046,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-047,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-049,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-050,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-052,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Minor,Unknown,Unknown,Unknown,Unknown
+SYN-053,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-057,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-058,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-059,Low,Review,insufficient_or_conflicting_evidence,Unknown,No,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-060,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Minor,Unknown,Unknown,Unknown,Unknown
+SYN-061,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-062,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-064,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-065,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-066,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-067,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-068,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-070,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-073,Medium,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Degraded,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-074,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-075,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Individual,Unknown,Minor,Degraded,Unknown,Unknown,Unknown,Unknown
+SYN-077,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown
+SYN-090,Low,Review,insufficient_or_conflicting_evidence,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown,Unknown
+SYN-117,Medium,Review,insufficient_or_conflicting_evidence,No,No,Individual,Unknown,Minor,Total outage,Non-critical,Unknown,Unknown,Unknown
+SYN-118,Medium,Review,insufficient_or_conflicting_evidence,No,No,Individual,Unknown,Minor,Unknown,Non-critical,Unknown,Unknown,Unknown
+SYN-119,Medium,Review,insufficient_or_conflicting_evidence,No,No,Individual,Unknown,Minor,Total outage,Non-critical,Unknown,Unknown,Unknown

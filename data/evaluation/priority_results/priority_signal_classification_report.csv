@@ -1,0 +1,31 @@
+signal,label,precision,recall,f1_score,support
+security,No,0.2273,0.1852,0.2041,27
+security,Suspected,1.0,1.0,1.0,1
+security,Unknown,0.7609,0.8046,0.7821,87
+security,Yes,0.0,0.0,0.0,0
+security,macro avg,0.497,0.4974,0.4966,115
+security,weighted avg,0.6377,0.6609,0.6483,115
+scope,Individual,1.0,0.0548,0.1039,73
+scope,Multiple users,0.6,0.5455,0.5714,11
+scope,Organization-wide,0.5,0.6667,0.5714,3
+scope,Unknown,0.268,0.9286,0.416,28
+scope,macro avg,0.592,0.5489,0.4157,115
+scope,weighted avg,0.7705,0.3304,0.2368,115
+severity,Degraded,0.3019,0.64,0.4103,25
+severity,Minor,0.6667,0.0417,0.0784,48
+severity,Total outage,0.25,1.0,0.4,4
+severity,Unknown,0.8372,0.9474,0.8889,38
+severity,macro avg,0.5139,0.6573,0.4444,115
+severity,weighted avg,0.6292,0.5043,0.4296,115
+business_impact,Critical,0.5,1.0,0.6667,1
+business_impact,Important,0.0,0.0,0.0,4
+business_impact,Non-critical,0.0,0.0,0.0,4
+business_impact,None,0.0,0.0,0.0,0
+business_impact,Unknown,0.9266,0.9528,0.9395,106
+business_impact,macro avg,0.2853,0.3906,0.3212,115
+business_impact,weighted avg,0.8584,0.887,0.8718,115
+workaround,Available,0.0,0.0,0.0,0
+workaround,Unavailable,0.0,0.0,0.0,0
+workaround,Unknown,1.0,0.9826,0.9912,115
+workaround,macro avg,0.3333,0.3275,0.3304,115
+workaround,weighted avg,1.0,0.9826,0.9912,115

@@ -1,0 +1,6 @@
+,predicted_Low,predicted_Medium,predicted_High,predicted_Critical,predicted_Review
+actual_Low,28,2,0,0,35
+actual_Medium,0,2,0,1,26
+actual_High,0,0,0,0,0
+actual_Critical,0,0,0,2,0
+actual_Review,0,0,0,0,24

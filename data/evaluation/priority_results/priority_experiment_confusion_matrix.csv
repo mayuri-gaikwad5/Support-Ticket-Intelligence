@@ -1,0 +1,11 @@
+,baseline_predicted_Low,baseline_predicted_Medium,baseline_predicted_High,baseline_predicted_Critical,baseline_predicted_Review,experiment_predicted_Low,experiment_predicted_Medium,experiment_predicted_High,experiment_predicted_Critical,experiment_predicted_Review
+baseline_actual_Low,28.0,2.0,0.0,0.0,35.0,,,,,
+baseline_actual_Medium,0.0,2.0,0.0,1.0,26.0,,,,,
+baseline_actual_High,0.0,0.0,0.0,0.0,0.0,,,,,
+baseline_actual_Critical,0.0,0.0,0.0,2.0,0.0,,,,,
+baseline_actual_Review,0.0,0.0,0.0,0.0,24.0,,,,,
+experiment_actual_Low,,,,,,28.0,25.0,0.0,0.0,12.0
+experiment_actual_Medium,,,,,,0.0,17.0,0.0,1.0,11.0
+experiment_actual_High,,,,,,0.0,0.0,0.0,0.0,0.0
+experiment_actual_Critical,,,,,,0.0,0.0,0.0,2.0,0.0
+experiment_actual_Review,,,,,,0.0,7.0,0.0,0.0,17.0

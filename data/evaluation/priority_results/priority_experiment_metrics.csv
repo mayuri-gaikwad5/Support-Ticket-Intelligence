@@ -1,0 +1,11 @@
+evaluation,priority,precision,recall,f1_score,support
+Production baseline,Low,1.0,0.4307692307692308,0.6021505376344086,65
+Production baseline,Medium,0.5,0.06896551724137931,0.12121212121212122,29
+Production baseline,High,0.0,0.0,0.0,0
+Production baseline,Critical,0.6666666666666666,1.0,0.8,2
+Production baseline,Review,0.2823529411764706,1.0,0.44036697247706424,24
+Experimental rules,Low,1.0,0.4307692307692308,0.6021505376344086,65
+Experimental rules,Medium,0.3469387755102041,0.5862068965517241,0.4358974358974359,29
+Experimental rules,High,0.0,0.0,0.0,0
+Experimental rules,Critical,0.6666666666666666,1.0,0.8,2
+Experimental rules,Review,0.425,0.7083333333333334,0.53125,24

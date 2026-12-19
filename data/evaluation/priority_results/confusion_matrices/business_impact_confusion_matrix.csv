@@ -1,0 +1,6 @@
+actual,Critical,Important,Non-critical,None,Unknown
+Critical,1,0,0,0,0
+Important,0,0,0,0,4
+Non-critical,0,0,0,0,4
+None,0,0,0,0,0
+Unknown,1,4,0,0,101

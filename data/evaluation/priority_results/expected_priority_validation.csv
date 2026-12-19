@@ -1,0 +1,121 @@
+ticket_id,expected_category,security,scope,severity,business_impact,workaround,current_priority,backup_priority,engine_priority,engine_status,rule_fired,current_matches_engine,backup_matches_engine
+SYN-001,Technical Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-002,Technical Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-003,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-004,Technical Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-005,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-006,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-007,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-008,Technical Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-009,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-010,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-011,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-012,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-013,Technical Issue,Unknown,Multiple users,Degraded,Important,Unknown,Review,Review,Review,Review,important_disruption_workaround_unknown,True,True
+SYN-014,Technical Issue,Unknown,Individual,Total outage,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-015,Technical Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-016,Payment / Billing,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-017,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-018,Payment / Billing,Unknown,Organization-wide,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-019,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-020,Payment / Billing,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-021,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-022,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-023,Payment / Billing,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-024,Payment / Billing,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-025,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-026,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-027,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-028,Payment / Billing,Unknown,Multiple users,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-029,Payment / Billing,Unknown,Organization-wide,Total outage,Critical,Unknown,Critical,Critical,Critical,Assigned,critical_business_impact,True,True
+SYN-030,Payment / Billing,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-031,Account / Authentication,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-032,Account / Authentication,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-033,Account / Authentication,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-034,Account / Authentication,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-035,Account / Authentication,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-036,Account / Authentication,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-037,Account / Authentication,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-038,Account / Authentication,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-039,Account / Authentication,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-040,Account / Authentication,Suspected,Individual,Minor,Unknown,Unknown,Review,Review,Review,Review,suspected_security_incident,True,True
+SYN-041,Account / Authentication,Unknown,Multiple users,Total outage,Important,Unknown,Review,Review,Review,Review,important_disruption_workaround_unknown,True,True
+SYN-042,Account / Authentication,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-043,Account / Authentication,Unknown,Multiple users,Degraded,Important,Unknown,Review,Review,Review,Review,important_disruption_workaround_unknown,True,True
+SYN-044,Account / Authentication,Unknown,Organization-wide,Total outage,Critical,Unknown,Critical,Critical,Critical,Assigned,critical_business_impact,True,True
+SYN-045,Account / Authentication,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-046,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-047,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-048,Application Performance,Unknown,Multiple users,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-049,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-050,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-051,Application Performance,Unknown,Multiple users,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-052,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-053,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-054,Application Performance,Unknown,Multiple users,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-055,Application Performance,Unknown,Organization-wide,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-056,Application Performance,Unknown,Multiple users,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-057,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-058,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-059,Application Performance,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-060,Application Performance,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-061,Data / Reporting Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-062,Data / Reporting Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-063,Data / Reporting Issue,Unknown,Multiple users,Degraded,Important,Unknown,Review,Review,Review,Review,important_disruption_workaround_unknown,True,True
+SYN-064,Data / Reporting Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-065,Data / Reporting Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-066,Data / Reporting Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-067,Data / Reporting Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-068,Data / Reporting Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-069,Data / Reporting Issue,Unknown,Multiple users,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-070,Data / Reporting Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-071,Data / Reporting Issue,Unknown,Multiple users,Minor,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-072,Data / Reporting Issue,Unknown,Individual,Total outage,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-073,Data / Reporting Issue,Unknown,Individual,Degraded,Unknown,Unknown,Medium,Medium,Medium,Assigned,individual_functional_failure,True,True
+SYN-074,Data / Reporting Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-075,Data / Reporting Issue,Unknown,Individual,Minor,Unknown,Unknown,Low,Review,Low,Assigned,minor_individual_issue,True,False
+SYN-076,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-077,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-078,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-079,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-080,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-081,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-082,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-083,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-084,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-085,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-086,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-087,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-088,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-089,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-090,General Inquiry,Unknown,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-091,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-092,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-093,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-094,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-095,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-096,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-097,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-098,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-099,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-100,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-101,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-102,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-103,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-104,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-105,Feature Request,No,Unknown,Unknown,Unknown,Unknown,Low,Low,Low,Assigned,general_inquiry_or_feature_request,True,True
+SYN-106,Other,No,Individual,Minor,Non-critical,Unknown,Medium,Medium,Medium,Assigned,non_critical_function_affected,True,True
+SYN-107,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-108,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-109,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-110,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-111,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-112,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-113,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-114,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-115,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True
+SYN-116,Other,No,Individual,Minor,Non-critical,Unknown,Medium,Medium,Medium,Assigned,non_critical_function_affected,True,True
+SYN-117,Other,No,Individual,Minor,Non-critical,Unknown,Medium,Medium,Medium,Assigned,non_critical_function_affected,True,True
+SYN-118,Other,No,Individual,Minor,Non-critical,Unknown,Medium,Medium,Medium,Assigned,non_critical_function_affected,True,True
+SYN-119,Other,No,Individual,Minor,Non-critical,Unknown,Medium,Medium,Medium,Assigned,non_critical_function_affected,True,True
+SYN-120,Other,No,Individual,Unknown,Unknown,Unknown,Review,Review,Review,Review,insufficient_or_conflicting_evidence,True,True

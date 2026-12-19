@@ -1,0 +1,3 @@
+model,total_tickets,primary_correct_predictions,primary_accuracy,primary_macro_f1,category_identified_predictions,category_identification_accuracy,secondary_only_correct,average_latency_seconds,out_of_scope_predictions,errors
+BART,120,86,0.7167,0.7093,86,0.7167,0,5.264,1,0
+Gemini,120,113,0.9417,0.9404,117,0.975,4,1.3172,0,0
