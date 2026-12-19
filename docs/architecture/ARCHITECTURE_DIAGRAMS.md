@@ -84,6 +84,7 @@ sequenceDiagram
     participant PRI as Priority modules
     participant SEN as Sentiment model
     participant SUM as Summary module
+    participant DBACCESS as Database connection layer
     participant DB as PostgreSQL
 
     Agent->>UI: Enter ticket details
@@ -98,8 +99,10 @@ sequenceDiagram
         TEAM-->>PIPE: Provisional team recommendation
     end
     PIPE->>MODELS: MiniLM query embedding
-    PIPE->>DB: Retrieve ranked KB candidates (pgvector)
-    DB-->>PIPE: Candidate issues and resolution context
+    PIPE->>DBACCESS: Retrieve ranked KB candidates
+    DBACCESS->>DB: Execute pgvector query
+    DB-->>DBACCESS: Candidate issues and resolution context
+    DBACCESS-->>PIPE: Ranked KB candidates
     PIPE-->>SVC: Classification, KB results, team recommendation
 
     SVC->>PRI: Extract priority signals
@@ -116,14 +119,17 @@ sequenceDiagram
     SUM-->>SVC: Summary result
 
     Note over SVC: Analysis stages are isolated. A stage failure adds a warning and later stages continue.
-    SVC->>DB: INSERT submitted_tickets with available analysis
+    SVC->>DBACCESS: Insert submitted ticket and available analysis
+    DBACCESS->>DB: Execute INSERT into submitted_tickets
     alt Insert succeeds
-        DB-->>SVC: Saved ticket identifiers and timestamps
+        DB-->>DBACCESS: Saved ticket identifiers and timestamps
+        DBACCESS-->>SVC: Saved ticket identifiers and timestamps
         SVC-->>API: Ticket + analysis + warnings
         API-->>UI: HTTP 201 response
         UI-->>Agent: Display saved ticket and analysis
     else Insert fails
-        DB-->>SVC: Database error
+        DB-->>DBACCESS: Database error
+        DBACCESS-->>SVC: Database error
         SVC-->>API: HTTP 500 error
         API-->>UI: Submission failure
         UI-->>Agent: Show that ticket could not be saved
@@ -181,11 +187,11 @@ flowchart TD
     D --> E["Rank query variations per issue_id"]
     E --> F["Keep highest-ranked variation per canonical issue"]
     F --> G["Sort by similarity and return top_k (default 5)"]
-    G --> H{ "Top similarity score >= 0.70?" }
-    H -->|Yes| I["candidate_match<br/>candidate only; human verification required"]
-    H -->|No| J["manual_review<br/>no sufficiently strong candidate"]
     G --> K{ "Any candidates returned?" }
     K -->|No| L["no_candidates"]
+    K -->|Yes| H{ "Top similarity score >= 0.70?" }
+    H -->|Yes| I["candidate_match<br/>candidate only; human verification required"]
+    H -->|No| J["manual_review<br/>no sufficiently strong candidate"]
     I --> M["Human inspects symptoms, diagnostics and resolution"]
     J --> M
     L --> M
