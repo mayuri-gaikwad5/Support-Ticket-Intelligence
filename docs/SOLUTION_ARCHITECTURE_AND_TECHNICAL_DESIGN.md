@@ -175,65 +175,64 @@ The pipeline isolates failures for several analysis stages: if an AI analysis st
 
 ### 4.1 High-level architecture
 
-The diagram below is intentionally simplified and enlarged for readability. It presents the five logical application layers as a left-to-right flow. Each layer is represented by one large component group instead of many small nodes. External Gemini inference and the PostgreSQL vector-search capability are shown as supporting services.
+The architecture is presented as a compact, left-to-right system view. The main path shows how a ticket moves through the application. External services and persistence are shown as supporting dependencies, rather than being mixed into the main processing sequence.
 
 ```mermaid
-%%{init: {"theme":"base","themeVariables":{"fontSize":"18px","fontFamily":"Arial"},"flowchart":{"nodeSpacing":70,"rankSpacing":95,"curve":"linear"}}}%%
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Arial","fontSize":"16px","primaryColor":"#F4F7FB","primaryTextColor":"#172B4D","primaryBorderColor":"#526A84","lineColor":"#526A84","secondaryColor":"#FFFFFF","tertiaryColor":"#FFFFFF"},"flowchart":{"nodeSpacing":55,"rankSpacing":75,"curve":"linear"}}}%%
 flowchart LR
-    USER(["Support operator"])
+    OP(["SUPPORT OPERATOR"])
 
-    subgraph UI["1. PRESENTATION LAYER"]
+    subgraph FRONTEND["01  PRESENTATION"]
         direction TB
-        FRONT["React 19 + Vite<br/><br/>Ticket submission<br/>Ticket list and details<br/>AI insights and human review"]
+        FE["React 19 + Vite<br/>Ticket submission<br/>Ticket views and AI insights<br/>Human review"]
     end
 
-    subgraph API["2. API LAYER"]
+    subgraph BACKEND["02  API"]
         direction TB
-        FAST["FastAPI<br/><br/>Central API router<br/>Request validation<br/>HTTP JSON and CSV endpoints"]
+        API["FastAPI<br/>Central API router<br/>Request validation"]
     end
 
-    subgraph APP["3. APPLICATION LAYER"]
+    subgraph SERVICE["03  APPLICATION"]
         direction TB
-        SERVICE["Ticket service<br/><br/>Analysis orchestration<br/>Result assembly<br/>Warning and error handling<br/>Persistence coordination"]
+        APP["Ticket service<br/>Analysis orchestration<br/>Result assembly<br/>Persistence coordination"]
     end
 
-    subgraph ML["4. AI / ML PROCESSING LAYER"]
+    subgraph INTELLIGENCE["04  AI / ML"]
         direction TB
-        MODELS["Category classification<br/>BART + Gemini<br/><br/>Sentiment analysis<br/>Pretrained sentiment model<br/><br/>Priority signals: Gemini<br/>Priority assignment: Python rules<br/><br/>Summarization and team recommendation: Gemini<br/><br/>Knowledge retrieval: Sentence Transformers"]
+        AI["Classification · BART + Gemini<br/>Sentiment · pretrained model<br/>Priority signals · Gemini<br/>Priority assignment · Python rules<br/>Summarization · Gemini<br/>Knowledge retrieval · embeddings<br/>Team recommendation · Gemini"]
     end
 
-    subgraph DATA["5. DATA LAYER"]
+    subgraph STORAGE["05  DATA"]
         direction TB
-        STORE[("PostgreSQL 19<br/><br/>Ticket and analysis records<br/>Knowledge-base records")]
-        VECTOR["pgvector extension<br/>384-dimensional embeddings<br/>Cosine-similarity search"]
-        STORE --- VECTOR
+        DB[("PostgreSQL 19<br/>Tickets and analysis records<br/>Knowledge-base records")]
+        VEC["pgvector<br/>384-dimensional embeddings"]
+        DB --- VEC
     end
 
-    GEMINI(["External Google Gemini API"])
+    GEM(["GOOGLE GEMINI API<br/>External service"])
 
-    USER -->|"Ticket and review actions"| FRONT
-    FRONT <-->|"HTTP request / response"| FAST
-    FAST -->|"Validated request"| SERVICE
-    SERVICE <-->|"Analysis inputs and results"| MODELS
-    SERVICE <-->|"Read / write records"| STORE
-    MODELS <-->|"Vector search"| VECTOR
-    MODELS <-->|"Prompt / generated response"| GEMINI
-    FAST -->|"Response to browser"| FRONT
-    FRONT -->|"Results for operator"| USER
+    OP --> FE
+    FE <-->|"HTTP / JSON / CSV"| API
+    API -->|"Validated request"| APP
+    APP <-->|"Analysis request / results"| AI
+    APP <-->|"SQL read / write"| DB
+    AI <-->|"Vector similarity search"| VEC
+    AI <-->|"Model request / response"| GEM
 
-    classDef layer fill:#eaf2fb,stroke:#315d88,stroke-width:2px,color:#142f4b
-    classDef store fill:#edf5ed,stroke:#47734b,stroke-width:2px,color:#1d3b20
-    classDef external fill:#fff2df,stroke:#a66b19,stroke-width:2px,color:#58380b
-    class FRONT,FAST,SERVICE,MODELS layer
-    class STORE,VECTOR store
-    class USER,GEMINI external
+    classDef layer fill:#F4F7FB,stroke:#526A84,stroke-width:1.5px,color:#172B4D
+    classDef data fill:#F7F9FC,stroke:#526A84,stroke-width:1.5px,color:#172B4D
+    classDef external fill:#FFFFFF,stroke:#7B8794,stroke-width:1.5px,color:#344054
+    class FE,API,APP,AI layer
+    class DB,VEC data
+    class OP,GEM external
+    linkStyle default stroke:#526A84,stroke-width:1.5px
 ```
 
-**How to read the flow:** The operator submits or reviews a ticket in the frontend. FastAPI validates the request and passes it to the ticket service. The service coordinates the AI/ML components, receives their outputs, and stores the ticket and analysis records in PostgreSQL. The retrieval component queries the knowledge-base embeddings through pgvector. Gemini-powered components communicate with the external Gemini API. The backend returns the available results to the frontend for display and human review.
+**Main request path:** Support operator → React frontend → FastAPI → ticket service → AI/ML processing. The ticket service coordinates analysis and persists the ticket and available results in PostgreSQL before returning the response to the frontend.
 
-**Layer boundary:** These are logical responsibilities within the application, not five separate deployed servers. The AI/ML components provide analysis; the ticket service remains responsible for orchestration, persistence coordination, and assembling the API response. Human confirmation remains part of the operator workflow.
+**Supporting dependencies:** Gemini is called by the AI/ML components that use generative inference. The knowledge-retrieval component searches stored embeddings through pgvector. PostgreSQL is the persistence layer; pgvector is an extension used for vector similarity search, not a separate database.
 
-**Viewing tip:** Open the Mermaid diagram in GitHub's rendered Markdown view and use the image's open/zoom controls if the browser still scales it to fit the page. The larger font and reduced number of nodes are intended to make the diagram readable without relying on zoom.
+**Architecture boundary:** The five numbered groups represent logical application layers and responsibilities. They do not represent five separately deployed servers. The ticket service remains responsible for orchestration and persistence coordination; AI/ML components provide analysis outputs, and human confirmation remains part of the operator workflow.
 
 ### 4.2 Major components and responsibilities
 
