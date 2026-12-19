@@ -134,35 +134,37 @@ sequenceDiagram
 
 ## 3. Classification, retrieval, and human confirmation
 
-The classification pipeline calls BART for scope/category prediction and Gemini for structured classification. It compares scope and primary-category outcomes. Knowledge-base retrieval follows when the BART scope result is in-scope; when both models say out-of-scope, it returns without retrieval. A disagreement about scope is sent for review. The initial team recommendation is provisional; the ticket confirmation endpoint generates it again using the human-confirmed categories.
+The pipeline runs BART and Gemini classification, then attempts a provisional team recommendation whenever Gemini returns a classified result. It returns immediately without KB retrieval only when both models identify the ticket as out-of-scope, or when BART says the ticket is out-of-scope (in which case manual review is returned if the models do not both agree it is out-of-scope). If BART says the ticket is in-scope, KB retrieval proceeds even when Gemini is unavailable, requests review, or disagrees with BART; the classification status remains available for the human reviewer. The initial team recommendation is provisional; the ticket confirmation endpoint generates it again using the human-confirmed categories.
 
 ```mermaid
 flowchart TD
-    A["Ticket description"] --> B["BART zero-shot scope detection"]
-    B --> C{ "BART in scope?" }
-    C -->|No| D["Gemini structured classification"]
-    C -->|Yes| D
-    D --> E{ "Gemini available?" }
-    E -->|No| F["validation_unavailable<br/>retain BART output; do not claim validation"]
-    E -->|Yes| G{ "Both models out of scope?" }
-    G -->|Yes| H["out_of_scope<br/>stop KB retrieval"]
-    G -->|No| I{ "Scope disagreement?" }
-    I -->|Yes| J["disagreement / manual review"]
-    I -->|No| K{ "Gemini requests review?" }
-    K -->|Yes| J
-    K -->|No| L["Compare primary categories"]
-    L --> M{ "Primary categories match?" }
-    M -->|Yes| N["matched classification"]
-    M -->|No| J
-    N --> O["Retrieve KB candidates<br/>MiniLM + pgvector"]
-    J --> P["Human reviews ticket"]
-    F --> P
-    O --> Q["Provisional team recommendation<br/>when Gemini classified"]
-    P --> R["Human confirms primary and secondary categories"]
-    R --> S["Save classification confirmation"]
-    S --> T["Update submitted ticket"]
-    T --> U["Regenerate team recommendation<br/>using confirmed categories"]
-    U --> V["Persist confirmed categories and team result"]
+    A["Ticket description"] --> B["BART scope and category prediction"]
+    B --> C["Gemini structured classification"]
+    C --> D{ "Gemini classified?" }
+    D -->|Yes| E["Generate provisional team recommendation"]
+    D -->|No| F["No provisional team recommendation"]
+    E --> G["Combine BART and Gemini outcomes"]
+    F --> G
+    G --> H{ "Both models out of scope?" }
+    H -->|Yes| I["out_of_scope<br/>stop KB retrieval"]
+    H -->|No| J{ "BART says in-scope?" }
+    J -->|No| K["manual_review<br/>stop KB retrieval"]
+    J -->|Yes| L["Retrieve KB candidates<br/>MiniLM + pgvector"]
+    L --> M{ "Any candidates?" }
+    M -->|No| N["no_candidates"]
+    M -->|Yes| O{ "Top similarity >= 0.70?" }
+    O -->|Yes| P["candidate_match<br/>human verification required"]
+    O -->|No| Q["manual_review<br/>weak similarity"]
+    I --> R["Human reviews ticket if needed"]
+    K --> R
+    N --> R
+    P --> R
+    Q --> R
+    R --> S["Human confirms primary and secondary categories"]
+    S --> T["Save classification confirmation"]
+    T --> U["Update submitted ticket"]
+    U --> V["Regenerate team recommendation<br/>using confirmed categories"]
+    V --> W["Persist confirmed categories and team result"]
 ```
 
 **Important distinction:** A matched BART/Gemini category does not mean the human-confirmation endpoint has been called. The application stores the model outputs and classification status separately from a later human confirmation. Team recommendations generated before confirmation are provisional.
