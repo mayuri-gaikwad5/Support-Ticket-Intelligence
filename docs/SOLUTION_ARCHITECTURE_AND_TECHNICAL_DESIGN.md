@@ -273,6 +273,335 @@ flowchart TD
     M --> N[Team recommendation and persistence]
 ```
 
+### 4.6 Architecture views for technical handover
+
+The high-level diagram above explains the main runtime layers. The following views separate user interaction, application boundaries, internal processing, persistence, and operational workflows. Each diagram answers a different architecture question; they are complementary rather than duplicate drawings.
+
+#### 4.6.1 System context — who interacts with SupportIQ?
+
+```mermaid
+flowchart LR
+    OP[Support operator]
+    SYS[SupportIQ application]
+    GEM[Google Gemini API]
+    PG[(PostgreSQL + pgvector)]
+    MODEL[Local pretrained models]
+    OP -->|Submit tickets, review insights, confirm decisions| SYS
+    SYS -->|Prompt and structured inference request| GEM
+    GEM -->|Generated analysis| SYS
+    SYS -->|Read and write ticket and knowledge data| PG
+    PG -->|Ticket records and similar knowledge results| SYS
+    SYS -->|Local inference| MODEL
+    MODEL -->|Predictions, sentiment and embeddings| SYS
+```
+
+**How to explain it:** “The operator uses SupportIQ through the web application. SupportIQ is the system boundary. It calls Gemini for language-generation tasks, uses local pretrained models for classification, sentiment and embeddings, and stores application data in PostgreSQL with pgvector. The browser does not connect directly to the database or AI provider.”
+
+#### 4.6.2 Container view — what runs as separate application parts?
+
+```mermaid
+flowchart TB
+    subgraph Browser["User environment"]
+        UI["React 19 + Vite frontend"]
+    end
+    subgraph Server["Backend application environment"]
+        HTTP["FastAPI application and route modules"]
+        SERVICE["Ticket service"]
+        ENGINE["AI engine modules"]
+        RULES["Deterministic priority engine"]
+    end
+    subgraph Data["Data environment"]
+        DB[("PostgreSQL")]
+        VECTOR[("pgvector embeddings")]
+    end
+    subgraph External["External inference provider"]
+        GEM["Gemini API"]
+    end
+    subgraph Local["Local model runtime"]
+        BART["BART classifier"]
+        SENT["Sentiment model"]
+        EMB["Sentence Transformer"]
+    end
+    UI <-->|HTTP requests and responses| HTTP
+    HTTP --> SERVICE
+    SERVICE --> ENGINE
+    ENGINE --> RULES
+    ENGINE <-->|Prompt / response| GEM
+    ENGINE --> BART
+    ENGINE --> SENT
+    ENGINE --> EMB
+    SERVICE <-->|Ticket and workflow records| DB
+    ENGINE <-->|Vector query and matches| VECTOR
+    VECTOR --- DB
+```
+
+**How to explain it:** “The frontend is a separate client. FastAPI exposes the API, while the ticket service coordinates application work. The AI engine contains individual capabilities; the priority rules are deterministic and separate from Gemini. PostgreSQL stores operational records, and pgvector supports semantic retrieval. Gemini is an external dependency.”
+
+#### 4.6.3 Component view — how is the backend divided?
+
+```mermaid
+flowchart TB
+    CLIENT[React client]
+    subgraph API["backend/app/api"]
+        ROUTER["Central API router"]
+        TICKETS["Ticket and confirmation routes"]
+        ANALYSIS["Classification / sentiment / priority routes"]
+        KB["Knowledge-base and feedback routes"]
+        BULK["Bulk-upload and batch routes"]
+    end
+    subgraph APP["Application layer"]
+        SCHEMA["Pydantic schemas"]
+        SERVICE["ticket_service.process_ticket"]
+    end
+    subgraph AI["ai_engine"]
+        CLASS["Classification"]
+        PRIORITY["Priority extraction and rules"]
+        SENTIMENT["Sentiment"]
+        SUMMARY["Summarization"]
+        RETRIEVAL["Embedding and retrieval"]
+        TEAM["Team recommendation"]
+    end
+    DATABASE[("PostgreSQL + pgvector")]
+    GEMINI["Gemini API"]
+    CLIENT <-->|HTTP| ROUTER
+    ROUTER --> TICKETS
+    ROUTER --> ANALYSIS
+    ROUTER --> KB
+    ROUTER --> BULK
+    TICKETS --> SCHEMA
+    ANALYSIS --> SCHEMA
+    TICKETS --> SERVICE
+    SERVICE --> CLASS
+    SERVICE --> PRIORITY
+    SERVICE --> SENTIMENT
+    SERVICE --> SUMMARY
+    SERVICE --> RETRIEVAL
+    SERVICE --> TEAM
+    KB --> RETRIEVAL
+    CLASS --> GEMINI
+    PRIORITY --> GEMINI
+    SUMMARY --> GEMINI
+    TEAM --> GEMINI
+    SERVICE <-->|SQL / JSONB| DATABASE
+    RETRIEVAL <-->|Vector similarity| DATABASE
+```
+
+**How to explain it:** “Routes handle HTTP concerns and validate inputs with schemas. The ticket service coordinates the end-to-end submission workflow. Each AI capability is isolated in its own module, which makes it easier to test and replace one capability without putting model logic inside route handlers.”
+
+#### 4.6.4 Data model / entity relationship view
+
+```mermaid
+erDiagram
+    UPLOAD_BATCHES ||--o{ SUBMITTED_TICKETS : contains
+    SUBMITTED_TICKETS ||--o{ CLASSIFICATION_CONFIRMATIONS : has_review_history
+    SUBMITTED_TICKETS ||--o{ RECOMMENDATION_FEEDBACK : receives
+    KNOWLEDGE_BASE {
+        int id
+        string issue_code
+        string canonical_issue
+        string query_variation
+        vector embedding
+    }
+    UPLOAD_BATCHES {
+        uuid batch_id
+        string filename
+        int total_rows
+        int successful_rows
+        int failed_rows
+        int skipped_rows
+        string status
+        datetime created_at
+    }
+    SUBMITTED_TICKETS {
+        int id
+        string ticket_id
+        string title
+        text description
+        string customer_name
+        string customer_email
+        string status
+        jsonb bart_category
+        jsonb gemini_category
+        jsonb confirmed_category
+        jsonb priority_signals
+        jsonb confirmed_priority_signals
+        string priority
+        string sentiment
+        text summary
+        jsonb team_recommendation
+        uuid upload_batch_id
+    }
+    CLASSIFICATION_CONFIRMATIONS {
+        int id
+        string ticket_id
+        jsonb model_categories
+        jsonb confirmed_categories
+        datetime created_at
+    }
+    RECOMMENDATION_FEEDBACK {
+        int id
+        string ticket_id
+        string feedback_type
+        text feedback
+        datetime created_at
+    }
+```
+
+**How to explain it:** “Submitted tickets are the central operational records. A CSV upload batch can contain many tickets. A ticket can have multiple category-confirmation history records and recommendation feedback records. Knowledge-base rows are a separate retrieval corpus with embeddings; the diagram does not imply that every ticket has a direct foreign-key relationship to every knowledge-base row.”
+
+*The diagram is a logical relationship view, not a replacement for the database DDL. Confirm exact foreign-key names and cardinalities against the active schema before using this as a physical database specification.*
+
+#### 4.6.5 Category review and human confirmation workflow
+
+```mermaid
+sequenceDiagram
+    actor Agent as Support operator
+    participant UI as React UI
+    participant API as FastAPI route
+    participant DB as PostgreSQL
+    participant REC as Team recommender
+    participant GM as Gemini API
+    Agent->>UI: Review BART and Gemini categories
+    Agent->>UI: Select confirmed primary and secondary categories
+    UI->>API: POST /api/tickets/{ticket_id}/confirm-classification
+    API->>DB: Load ticket and save confirmation
+    DB-->>API: Confirmation persisted
+    API->>REC: Recommend team using confirmed categories
+    REC->>GM: Generate structured team recommendation
+    GM-->>REC: Recommendation response
+    REC-->>API: Validated recommendation or unavailable result
+    API->>DB: Update ticket recommendation
+    API-->>UI: Confirmation result and recommendation status
+    UI-->>Agent: Display confirmed category and team result
+```
+
+**How to explain it:** “The model prediction is not silently treated as the final human decision. The operator reviews the category and submits a confirmation. The backend stores that confirmation and then uses the confirmed category context for team recommendation. The recommendation can be unavailable if the external model fails, without undoing the saved confirmation.”
+
+#### 4.6.6 Priority decision workflow
+
+```mermaid
+flowchart TD
+    A[Ticket text] --> B[Gemini extracts five signals]
+    B --> C{All fields valid and in allowed values?}
+    C -->|No| D[Mark analysis incomplete / require review]
+    C -->|Yes| E[Priority rules engine]
+    E --> F{Evidence sufficient and rule matched?}
+    F -->|No| G[Priority = Review]
+    F -->|Yes| H[Assign Low / Medium / High / Critical]
+    D --> I[Show result to operator]
+    G --> I
+    H --> I
+    I --> J{Operator confirms or edits signals?}
+    J -->|Yes| K[Validate confirmed signals]
+    K --> E
+    J -->|No| L[Retain prediction for review]
+    E --> M[Persist confirmed values and recalculated priority]
+```
+
+**How to explain it:** “Gemini extracts facts; it does not choose the final priority. The Python rules engine maps the five validated signals to a priority. If the evidence is missing or ambiguous, the system can return Review. A human can correct the signals and the same deterministic engine recalculates the priority. Sentiment is not part of this decision.”
+
+#### 4.6.7 Knowledge-base retrieval workflow
+
+```mermaid
+flowchart TD
+    Q[Ticket text or search query] --> E[all-MiniLM-L6-v2 embedding]
+    E --> V[Normalized 384-dimensional vector]
+    V --> DB[(pgvector knowledge_base)]
+    DB --> COS[Cosine-distance similarity search]
+    COS --> DEDUP[Rank and keep canonical issue results]
+    DEDUP --> TOP[Return top-k results, default 5]
+    TOP --> TH{Top similarity >= 0.70?}
+    TH -->|Yes| MATCH[Status: candidate_match]
+    TH -->|No| REVIEW[Status: manual_review]
+    MATCH --> OUT[Return ranked issues and scores]
+    REVIEW --> OUT
+```
+
+**How to explain it:** “The query is converted into a vector using the same embedding model used for the knowledge base. pgvector ranks stored vectors by cosine similarity. The application returns a limited ranked list and applies a 0.70 threshold to decide whether the result is a candidate match or needs manual review. Similarity is not a guarantee that the suggested article is correct.”
+
+#### 4.6.8 CSV bulk-upload workflow
+
+```mermaid
+flowchart TD
+    A[Operator selects CSV] --> B[Validate extension, size and encoding]
+    B --> C{Valid file?}
+    C -->|No| ERR[Reject upload with validation error]
+    C -->|Yes| D[Check required columns and maximum 100 rows]
+    D --> E{Valid structure?}
+    E -->|No| ERR
+    E -->|Yes| F[Create upload batch record]
+    F --> G[Read each CSV row]
+    G --> H{Row valid and not duplicate?}
+    H -->|No| I[Record failed or skipped row]
+    H -->|Yes| J[Process row through ticket service]
+    J --> K{Ticket saved?}
+    K -->|No| I
+    K -->|Yes| L[Record created ticket and source row]
+    I --> M{More rows?}
+    L --> M
+    M -->|Yes| G
+    M -->|No| N[Update batch counts and status]
+    N --> O[Show batch detail and enable export]
+```
+
+**How to explain it:** “Bulk upload has two validation levels: file-level validation before processing and row-level validation while processing. Each valid row uses the same ticket-processing service as a manual ticket. The batch stores counts and row traceability so the operator can inspect results and export the processed batch.”
+
+#### 4.6.9 Partial failure and persistence behaviour
+
+```mermaid
+flowchart TD
+    A[Ticket request validated] --> B[Run analysis stages]
+    B --> C{An analysis stage fails?}
+    C -->|No| D[Collect all analysis outputs]
+    C -->|Yes| E[Log failure and add warning]
+    E --> F[Continue other eligible analysis stages]
+    F --> G[Collect available outputs]
+    D --> H[Attempt database insert]
+    G --> H
+    H --> I{Database insert succeeds?}
+    I -->|Yes| J[Return saved ticket and analysis]
+    J --> K{Warnings present?}
+    K -->|Yes| L[Mark analysis partial]
+    K -->|No| M[Mark analysis complete]
+    I -->|No| N[Return ticket-save error]
+```
+
+**How to explain it:** “An AI provider failure is not automatically a ticket-submission failure. The service records a warning and attempts to continue with other analysis stages, then saves whatever results are available. But the ticket must be persisted: if the database insert fails, the request returns an error instead of claiming the ticket was saved.”
+
+#### 4.6.10 Local deployment topology
+
+```mermaid
+flowchart LR
+    subgraph Workstation["Developer workstation"]
+        BROWSER["Browser"]
+        VITE["Vite dev server :5173"]
+        API["Uvicorn / FastAPI :8000"]
+        MODELS["Local model runtime and model cache"]
+        PG[("PostgreSQL :5432 + pgvector")]
+        BROWSER --> VITE
+        VITE <-->|HTTP / JSON| API
+        API --> MODELS
+        API <-->|SQL| PG
+    end
+    API <-->|HTTPS API calls| GEMINI["Google Gemini service"]
+```
+
+**How to explain it:** “In the development setup, the browser loads the React app from Vite on port 5173. The app calls FastAPI on port 8000. FastAPI accesses local model runtimes and PostgreSQL, and calls Gemini over the network. This is a local development topology, not a production cloud deployment diagram.”
+
+### 4.7 How to present the diagrams in a review
+
+Use this order when explaining the architecture:
+1. **System context:** identify the operator and external dependencies.
+2. **Container view:** explain the frontend, backend, AI engine, and database boundaries.
+3. **Component view:** explain how FastAPI routes, ticket service, and AI modules are separated.
+4. **Ticket sequence:** walk through one ticket from submission to response.
+5. **AI/ML flow:** explain each model's role and the deterministic priority boundary.
+6. **Database view:** explain what is stored and how ticket/batch/review data relates.
+7. **Focused workflows:** explain category confirmation, priority decisions, retrieval, and CSV bulk upload.
+8. **Failure and deployment views:** explain partial AI failures, persistence requirements, and the local runtime topology.
+
+For every diagram, explain it in four sentences: **purpose** (what question the diagram answers), **entry point** (where the flow begins), **main path** (what the arrows represent), and **boundary/exception** (what is external, optional, or can fail). Avoid reading every box aloud; focus on why each boundary exists.
+ 
 ### 4.5 Data-flow boundaries
 
 - The frontend communicates with the backend through HTTP endpoints; it does not connect directly to PostgreSQL or call Gemini directly.
