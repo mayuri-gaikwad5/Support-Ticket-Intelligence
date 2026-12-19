@@ -1,18 +1,28 @@
-# Python dependencies placeholder.
-# Add packages here as the project develops (backend, ai_engine, tests).
-pandas
-numpy
-langdetect
-sentence-transformers
-torch
-fastapi
-uvicorn[standard]
-sqlalchemy
-psycopg[binary]
-pgvector
-python-dotenv
-pydantic-settings
+# SupportIQ backend, AI/ML, data-processing, and test dependencies.
+# Install with: python -m pip install -r requirements.txt
+
+# API and backend
+fastapi>=0.115
+uvicorn[standard]>=0.30
+sqlalchemy>=2.0
+psycopg[binary]>=3.2
+pgvector>=0.3
+python-dotenv>=1.0
+python-multipart>=0.0.9
+
+# Generative AI
+google-genai>=1.0
+
+# Machine learning and embeddings
+torch>=2.2
+transformers>=4.40
 sentence-transformers>=2.7
+
+# Data processing and evaluation
 numpy>=1.24
+pandas>=2.0
 scikit-learn>=1.3
+
+# API testing
+httpx>=0.27
 pytest>=7.4
