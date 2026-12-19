@@ -38,6 +38,22 @@ The evaluation evidence consists of:
 
 These results verify the tested backend and API behavior. They should not be interpreted as 144 independent model-quality measurements.
 
+### 2.2 Representative AI/ML test scenarios and outcomes
+
+The following table summarizes representative scenario groups from the component evaluations. These are model-quality checks, not a substitute for the detailed per-component results below. “Completed” means the evaluation ran and produced an observable result; it does not mean the model met an accuracy target.
+
+| Scenario ID | Component | Test input / scenario | Expected behaviour | Observed result | Evaluation outcome |
+|---|---|---|---|---|---|
+| CLS-01 | Category classification | 120 synthetic tickets covering all eight supported categories (15 per category) | Predict the correct primary category; compare BART and Gemini against the expected label | BART: 86/120 correct (71.67%); Gemini: 113/120 (94.17%); Gemini macro F1 0.9404 | Evaluation completed; Gemini performed better on this dataset. Remaining category errors are documented in Section 3. |
+| SEN-01 | Sentiment analysis | 30 labelled synthetic examples across Positive, Neutral, and Negative | Predict the expected sentiment label | Horizon model: 29/30 (96.67%); CardiffNLP baseline: 24/30 (80.00%) | Evaluation completed; small labelled sample only. |
+| PRI-EXT-01 | Priority signal extraction | 120 synthetic tickets requiring five structured signals | Return valid values for security, scope, severity, business impact, and workaround | All 120 final records completed; exact five-field match 16/120 (13.33%); scope was weakest at 34.17% | Execution completed; exact-match quality is low and requires improvement. |
+| PRI-ENG-01 | Priority assignment | 120 synthetic tickets with expected priority labels | Apply deterministic rules to validated signals and return the expected priority or Review | 56/120 correct (46.67%); no High-priority examples were present in the expected labels | Evaluation completed; current rule performance is limited and class coverage is incomplete. |
+| SUM-01 | Ticket summarization | 13 synthetic ticket cases, including conflicting or underspecified context | Preserve key ticket facts, avoid unsupported claims, and follow the requested 2–3 sentence format | 13/13 reviewed outputs preserved the main facts with no observed unsupported additions; all were one sentence | Content check passed on this sample; requested length/format check failed in all 13 cases. |
+| KB-01 | Knowledge-base retrieval | Six synthetic issue queries compared with expected knowledge-base issues | Rank the expected issue highly and return a candidate match only when similarity meets the configured threshold | Expected issue appeared in top five for 4/6; ranked first for 3/6; only 1/6 crossed the 0.70 candidate-match threshold | Evaluation completed; ranking and threshold behaviour need improvement. |
+| TEAM-01 | Team recommendation | Nine synthetic tickets, including one vague/underspecified request | Recommend the correct primary team when evidence is sufficient and abstain when it is not | Primary team correct in 8/8 labelled cases; one appropriate abstention; one speculative additional-team suggestion observed | Evaluation completed; promising small-sample result, but extra recommendations need review. |
+
+**Interpretation of status:** The tables report observed performance rather than a universal pass/fail certification. A component can complete its test execution while still failing a quality expectation, as seen in priority extraction, priority assignment, and summarization format compliance. The detailed sections provide the metrics, error analysis, and limitations.
+
 ## 3. Ticket category classification — BART and Gemini
 
 ### 3.1 Test setup
@@ -319,7 +335,7 @@ This is a small synthetic manual evaluation, not a representative production ben
 |---|---|---|
 | Category classification | 120-ticket BART/Gemini comparison, accuracy, macro F1, confusion analysis | Quantitatively evaluated on synthetic data |
 | Sentiment analysis | 30-sample labelled comparison, 507-ticket unlabelled comparison, six-ticket manual spot check | Partially evaluated; real-world accuracy unverified |
-| Priority signal extraction | 120 completed saved outputs; first-pass metrics on 115 records | Execution completed; final metrics need recalculation |
+| Priority signal extraction | 120 completed saved outputs; final per-signal metrics and exact-match rate recalculated from all 120 records | Quantitatively evaluated; low exact-match rate and weak scope extraction identified |
 | Priority assignment | 120-ticket end-to-end production evaluation | Quantitatively evaluated; low accuracy and dataset limitations identified |
 | Ticket summarization | 13 manually reviewed synthetic outputs; 13/13 factually consistent in this sample; one-sentence prompt-compliance issue | Small-sample manual content evaluation; generalization and formal benchmark metrics unavailable |
 | KB similarity/recommendations | Six manually reviewed synthetic queries, six API tests, and historical seven-query experiment | Small-sample manual retrieval evaluation; production-wide quality unverified |
@@ -330,7 +346,6 @@ This is a small synthetic manual evaluation, not a representative production ben
 1. **Synthetic evaluation data:** Classification and priority metrics are based on a limited synthetic dataset and may not represent production traffic.
 2. **Ground-truth quality:** Some expected priority signal labels appear inconsistent with ticket descriptions. Review and correct labels before drawing strong conclusions.
 3. **Priority performance:** The deterministic engine's 46.67% accuracy and frequent Review predictions show that its current rules need further evaluation and refinement. No change should be accepted solely because it improves results on the same test set.
-4. **Signal extraction metrics:** Recalculate all five signal metrics and exact-match rate from the final 120 saved predictions before reporting final performance.
 5. **Sentiment validation:** Obtain a representative human-labelled real-ticket dataset; model agreement is not a substitute for accuracy.
 6. **Summarization quality:** A 13-case manual synthetic review found no factual errors or unsupported additions in the sampled outputs, but all outputs missed the prompt's requested 2–3 sentence format. Expand the evaluation with human reference summaries, independent reviewers, representative real tickets, and a prompt/output constraint check.
 7. **Retrieval quality:** The six-query review found the expected issue in the top five for four cases and ranked it first in three. Expand the query set and independently judged relevance labels; report production-aligned Precision@k, Recall@k, and MRR.
