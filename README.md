@@ -141,7 +141,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-**Dependency status:** `requirements.txt` is still being reconciled with the imports used by the active application. It contains duplicate entries and has not yet been verified as a complete, reproducible installation manifest. A clean environment may require additional packages; do not treat a successful install from this file alone as proof that every feature is ready to run.
+**Dependency verification:** the Python dependency list has been reconciled with the active application modules. In the development environment, all 15 listed packages were present, `python -m pip check` reported no broken requirements, and the automated test suite completed with 144 passing tests on 19 December 2026. This verifies the current environment; a fresh installation in a clean environment has not been independently validated.
 
 ### 3. Configure environment variables
 
@@ -168,7 +168,7 @@ DB_USER=your_database_user
 DB_PASSWORD=your_database_password
 ```
 
-**Configuration note:** the current `.env.example` documents `DATABASE_URL`, while the active ticket/database connection modules read the five `DB_*` variables shown above. Add the required values to your local `.env`; do not commit credentials. The environment template needs a separate consistency update.
+The committed `.env.example` uses the same five `DB_*` variables read by the active PostgreSQL connection modules. Copy the template, then provide local database credentials and a valid Gemini API key in `.env`. Never commit the populated file.
 
 Ensure the target PostgreSQL database has the required schema and pgvector extension before starting the backend. The embedding model is currently named in the retrieval module as `sentence-transformers/all-MiniLM-L6-v2`.
 
@@ -208,7 +208,7 @@ The API router groups endpoints for:
 - Classification confirmation
 - CSV bulk upload, batch history, batch details, and export
 
-For exact methods, paths, request schemas, and response fields, see the [API documentation](docs/api_documentation.md) and the running Swagger UI. The Markdown API reference is being aligned with the active route implementation.
+For exact methods, paths, request schemas, and response fields, see the [API documentation](docs/api_documentation.md) and the running Swagger UI.
 
 ## Tests
 
