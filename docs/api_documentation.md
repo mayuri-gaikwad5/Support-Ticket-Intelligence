@@ -1,321 +1,520 @@
-# SupportIQ – API Documentation
+# SupportIQ API Documentation
 
 ## 1. Overview
 
-SupportIQ is an AI-powered support ticket intelligence system. Its backend exposes REST API endpoints for ticket category classification, sentiment analysis, and retrieval of similar historical tickets.
+SupportIQ exposes a FastAPI REST API for ticket submission and management, AI-assisted analysis, human confirmation, knowledge-base feedback, and CSV batch processing.
 
-### Base URL
+### Base URLs
 
-```text
-http://127.0.0.1:8000
+| Purpose | URL |
+|---|---|
+| API base | `http://127.0.0.1:8000` |
+| Swagger UI | `http://127.0.0.1:8000/docs` |
+| Health check | `http://127.0.0.1:8000/health` |
+
+All application endpoints listed in Sections 3–8 are mounted under the `/api` prefix. Request and response bodies use JSON unless an endpoint explicitly accepts or returns a file.
+
+### General behaviour
+
+- Pydantic validates request bodies. Invalid request bodies normally return HTTP 422.
+- Endpoints may return HTTP 400 for invalid values or rejected input.
+- Database-backed endpoints may return HTTP 404 when the requested ticket or batch does not exist.
+- Internal processing failures generally return HTTP 500. The priority analysis endpoint also returns HTTP 503 for selected temporary service failures.
+- AI outputs are decision-support results. Classification and priority confirmation endpoints preserve explicit human review workflows.
+
+## 2. API endpoint index
+
+The active API router currently exposes 19 `/api` endpoints.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/tickets` | Submit and analyse a ticket |
+| GET | `/api/tickets` | List tickets with pagination and optional filters |
+| GET | `/api/tickets/{ticket_id}` | Retrieve ticket details |
+| PATCH | `/api/tickets/{ticket_id}/status` | Update ticket status |
+| POST | `/api/tickets/{ticket_id}/confirm-classification` | Save human-confirmed ticket categories |
+| POST | `/api/tickets/{ticket_id}/confirm-priority` | Save human-confirmed priority signals and recalculated priority |
+| POST | `/api/tickets/{ticket_id}/accepted-resolutions` | Record an accepted resolution |
+| POST | `/api/classify-category` | Run standalone BART category classification |
+| POST | `/api/analyze-sentiment` | Run standalone sentiment analysis |
+| POST | `/api/analyze-priority` | Extract priority signals and calculate priority |
+| POST | `/api/confirm-priority` | Recalculate priority from supplied signals without updating a ticket |
+| POST | `/api/knowledge-base/recommend` | Run classification, knowledge-base retrieval, and provisional team recommendation |
+| POST | `/api/knowledge-base/feedback` | Save accepted/rejected knowledge-base recommendation feedback |
+| POST | `/api/classification/confirm` | Save a standalone classification confirmation |
+| POST | `/api/summarize-ticket` | Generate a ticket summary |
+| POST | `/api/tickets/bulk-upload` | Upload and process a CSV batch |
+| GET | `/api/tickets/batches` | List upload batches |
+| GET | `/api/tickets/batches/{batch_id}` | Retrieve batch metadata and its ticket rows |
+| GET | `/api/tickets/batches/{batch_id}/export` | Export analysed batch data as CSV |
+
+The application also exposes `GET /` and `GET /health` outside the `/api` prefix.
+
+## 3. Ticket management
+
+### 3.1 Submit a ticket
+
+```http
+POST /api/tickets
 ```
 
-### API Documentation Interface
+Creates a ticket, runs the available analysis stages, and persists the ticket and analysis results.
 
-FastAPI provides an interactive Swagger UI:
+Request body:
 
-```text
-http://127.0.0.1:8000/docs
+```json
+{
+  "title": "Unable to access company email",
+  "description": "I cannot sign in to my company email account.",
+  "customer_name": "Example Customer",
+  "customer_email": "customer@example.com"
+}
 ```
 
-### Common Request Format
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| title | string | Yes | 3–250 characters |
+| description | string | Yes | 5–5000 characters |
+| customer_name | string | Yes | 2–150 characters |
+| customer_email | string | Yes | 5–255 characters |
 
-- Content-Type: `application/json`
-- HTTP method: `POST`
-- Request body: JSON
+Success response: HTTP 201.
 
----
+The response contains:
+- `success` and a submission message.
+- `ticket`: the saved ticket ID, supplied ticket fields, status, and timestamps.
+- `analysis.status`: `analyzed` or `partial`.
+- `analysis.classification`: BART/Gemini classification comparison and review state when available.
+- `analysis.priority`: calculated priority, rule result, and extracted signals when available.
+- `analysis.sentiment`: sentiment result when available.
+- `analysis.summary`: generated summary result when available.
+- `analysis.team_recommendation` and `analysis.similar_tickets` when available.
+- `warnings`: stage-level warnings for analysis steps that could not be completed.
 
-## 2. Category Classification API
+An individual analysis-stage failure can result in a saved ticket with `analysis.status = "partial"`. A failure to persist the ticket returns HTTP 500 and the submission is not reported as successful.
 
-### Endpoint
+### 3.2 List tickets
+
+```http
+GET /api/tickets
+```
+
+Query parameters:
+
+| Parameter | Type | Default | Constraints / purpose |
+|---|---|---:|---|
+| limit | integer | 20 | 1–100 records per page |
+| offset | integer | 0 | Must be 0 or greater |
+| source | string | — | Optional: `manual` or `csv` |
+| batch_id | string | — | Optional upload batch identifier |
+
+The response contains `success`, `total` (matching record count), and `tickets` (the current page).
+
+### 3.3 Get ticket details
+
+```http
+GET /api/tickets/{ticket_id}
+```
+
+Returns `success` and the matching `ticket` record. Returns HTTP 404 if the ticket ID is not found.
+
+### 3.4 Update ticket status
+
+```http
+PATCH /api/tickets/{ticket_id}/status
+```
+
+Request body:
+
+```json
+{
+  "status": "In Progress"
+}
+```
+
+Allowed values are `Open`, `In Progress`, `Resolved`, and `Closed`.
+
+The response contains `success`, `ticket_id`, the updated `ticket_status`, and `updated_at`. Returns HTTP 404 if the ticket does not exist.
+
+### 3.5 Record an accepted resolution
+
+```http
+POST /api/tickets/{ticket_id}/accepted-resolutions
+```
+
+Request body:
+
+```json
+{
+  "resolution": {
+    "description": "The account access issue was resolved after the account was re-enabled."
+  }
+}
+```
+
+The `resolution` field must be a non-empty object. The endpoint appends the resolution to the ticket's accepted-resolution list unless the same object is already present.
+
+The response contains `success`, a message, `ticket_id`, and the saved `accepted_resolutions`. Returns HTTP 404 if the ticket does not exist.
+
+## 4. AI-assisted analysis
+
+### 4.1 Standalone category classification
 
 ```http
 POST /api/classify-category
 ```
 
-### Description
-
-Classifies a support ticket into one of the eight predefined categories and provides category scores. It also evaluates whether the ticket is within the intended organizational IT support scope.
-
-### Request Body
+Request body:
 
 ```json
 {
-  "description": "I am unable to access my company email account. Please help."
+  "description": "I cannot sign in to my company email account."
 }
 ```
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| description | String | Yes | Ticket description; minimum 5 and maximum 5000 characters. |
+The description must contain 5–5000 characters.
 
-### Successful Response – HTTP 200
+This endpoint calls the standalone category classifier and returns `success` together with the classifier result, including its predicted category, scores, and scope information when provided by the classifier. This endpoint is separate from the full ticket-submission pipeline, which compares BART and Gemini classification results.
 
-The following is an actual response captured from the running API:
-
-```json
-{
-  "success": true,
-  "status": "classified",
-  "is_in_scope": true,
-  "predicted_category": "Account / Authentication",
-  "category_score": 0.634870707988739,
-  "category_scores": {
-    "Account / Authentication": 0.634870707988739,
-    "Other": 0.09488546848297119,
-    "Application Performance": 0.06259770691394806,
-    "Technical Issue": 0.0581233985722065,
-    "Data / Reporting Issue": 0.047249309718608856,
-    "General Inquiry": 0.04586922749876976,
-    "Payment / Billing": 0.0302751362323761,
-    "Feature Request": 0.026129014790058136
-  },
-  "scope_scores": {
-    "A support request related to organizational software, IT systems, user accounts, billing, application performance, or business data": 0.949948787689209,
-    "A request unrelated to organizational software or IT support, such as personal travel planning, food, entertainment, or general life advice": 0.05005122348666191
-  }
-}
-```
-
-### Response Fields
-
-| Field | Description |
-|---|---|
-| success | Indicates whether the API request succeeded. |
-| status | Classification processing status. |
-| is_in_scope | Indicates whether the ticket is within the supported domain. |
-| predicted_category | Predicted ticket category. |
-| category_score | Score associated with the predicted category. |
-| category_scores | Scores for all eight categories. |
-| scope_scores | Scores for the in-scope and out-of-scope descriptions. |
-
-**Note:** Scores are decimal values between 0 and 1. They are model scores and should not automatically be interpreted as calibrated probabilities.
-
-### Error Responses
-
-| HTTP Status | Description |
-|---|---|
-| 400 | Invalid ticket description or validation error raised by the classification component. |
-| 422 | Request body validation failed. |
-| 500 | Category classification failed due to an internal error. |
-
----
-
-## 3. Sentiment Analysis API
-
-### Endpoint
+### 4.2 Standalone sentiment analysis
 
 ```http
 POST /api/analyze-sentiment
 ```
 
-### Description
-
-Analyzes the emotional tone of a support ticket and predicts one of three sentiment classes:
-
-- Positive
-- Negative
-- Neutral
-
-Sentiment analysis is performed independently of business priority. Negative sentiment alone does not determine ticket priority.
-
-### Request Body
+Request body:
 
 ```json
 {
-  "description": "I am unable to access my company email account. Please help."
+  "description": "I cannot sign in to my company email account."
 }
 ```
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| description | String | Yes | Ticket description; minimum 5 and maximum 5000 characters. |
+The description must contain 5–5000 characters.
 
-### Successful Response – HTTP 200
+The response contains `success`, `sentiment`, `score`, and `model`. The active sentiment module uses `Horizon-Labs/multilingual-sentiment-small`. Sentiment is analysed independently and is not used by the deterministic priority rules.
 
-Example response:
-
-```json
-{
-  "success": true,
-  "sentiment": "Negative",
-  "score": 0.9813,
-  "model": "Horizon-Labs/multilingual-sentiment-small"
-}
-```
-
-*The sentiment and score above are an example from a previous test. Actual results depend on the submitted ticket.*
-
-### Response Fields
-
-| Field | Description |
-|---|---|
-| success | Indicates whether the API request succeeded. |
-| sentiment | Predicted sentiment: Positive, Negative, or Neutral. |
-| score | Model confidence-like score for the predicted sentiment. |
-| model | Name of the sentiment analysis model used. |
-
-### Error Responses
-
-| HTTP Status | Description |
-|---|---|
-| 400 | Invalid or empty ticket description. |
-| 422 | Request body validation failed. |
-| 500 | Sentiment analysis failed due to an internal error. |
-
----
-
-## 4. Similar Historical Tickets API
-
-### Endpoint
+### 4.3 Priority analysis
 
 ```http
-POST /api/similar-tickets
+POST /api/analyze-priority
 ```
 
-### Description
-
-Retrieves historical support tickets that are semantically similar to the submitted ticket description. Results are ranked according to their similarity scores.
-
-The API supports retrieving a configurable number of results.
-
-### Request Body
+Request body:
 
 ```json
 {
-  "description": "I am unable to access my company email account. Please help.",
+  "description": "The finance application is unavailable to multiple users.",
+  "category": "Technical Issue"
+}
+```
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| description | string | Yes | 5–5000 characters |
+| category | string or null | No | Optional category context |
+
+Gemini extracts five impact signals. The Python priority engine validates those signals and applies deterministic rules. The response contains `success`, `signals`, and the priority result, including `priority`, `status`, `reason`, and `rule_fired` when a rule result is returned.
+
+Allowed signal fields and values:
+
+| Signal | Allowed values |
+|---|---|
+| security | `Yes`, `Suspected`, `No`, `Unknown` |
+| scope | `Organization-wide`, `Multiple users`, `Individual`, `Unknown` |
+| severity | `Total outage`, `Degraded`, `Minor`, `Unknown` |
+| business_impact | `Critical`, `Important`, `Non-critical`, `None`, `Unknown` |
+| workaround | `Available`, `Unavailable`, `Unknown` |
+
+The rule engine can return `Critical`, `High`, `Medium`, `Low`, or `Review`. For `Review`, the priority is not assigned. Sentiment is not an input to this calculation.
+
+### 4.4 Recalculate priority from supplied signals
+
+```http
+POST /api/confirm-priority
+```
+
+This standalone endpoint recalculates priority from supplied signals; it does not persist a ticket confirmation.
+
+Request body:
+
+```json
+{
+  "category": "Technical Issue",
+  "signals": {
+    "security": "No",
+    "scope": "Multiple users",
+    "severity": "Degraded",
+    "business_impact": "Important",
+    "workaround": "Unavailable"
+  }
+}
+```
+
+All five signal fields are required and must use the allowed values in Section 4.3. `category` is optional. The response contains `success`, `confirmed_signals`, and the recalculated priority result.
+
+### 4.5 Knowledge-base recommendation
+
+```http
+POST /api/knowledge-base/recommend
+```
+
+Request body:
+
+```json
+{
+  "description": "Users cannot connect to the corporate Wi-Fi network.",
   "top_k": 5
 }
 ```
 
-| Field | Type | Required | Description |
+| Field | Type | Required | Default / constraints |
 |---|---|---|---|
-| description | String | Yes | Ticket description; minimum 5 and maximum 5000 characters. |
-| top_k | Integer | No | Number of similar tickets to retrieve. Default: 5; minimum: 1; maximum: 10. |
+| description | string | Yes | 5–5000 characters |
+| top_k | integer | No | Default 5; range 1–10 |
 
-### Successful Response – HTTP 200
+The endpoint runs the knowledge-base analysis pipeline. Its result can include:
+- `status` and a human-readable `message`.
+- `classification`, including BART/Gemini comparison and review status.
+- `team_recommendation` and `team_recommendation_status`, when available.
+- `results`, containing retrieved knowledge-base candidates and similarity scores.
+- `top_similarity_score` and `similarity_threshold` when candidates are returned.
 
-Example response structure:
+The current similarity threshold is 0.70. A result at or above the threshold is a candidate match, not an automatically accepted resolution; human verification is still required. Lower-scoring candidates are returned for manual review. The pipeline can also return `no_candidates`, `manual_review`, or `out_of_scope` depending on its results and classification checks.
+
+### 4.6 Save knowledge-base recommendation feedback
+
+```http
+POST /api/knowledge-base/feedback
+```
+
+Request body:
 
 ```json
 {
-  "success": true,
-  "query": "I am unable to access my company email account. Please help.",
-  "total_results": 5,
-  "results": [
-    {
-      "rank": 1,
-      "ticket_text": "Example historical ticket description",
-      "ticket_ids": ["8758"],
-      "category_labels": ["Account / Authentication"],
-      "similarity_score": 0.6364
-    }
-  ]
+  "issue_id": "KB-001",
+  "ticket_description": "Users cannot connect to the corporate Wi-Fi network.",
+  "decision": "accepted",
+  "similarity_score": 0.82
 }
 ```
 
-*This is an illustrative response structure. The ticket text, IDs, category labels, and scores shown here are examples, not a captured complete API response.*
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| issue_id | string | Yes | 1–20 characters |
+| ticket_description | string | Yes | 5–5000 characters |
+| decision | string | Yes | `accepted` or `rejected` |
+| similarity_score | number | Yes | 0–1 |
 
-### Response Fields
+The response contains `success`, a message, `feedback_id`, and `created_at`.
 
-| Field | Description |
-|---|---|
-| success | Indicates whether the API request succeeded. |
-| query | Original ticket description submitted for retrieval. |
-| total_results | Number of similar tickets returned. |
-| results | List of retrieved historical tickets. |
-| rank | Position of the result in the ranked list. |
-| ticket_text | Description of the historical ticket. |
-| ticket_ids | Associated historical ticket ID or IDs. |
-| category_labels | Category labels associated with the historical ticket. |
-| similarity_score | Similarity score between the submitted ticket and retrieved ticket. |
+### 4.7 Generate a ticket summary
 
-### Error Responses
-
-| HTTP Status | Description |
-|---|---|
-| 400 | Invalid ticket description or validation error raised by the retrieval component. |
-| 422 | Request body validation failed. |
-| 500 | Ticket retrieval failed due to an internal error. |
-
----
-
-## 5. Frontend Integration
-
-The React frontend communicates with the FastAPI backend using HTTP POST requests.
-
-The current ticket analysis workflow is:
-
-1. The user enters a support ticket description.
-2. The frontend sends the description to `/api/classify-category`.
-3. The backend returns the predicted category and classification scores.
-4. The frontend sends the description to `/api/analyze-sentiment`.
-5. The backend returns the predicted sentiment and model score.
-6. The frontend sends the description and `top_k` value to `/api/similar-tickets`.
-7. The backend returns relevant historical tickets.
-8. The frontend displays the available analysis results.
-
-### Example Frontend API URLs
-
-```text
-POST http://127.0.0.1:8000/api/classify-category
-
-POST http://127.0.0.1:8000/api/analyze-sentiment
-
-POST http://127.0.0.1:8000/api/similar-tickets
+```http
+POST /api/summarize-ticket
 ```
 
----
+Request body:
 
-## 6. Input Validation and Error Handling
+```json
+{
+  "description": "The application is unavailable for several finance users.",
+  "primary_category": "Application Performance",
+  "secondary_categories": [],
+  "identified_issues": []
+}
+```
 
-The API uses Pydantic request models to validate incoming ticket descriptions.
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| description | string | Yes | 5–5000 characters |
+| primary_category | string or null | No | Optional |
+| secondary_categories | array of strings | No | Defaults to an empty array |
+| identified_issues | array of objects | No | Defaults to an empty array |
 
-Current input constraints:
+The response is the summary result returned by the summarization module. The endpoint does not itself save a ticket.
 
-- Description must be a string.
-- Minimum description length: 5 characters.
-- Maximum description length: 5000 characters.
-- The similar-ticket API accepts `top_k` values from 1 to 10.
-- The default `top_k` value is 5.
+## 5. Human confirmation
 
-The backend returns appropriate HTTP error responses when validation or processing fails.
+### 5.1 Confirm categories on an existing ticket
 
----
+```http
+POST /api/tickets/{ticket_id}/confirm-classification
+```
 
-## 7. Current API Implementation Scope
+Request body:
 
-The following API endpoints are currently implemented:
+```json
+{
+  "confirmed_primary_category": "Account / Authentication",
+  "confirmed_secondary_categories": []
+}
+```
 
-| API Endpoint | Functionality | Status |
+The primary category must be one of the application's configured categories. Secondary categories must also be valid, unique, and different from the primary category.
+
+The endpoint saves the human confirmation, updates the ticket's classification status to `confirmed`, and attempts to generate a team recommendation using the confirmed categories. A team-recommendation failure does not undo a successfully saved category confirmation; the response reports the recommendation status separately.
+
+### 5.2 Confirm priority on an existing ticket
+
+```http
+POST /api/tickets/{ticket_id}/confirm-priority
+```
+
+Request body:
+
+```json
+{
+  "signals": {
+    "security": "No",
+    "scope": "Individual",
+    "severity": "Degraded",
+    "business_impact": "Non-critical",
+    "workaround": "Available"
+  }
+}
+```
+
+The `signals` object must contain exactly the five fields and allowed values listed in Section 4.3. The endpoint selects the best available ticket category, recalculates priority, and persists the human-confirmed signals, priority, and priority status.
+
+### 5.3 Standalone classification confirmation
+
+```http
+POST /api/classification/confirm
+```
+
+This endpoint records a classification confirmation independently of an existing submitted-ticket ID.
+
+Request body:
+
+```json
+{
+  "ticket_description": "I cannot sign in to my company email account.",
+  "bart_primary_category": "Account / Authentication",
+  "gemini_primary_category": "Account / Authentication",
+  "gemini_secondary_categories": [],
+  "identified_issues": [],
+  "confirmed_primary_category": "Account / Authentication",
+  "confirmed_secondary_categories": []
+}
+```
+
+The endpoint validates all supplied categories against the configured category list, rejects duplicate secondary categories, and prevents the primary category from also appearing as a secondary category. It saves the confirmation and attempts a team recommendation using the confirmed categories.
+
+## 6. CSV bulk processing
+
+### 6.1 Upload tickets
+
+```http
+POST /api/tickets/bulk-upload
+```
+
+Content type: `multipart/form-data`
+
+Form field:
+
+| Field | Type | Required |
 |---|---|---|
-| `POST /api/classify-category` | Ticket category classification | Implemented |
-| `POST /api/analyze-sentiment` | Ticket sentiment analysis | Implemented |
-| `POST /api/similar-tickets` | Similar historical ticket retrieval | Implemented |
+| file | CSV file | Yes |
 
-Other project capabilities described in the overall requirements, such as priority detection, team recommendation, resolution recommendation, ticket summarization, ticket management, dashboard analytics, and bulk CSV processing, are not documented here as implemented API endpoints.
+Required CSV headers:
 
-This document describes the three currently implemented APIs and their available request and response structures.
+```text
+title,description,customer_name,customer_email
+```
 
----
+Current limits and behaviour:
+- Maximum file size: 5 MB.
+- Maximum rows: 100 ticket records.
+- File encoding: UTF-8 (UTF-8 with BOM is also accepted).
+- Empty files, missing required headers, invalid CSV, and non-CSV filenames are rejected.
+- Duplicate rows within the upload and tickets already present in the database are skipped.
+- Each accepted row is processed through the same ticket service used for manual ticket submission.
+- Row-level validation or processing failures are recorded in the batch result.
 
-## 8. Running the Backend
+The response includes `success`, `batch_id`, `filename`, `total_rows`, `successful_rows`, `failed_rows`, `skipped_rows`, `batch_status`, and per-row `results`. Batch status can be `completed`, `partial`, or `failed`.
 
-From the project root directory, activate the virtual environment and run:
+### 6.2 List upload batches
+
+```http
+GET /api/tickets/batches
+```
+
+Query parameters:
+
+| Parameter | Type | Default | Constraints |
+|---|---|---:|---|
+| limit | integer | 20 | 1–100 |
+| offset | integer | 0 | Must be 0 or greater |
+
+Returns `success`, `total`, and the paginated `batches` list.
+
+### 6.3 Get batch details
+
+```http
+GET /api/tickets/batches/{batch_id}
+```
+
+Returns `success`, the batch metadata in `batch`, and its associated ticket rows in `tickets`. Returns HTTP 404 if the batch ID does not exist.
+
+### 6.4 Export an analysed batch
+
+```http
+GET /api/tickets/batches/{batch_id}/export
+```
+
+Returns a CSV download containing ticket identity and customer fields, ticket status, submission and batch metadata, BART/Gemini/confirmed categories, classification status, individual priority signals, priority and confirmation fields, sentiment, summary, team recommendation, similar-ticket results, accepted resolutions, and analysis status.
+
+Returns HTTP 404 if the batch does not exist or no ticket records are available for export.
+
+## 7. Root and health endpoints
+
+| Method | Path | Success response |
+|---|---|---|
+| GET | `/` | `{"message": "Support Ticket Intelligence API is running!"}` |
+| GET | `/health` | `{"status": "healthy"}` |
+
+These endpoints are defined on the FastAPI application and are not mounted under `/api`.
+
+## 8. Error handling reference
+
+| HTTP status | Meaning in this API |
+|---|---|
+| 201 | Ticket created successfully |
+| 400 | Invalid input or a business-rule validation error |
+| 404 | Ticket or upload batch not found; or no exportable batch tickets |
+| 413 | Uploaded CSV exceeds the 5 MB size limit |
+| 422 | Pydantic or FastAPI request validation failed |
+| 500 | Unexpected processing, persistence, or internal service failure |
+| 503 | Priority analysis service or Gemini dependency temporarily unavailable |
+
+The exact error body depends on the endpoint and FastAPI exception handler. Do not assume every endpoint returns an identical error schema.
+
+## 9. Frontend integration and end-to-end workflow
+
+The primary ticket-submission workflow is:
+
+1. The frontend submits the ticket fields to `POST /api/tickets`.
+2. The ticket service runs the knowledge-base pipeline, which compares BART and Gemini classification, retrieves knowledge-base candidates, and may generate a provisional team recommendation.
+3. The service extracts priority signals with Gemini and applies deterministic Python priority rules.
+4. The service runs sentiment analysis and ticket summarisation.
+5. The service collects stage-level warnings, persists the ticket and available results, and returns the assembled response.
+6. The frontend displays the analysis and supports human category/priority confirmation through the ticket-specific confirmation endpoints.
+
+The standalone analysis endpoints remain available for independent analysis requests and testing. They are not a description of the primary ticket-submission sequence.
+
+## 10. Running and exploring the API
+
+From the repository root, activate the project's Python virtual environment and run:
 
 ```powershell
-python -m uvicorn backend.app.main:app --reload
+python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The backend runs at:
-
-```text
-http://127.0.0.1:8000
-```
-
-Open the following URL to test the APIs:
+Open Swagger UI at:
 
 ```text
 http://127.0.0.1:8000/docs
 ```
+
+Swagger UI is generated from the active FastAPI route definitions and should be used to inspect the live request schemas and response models. This Markdown document summarises the route implementation; when the implementation changes, update this reference and verify it against Swagger UI and the route modules.
