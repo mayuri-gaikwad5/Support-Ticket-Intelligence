@@ -663,16 +663,46 @@ For every diagram, explain it in four sentences: **purpose** (what question the 
 - The response is checked against the allowed team names and required structure before use.
 - A recommendation may be unavailable if the external model fails; category confirmation can still be saved when its subsequent team recommendation call is unavailable.
 
-### 5.4 Training versus inference
+### 5.4 Model selection, alternatives, and training status
 
-The application primarily uses pretrained models and inference-time prompting/rules. It does not implement an end-to-end model-training pipeline as part of the ticket submission runtime.
+The selected approaches reflect the different kinds of work performed by SupportIQ. No single model is expected to perform every task.
 
-- BART, the sentiment model, and the Sentence Transformer are pretrained models used for inference.
-- Gemini is accessed as an external generative inference service.
-- Priority assignment is a deterministic rule engine, not a trained classifier.
-- Evaluation scripts compare model outputs with prepared expected labels and save prediction/metric artefacts. Those evaluation runs do not imply that the pretrained models were fine-tuned on the evaluation set.
+| Capability | Selected approach | Why this approach was selected | Alternative considered / trade-off |
+|---|---|---|---|
+| Category classification | Pretrained BART zero-shot classifier plus Gemini contextual classification | BART provides an independent pretrained NLP baseline; Gemini adds contextual interpretation and primary/secondary category output. Comparing both exposes disagreements for review. | A task-specific supervised classifier could be trained if a sufficiently large, representative labelled ticket dataset became available. No such fine-tuning is claimed in this implementation. |
+| Sentiment | Pretrained Horizon multilingual sentiment model | Provides a dedicated sentiment prediction model and was compared with a CardiffNLP baseline on labelled synthetic examples. | CardiffNLP was used as a comparison baseline. Rule-based sentiment would be simpler but less capable of interpreting context and multilingual phrasing. |
+| Priority signal extraction | Gemini structured extraction | The five signals require interpretation of evidence and context in free-form ticket text. | A supervised multi-output classifier could be considered after collecting a reliable labelled dataset. Keyword rules alone are likely to miss implicit or nuanced evidence. |
+| Priority assignment | Deterministic Python rules | The final operational priority must be explainable, reproducible, and inspectable. Separating it from the generative model makes the mapping from validated signals to priority auditable. | A learned priority classifier could be explored with representative, consistently labelled historical tickets, but would be less transparent and is not the implemented approach. |
+| Ticket summarization | Gemini generative inference | Produces a concise natural-language summary from ticket facts without requiring a manually maintained template for every issue type. | Extractive templates or sentence-selection methods could produce simpler summaries, but may be less coherent for varied ticket narratives. |
+| Knowledge-base retrieval | all-MiniLM-L6-v2 embeddings with pgvector cosine similarity | Semantic vectors can retrieve related issues even when a new ticket uses different wording from stored knowledge-base variations. | PostgreSQL keyword/full-text search is a simpler baseline; a cross-encoder reranker was explored historically but is not the current production retrieval path. |
+| Team recommendation | Gemini with configured team responsibilities and response validation | Team routing requires interpreting issue context against descriptions of team responsibilities. | A deterministic category-to-team mapping would be easier to audit but less flexible for tickets that span multiple technical areas. |
 
-### 5.5 Evaluation methodology
+**Training status:** The application uses pretrained model inference and external Gemini inference. It does not train BART, the sentiment model, or the Sentence Transformer from scratch, and it does not fine-tune them as part of the documented workflow. Gemini is called as an external model; SupportIQ does not train or fine-tune it. The priority engine is hand-authored deterministic logic, not a machine-learned model.
+
+**Data used for development and evaluation:** The reported classification and priority evaluations use synthetic labelled ticket datasets. Sentiment uses 30 labelled synthetic examples, plus 507 real tickets without human sentiment labels and a six-ticket manual spot check. Summarization uses 13 synthetic cases; knowledge-base retrieval uses six manually reviewed synthetic queries plus a separate historical seven-query experiment; team recommendation uses nine synthetic cases. These are evaluation samples, not model-training datasets. The available evidence does not establish a train/validation/test split for fine-tuning because no fine-tuning was performed. Do not describe these evaluation datasets as training data.
+
+### 5.5 Prompt design and generative-output validation
+
+Gemini is used for category analysis, priority-signal extraction, summarization, and team recommendation. The application prompts provide task-specific ticket context and constrain the requested response:
+
+- **Category analysis:** asks the model to identify the most appropriate supported category and relevant secondary categories from the supplied category set.
+- **Priority signal extraction:** asks for the five defined signal fields (security, scope, severity, business impact, and workaround), with allowed values and evidence-conscious instructions. It is not asked to make the final priority decision.
+- **Summarization:** asks for a concise summary grounded in the supplied ticket facts and available issue context.
+- **Team recommendation:** supplies ticket/category context and configured team responsibilities, and requests a structured primary/additional team recommendation with explanation/evidence.
+
+The backend does not treat generated text as trusted business logic. Where structured fields are required, responses are parsed and validated. Priority signals must use the defined fields and allowed values before they are passed to the deterministic engine. Team recommendations are checked against allowed team names, expected structure, primary-team constraints, duplicate prevention, and required explanation/evidence fields. Human confirmation remains available for category and priority decisions.
+
+This is a description of the prompt design and validation approach, not a verbatim reproduction of every production prompt. The exact prompt templates remain in the relevant AI-engine source modules.
+
+### 5.6 External API reliability, latency, and cost considerations
+
+Gemini is an external runtime dependency. Requests can fail because of service availability, network conditions, quota/rate limits, or invalid credentials. The ticket-processing service isolates analysis stages and records warnings so an unavailable AI stage can result in partial analysis where supported; database persistence failure remains a request failure.
+
+The evaluation runs observed transient HTTP 503 responses. The affected priority-extraction records were retried successfully, and all 120 final records completed. The measured average Gemini call latency was 1.2223 seconds for the 120 priority-signal extraction records and 1.3172 seconds for the 120-ticket category evaluation. These are measured averages for those evaluation runs, not service-level guarantees or end-to-end ticket latency.
+
+The project evidence does not include a verified token-usage or billing export, so no monetary cost figure is claimed. Production operation should monitor request count, prompt/output token usage, latency percentiles, retries, rate-limit responses, and provider charges. Rate limits and quotas are provider/account dependent; the application should be configured and load-tested against the limits of the deployed Gemini account rather than assuming unlimited throughput.
+
+### 5.7 Evaluation methodology
 
 AI/ML evaluation is documented separately in [Testing and Evaluation Report](TESTING_AND_EVALUATION_REPORT.md). The recorded evidence includes:
 - a 120-ticket synthetic category comparison between BART and Gemini;
@@ -685,7 +715,7 @@ AI/ML evaluation is documented separately in [Testing and Evaluation Report](TES
 
 The report distinguishes software/API tests from model-quality evaluation. The recorded 70 backend tests and 74 API tests (144 total) verify tested software behaviour; they are not model accuracy scores.
 
-### 5.6 Known AI/ML limitations and assumptions
+### 5.8 Known AI/ML limitations and assumptions
 
 - Synthetic evaluation sets are small and may not represent real support-ticket distributions.
 - Expected labels may be ambiguous or inconsistent with ticket narratives; measured accuracy depends on label quality.
