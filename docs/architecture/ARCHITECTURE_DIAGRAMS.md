@@ -181,22 +181,22 @@ The runtime retriever encodes the incoming description with `sentence-transforme
 
 ```mermaid
 flowchart TD
-    A["Incoming ticket description"] --> B["MiniLM sentence encoder<br/>384-dimensional normalized vector"]
-    B --> C["PostgreSQL knowledge_base table"]
-    C --> D["pgvector cosine-distance search"]
-    D --> E["Rank query variations per issue_id"]
-    E --> F["Keep highest-ranked variation per canonical issue"]
-    F --> G["Sort by similarity and return top_k (default 5)"]
-    G --> K{ "Any candidates returned?" }
-    K -->|No| L["no_candidates"]
-    K -->|Yes| H{ "Top similarity score >= 0.70?" }
-    H -->|Yes| I["candidate_match<br/>candidate only; human verification required"]
-    H -->|No| J["manual_review<br/>no sufficiently strong candidate"]
-    I --> M["Human inspects symptoms, diagnostics and resolution"]
-    J --> M
+    A["Incoming ticket description"] --> B["MiniLM sentence encoder"]
+    B --> C["Create normalized 384-dimensional vector"]
+    C --> D["Query PostgreSQL knowledge_base with pgvector"]
+    D --> E["Calculate cosine similarity for each query variation"]
+    E --> F["Keep best variation for each issue"]
+    F --> G["Sort candidates and return requested top_k"]
+    G --> H{"Any candidates returned?"}
+    H -->|No| I["No candidates found"]
+    H -->|Yes| J{"Top score at least 0.70?"}
+    J -->|Yes| K["Candidate match"]
+    J -->|No| L["Manual review"]
+    I --> M["Human reviews available evidence"]
+    K --> M
     L --> M
-    M --> N["Accept applicable resolution explicitly"]
-    N --> O["Save accepted resolution on submitted ticket"]
+    M --> N["Human explicitly accepts a resolution"]
+    N --> O["Save accepted resolution to submitted ticket"]
 ```
 
 The similarity score is a vector-similarity measure, not a calibrated probability or proof of identical root cause. A candidate match must not be treated as an automatically approved resolution.
@@ -205,19 +205,19 @@ The similarity score is a vector-similarity measure, not a calibrated probabilit
 
 ```mermaid
 flowchart TD
-    A["Ticket description"] --> B["Gemini extracts structured impact evidence"]
+    A["Ticket description"] --> B["Gemini extracts impact signals"]
     B --> C["Validate signal names and allowed values"]
-    C --> D{ "Signals usable?" }
-    D -->|No / unavailable| E["Unavailable or review state"]
-    D -->|Yes| F["Python deterministic priority engine"]
-    F --> G["Use security, scope, severity,<br/>business impact, workaround and category"]
-    G --> H{ "Evidence sufficient and consistent?" }
-    H -->|Yes| I["Critical / High / Medium / Low"]
+    C --> D{"Are usable signals available?"}
+    D -->|No| E["Priority unavailable or review required"]
+    D -->|Yes| F["Run deterministic Python priority engine"]
+    F --> G["Evaluate security, scope, severity, business impact, workaround and category"]
+    G --> H{"Is the evidence sufficient and consistent?"}
+    H -->|Yes| I["Assign Critical, High, Medium or Low"]
     H -->|No| E
-    E --> J["Human reviews or corrects signals"]
+    E --> J["Human reviews and corrects impact signals"]
     I --> K["Persist priority and extracted signals"]
-    J --> L["Confirm corrected signals"]
-    L --> M["Recalculate with same deterministic rules"]
+    J --> L["Save human-confirmed signals"]
+    L --> M["Recalculate using the same priority rules"]
     M --> K
 ```
 
