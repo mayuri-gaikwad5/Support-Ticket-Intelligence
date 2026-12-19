@@ -269,15 +269,51 @@ A repository evaluation compared the MiniLM embedding retriever with an experime
 
 The reranker improved mean nDCG@5 and the top-1 relevant rate in this small experiment, but did not improve Precision@5. Relevance labels were assigned by manual inspection and are not independently verified ground truth. The Cross-Encoder is experimental and is not the current production retrieval component.
 
-### 8.3 Functional verification and limitations
+### 8.3 Current production retriever — six-query manual evaluation
 
-The knowledge-base API test group recorded six passing tests. This verifies the tested API behavior, not retrieval relevance. The historical experiment is small and must not be presented as a comprehensive evaluation of the current production pipeline. The available evidence does not include a larger production-aligned Precision@k, Recall@k, or MRR benchmark. Future evaluation should use a larger query set, independent relevance judgments, and explicit retrieval metrics.
+The current production retrieval function was evaluated with six synthetic queries. For each query, the top-five results and similarity scores were inspected manually. The expected issue was considered retrieved when it appeared in the top five; this is a small case-based check, not a statistically representative benchmark.
+
+| Test | Query topic | Expected issue | Expected issue rank | Top similarity | Pipeline status |
+|---|---|---|---:|---:|---|
+| KB-01 | Corporate Wi-Fi connection | NET007 — Network Outage Affecting Multiple Users | 1 | 0.7935 | candidate_match |
+| KB-02 | Duplicate invoice charge/refund | PB001 — Duplicate payment charged | 3 | 0.6910 | manual_review |
+| KB-03 | Login failure after password reset | AC002 — Password reset not working | 1 | 0.6868 | manual_review |
+| KB-04 | Slow monthly sales report | AP012 — Slow report generation | 1 | 0.6931 | manual_review |
+| KB-05 | Large CSV upload failure | No exact matching issue in inspected top five | — | 0.6627 | manual_review |
+| KB-06 | Vague application failure | No unambiguous expected issue | — | 0.6493 | manual_review |
+
+Summary of the manual review:
+
+- The expected issue appeared in the top five for four of six queries (4/6). This count includes KB-02, where the correct duplicate-payment issue ranked third.
+- The expected issue ranked first in three of six cases (KB-01, KB-03, and KB-04).
+- Only KB-01 exceeded the 0.70 threshold and produced `candidate_match`. The other five queries produced `manual_review`.
+- KB-02 retrieved the correct duplicate-payment issue at rank three, but a less-specific additional-fees issue ranked first.
+- KB-03 and KB-04 ranked the expected issue first but fell just below the threshold, so they were sent for manual review.
+- KB-05 returned a related slow-upload issue, not an exact match for a large-file upload failure.
+- KB-06 was deliberately vague; its loosely related results support retaining manual review rather than treating the top result as a confirmed match.
+
+The six-query review suggests that the threshold can defer relevant first-ranked results when their scores are slightly below 0.70, while ranking can still place a relevant result below a less-specific result. Similarity scores are retrieval signals, not proof of semantic correctness.
+
+The knowledge-base API test group separately recorded six passing software tests. Those tests verify the tested API behavior, not retrieval relevance. This six-query manual review is preliminary and must not be presented as a comprehensive benchmark. It does not establish production-wide accuracy or robust Precision@k, Recall@k, or MRR. Future evaluation should use a larger query set, independently reviewed relevance labels, and explicit retrieval metrics.
 
 ## 9. Team recommendation — Gemini
 
-The team recommender uses Gemini and the application's `TEAM_RESPONSIBILITIES` definitions to suggest a responsible support team based on the confirmed ticket categories. Functional verification was performed through the category-confirmation workflow: after a transient Gemini generation failure was resolved, category confirmation was saved and the primary team recommendation was displayed.
+The team recommender uses Gemini (`gemini-3.5-flash-lite` by default) and the application's `TEAM_RESPONSIBILITIES` definitions. It returns a structured recommendation with a primary team, any additional teams, and supporting explanation/evidence. The response is validated against the allowed team names and structural requirements.
 
-No formal labelled benchmark, top-1 team accuracy, precision/recall, or human acceptance-rate evaluation is recorded. Therefore, team recommendation is functionally verified in the tested workflow, but its recommendation quality is not quantitatively established. Future evaluation should use human-labelled ticket-to-team assignments and record top-1 accuracy, top-k accuracy, and reviewer acceptance.
+Nine synthetic cases (TEAM-01 to TEAM-09) were manually evaluated:
+
+| Check | Result |
+|---|---:|
+| Structurally valid JSON responses | 9/9 |
+| Correct primary team on cases with a designated expected team | 8/8 |
+| Appropriate abstention for a vague ticket with no clear team | 1/1 |
+| Final unresolved model/API failures | 0 |
+
+For TEAM-09, the vague report “application is not working” produced no primary team and an empty recommendation list, which was the expected abstention. In TEAM-01, the primary team was correct, but an additional Database Team recommendation was speculative because the ticket did not provide evidence of a database problem. This is one observed unsupported additional recommendation in the sample.
+
+TEAM-01 experienced a transient HTTP 503; retry succeeded. All nine cases ultimately completed. Explanations and cited evidence generally aligned with the ticket content in this sample.
+
+This is a small synthetic manual evaluation, not a representative production benchmark. The 8/8 primary-team result applies only to the eight cases with designated expected teams; it must not be generalized as production accuracy. Future evaluation should use a larger human-labelled ticket-to-team dataset and measure top-1/top-k accuracy, unsupported additional recommendations, and reviewer acceptance.
 
 ## 10. Consolidated AI/ML evaluation status
 
@@ -288,8 +324,8 @@ No formal labelled benchmark, top-1 team accuracy, precision/recall, or human ac
 | Priority signal extraction | 120 completed saved outputs; first-pass metrics on 115 records | Execution completed; final metrics need recalculation |
 | Priority assignment | 120-ticket end-to-end production evaluation | Quantitatively evaluated; low accuracy and dataset limitations identified |
 | Ticket summarization | 13 manually reviewed synthetic outputs; 13/13 factually consistent in this sample; one-sentence prompt-compliance issue | Small-sample manual content evaluation; generalization and formal benchmark metrics unavailable |
-| KB similarity/recommendations | Six passing API tests and historical seven-query retrieval experiment | Functionally tested; limited historical quality evaluation |
-| Team recommendation | Verified category-confirmation workflow and displayed recommendation | Functionally tested; recommendation quality not benchmarked |
+| KB similarity/recommendations | Six manually reviewed synthetic queries, six API tests, and historical seven-query experiment | Small-sample manual retrieval evaluation; production-wide quality unverified |
+| Team recommendation | Nine manually reviewed synthetic cases; 8/8 primary-team assignments correct on labelled cases and one appropriate abstention | Small-sample manual evaluation; production-wide quality unverified |
 
 ## 11. Overall limitations and recommended improvements
 
@@ -299,13 +335,13 @@ No formal labelled benchmark, top-1 team accuracy, precision/recall, or human ac
 4. **Signal extraction metrics:** Recalculate all five signal metrics and exact-match rate from the final 120 saved predictions before reporting final performance.
 5. **Sentiment validation:** Obtain a representative human-labelled real-ticket dataset; model agreement is not a substitute for accuracy.
 6. **Summarization quality:** A 13-case manual synthetic review found no factual errors or unsupported additions in the sampled outputs, but all outputs missed the prompt's requested 2–3 sentence format. Expand the evaluation with human reference summaries, independent reviewers, representative real tickets, and a prompt/output constraint check.
-7. **Retrieval quality:** Expand the query set and independently judged relevance labels; report production-aligned Precision@k, Recall@k, and MRR.
-8. **Team recommendation quality:** Collect human-assigned teams and reviewer acceptance data to evaluate top-1/top-k accuracy.
+7. **Retrieval quality:** The six-query review found the expected issue in the top five for four cases and ranked it first in three. Expand the query set and independently judged relevance labels; report production-aligned Precision@k, Recall@k, and MRR.
+8. **Team recommendation quality:** The nine-case review found correct primary teams in eight labelled cases, one appropriate abstention, and one speculative additional team. Collect a larger set of human-assigned teams and reviewer acceptance data to evaluate top-1/top-k accuracy and unsupported recommendations.
 9. **External model availability:** Gemini requests can experience transient service errors. Retry behavior and graceful handling should remain covered by tests.
 10. **Human oversight:** Model outputs are decision-support suggestions. Ambiguous classifications, low-confidence/unknown evidence, and recommendations should remain reviewable by a human.
 
 ## 12. Conclusion
 
-SupportIQ's seven AI/ML capabilities have varying levels of evaluation evidence. Category classification has the strongest quantitative comparison in the available synthetic evaluation, with Gemini outperforming BART on the tested dataset. Sentiment selection is supported by a small labelled synthetic comparison and limited manual spot checking, but real-world accuracy remains unknown. Priority extraction completed all 120 saved records, although its final aggregate metrics still need recalculation. The deterministic priority engine's measured accuracy is 46.67%, highlighting a clear area for improvement. Ticket summarization has now received a 13-case manual synthetic content review: all sampled outputs preserved the ticket facts without observed unsupported additions, but none followed the requested 2–3 sentence format. This small sample does not establish general performance. The current production knowledge-base recommendation pipeline and team recommendation still require dedicated AI/ML quality evaluation.
+SupportIQ's seven AI/ML capabilities have varying levels of evaluation evidence. Category classification has the strongest quantitative comparison in the available synthetic evaluation, with Gemini outperforming BART on the tested dataset. Sentiment selection is supported by a small labelled synthetic comparison and limited manual spot checking, but real-world accuracy remains unknown. Priority extraction completed all 120 saved records, although its final aggregate metrics still need recalculation. The deterministic priority engine's measured accuracy is 46.67%, highlighting a clear area for improvement. Ticket summarization has now received a 13-case manual synthetic content review: all sampled outputs preserved the ticket facts without observed unsupported additions, but none followed the requested 2–3 sentence format. This small sample does not establish general performance. The current production knowledge-base retriever received a six-query manual evaluation: the expected issue appeared in the top five in four cases, but only one query crossed the configured similarity threshold and produced a candidate match. Team recommendation received a nine-case synthetic review, with correct primary teams in eight labelled cases and one appropriate abstention; one speculative additional team was observed. Both evaluations remain small and do not establish production-wide quality.
 
 The 144 passing backend and API tests provide supporting evidence that the tested software paths work. They do not replace model-quality evaluation. Further work should prioritize reliable human-labelled datasets, final priority-signal metric recalculation, and quality benchmarks for summarization, retrieval, and team recommendations.
