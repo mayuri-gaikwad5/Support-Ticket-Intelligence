@@ -18,7 +18,8 @@ flowchart LR
         API["FastAPI application<br/>REST routes + validation"]
         SVC["Ticket service<br/>orchestration + persistence"]
         subgraph AI["AI engine modules"]
-            CLS["Classification pipeline<br/>BART + Gemini validation"]
+            PIPE["Knowledge-base analysis pipeline<br/>classification + retrieval + provisional routing"]
+            CLS["Classification<br/>BART + Gemini validation"]
             KB["Knowledge-base retrieval<br/>MiniLM embeddings"]
             PRI["Priority analysis<br/>Gemini signals + Python rules"]
             SEN["Sentiment analysis<br/>Horizon Labs transformer"]
@@ -35,11 +36,13 @@ flowchart LR
     USER --> UI
     UI <-->|"HTTP / JSON"| API
     API --> SVC
-    SVC --> CLS
-    SVC --> KB
+    SVC --> PIPE
     SVC --> PRI
     SVC --> SEN
     SVC --> SUM
+    PIPE --> CLS
+    PIPE --> KB
+    PIPE --> TEAM
     CLS -->|"zero-shot inference"| BART["BART-large-MNLI<br/>local model runtime"]
     CLS -->|"classification validation"| GEM
     KB -->|"encode query"| MINILM["all-MiniLM-L6-v2<br/>local embedding runtime"]
@@ -56,7 +59,7 @@ flowchart LR
     classDef storage fill:#f3e8ff,stroke:#9333ea,color:#581c87
     class USER user
     class UI client
-    class API,SVC,CLS,KB,PRI,SEN,SUM,TEAM,DBACCESS app
+    class API,SVC,PIPE,CLS,KB,PRI,SEN,SUM,TEAM,DBACCESS app
     class BART,MINILM,GEM model
     class PG storage
 ```
