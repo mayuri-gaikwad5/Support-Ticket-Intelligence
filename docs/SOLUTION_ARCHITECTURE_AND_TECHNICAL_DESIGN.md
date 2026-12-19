@@ -175,30 +175,79 @@ The pipeline isolates failures for several analysis stages: if an AI analysis st
 
 ### 4.1 High-level architecture
 
-The system is organised into four primary runtime layers: frontend, API/application backend, AI/ML engine, and data storage.
+The architecture is shown from left to right to make the system boundaries and request flow clear. Each column represents a logical layer, from the support operator and browser interface through the backend and AI/ML processing to persistent storage. Gemini is shown separately because it is an external inference service; it is not hosted inside the SupportIQ backend.
 
 ```mermaid
-flowchart TB
-    U[Support operator]
-    FE[React 19 + Vite frontend]
-    API[FastAPI application and API router]
-    SVC[Ticket service and application logic]
-    AI[AI/ML engine modules]
-    EXT[Gemini API]
-    LOCAL[BART, sentiment and embedding models]
-    DB[(PostgreSQL 19)]
-    VEC[(pgvector knowledge-base vectors)]
+flowchart LR
+    U["Support operator"]
 
-    U --> FE
-    FE <-->|HTTP JSON / CSV| API
-    API --> SVC
-    SVC --> AI
-    AI <-->|LLM requests and structured responses| EXT
-    AI --> LOCAL
-    SVC <-->|SQL / JSONB| DB
-    AI <-->|Vector similarity query| VEC
-    VEC --- DB
+    subgraph PRESENTATION["1. Presentation layer"]
+        direction TB
+        FE["React 19 + Vite frontend"]
+        SCREENS["Ticket submission, ticket views<br/>AI insights and human review"]
+        FE --> SCREENS
+    end
+
+    subgraph API_LAYER["2. API layer"]
+        direction TB
+        API["FastAPI application"]
+        ROUTER["Central API router<br/>Request validation and routing"]
+        API --> ROUTER
+    end
+
+    subgraph APPLICATION["3. Application layer"]
+        direction TB
+        SVC["Ticket service"]
+        ORCH["Analysis orchestration<br/>Warnings, result assembly"]
+        SVC --> ORCH
+    end
+
+    subgraph AI_LAYER["4. AI / ML processing layer"]
+        direction TB
+        CLASS["Category classification<br/>BART + Gemini"]
+        SIGNALS["Priority signal extraction<br/>Gemini"]
+        RULES["Priority assignment<br/>Deterministic rules"]
+        SENT["Sentiment analysis<br/>Pretrained sentiment model"]
+        SUMMARY["Ticket summarization<br/>Gemini"]
+        RETRIEVAL["Knowledge retrieval<br/>Sentence Transformers"]
+        TEAM["Team recommendation<br/>Gemini"]
+        SIGNALS --> RULES
+    end
+
+    subgraph DATA_LAYER["5. Data layer"]
+        direction TB
+        DB[("PostgreSQL 19")]
+        VECTOR["pgvector extension<br/>Knowledge-base embeddings"]
+        DB --- VECTOR
+    end
+
+    GEMINI["External Google Gemini API"]
+
+    U -->|"Ticket details / review actions"| FE
+    SCREENS <-->|"HTTP JSON / CSV"| API
+    ROUTER -->|"Validated request"| SVC
+    ORCH --> CLASS
+    ORCH --> SIGNALS
+    ORCH --> SENT
+    ORCH --> SUMMARY
+    ORCH --> RETRIEVAL
+    ORCH --> TEAM
+    RULES -->|"Priority result"| ORCH
+    ORCH -->|"Save ticket and analysis"| DB
+    RETRIEVAL <-->|"Embedding similarity search"| VECTOR
+    CLASS <-->|"Prompt / response"| GEMINI
+    SIGNALS <-->|"Prompt / response"| GEMINI
+    SUMMARY <-->|"Prompt / response"| GEMINI
+    TEAM <-->|"Prompt / response"| GEMINI
+    FE -->|"Displayed results"| U
+
+    classDef external fill:#fff4e5,stroke:#c58b35,color:#5b3b0a
+    class GEMINI external
 ```
+
+**Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval queries the pgvector extension in PostgreSQL, while Gemini-dependent tasks call the external Gemini API. The ticket service then persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
+
+**Important boundary:** The AI/ML layer does not replace the application layer or database. It supplies analysis outputs to the ticket service; the service controls orchestration, warning handling, and persistence. Human confirmation remains part of the operator workflow.
 
 ### 4.2 Major components and responsibilities
 
