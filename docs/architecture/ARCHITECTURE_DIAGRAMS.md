@@ -40,6 +40,7 @@ flowchart LR
     SVC --> PRI
     SVC --> SEN
     SVC --> SUM
+    SVC --> DBACCESS
     PIPE --> CLS
     PIPE --> KB
     PIPE --> TEAM
@@ -79,6 +80,7 @@ sequenceDiagram
     participant SVC as ticket_service.process_ticket
     participant PIPE as KB/classification pipeline
     participant MODELS as BART, MiniLM and Gemini
+    participant TEAM as Team recommender
     participant PRI as Priority modules
     participant SEN as Sentiment model
     participant SUM as Summary module
@@ -89,10 +91,15 @@ sequenceDiagram
     API->>SVC: process_ticket(validated request)
     SVC->>PIPE: Analyze description
     PIPE->>MODELS: BART scope/category + Gemini classification
+    opt Gemini classification is classified
+        PIPE->>TEAM: Recommend teams from Gemini categories and issues
+        TEAM->>MODELS: Generate provisional routing
+        MODELS-->>TEAM: Validated team recommendation
+        TEAM-->>PIPE: Provisional team recommendation
+    end
     PIPE->>MODELS: MiniLM query embedding
     PIPE->>DB: Retrieve ranked KB candidates (pgvector)
     DB-->>PIPE: Candidate issues and resolution context
-    PIPE->>MODELS: Gemini provisional team recommendation (when classified)
     PIPE-->>SVC: Classification, KB results, team recommendation
 
     SVC->>PRI: Extract priority signals
