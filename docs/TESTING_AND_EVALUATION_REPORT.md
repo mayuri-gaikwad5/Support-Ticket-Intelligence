@@ -222,17 +222,34 @@ This experiment is not part of the production engine and is not adopted as the p
 
 ## 7. Ticket summarization — Gemini
 
-### 7.1 Functional verification
+### 7.1 Test setup
 
-Ticket summarization is implemented as a Gemini-backed capability that generates a concise summary from ticket content. The summarization API test group recorded five passing tests.
+The summarization endpoint `POST /api/summarize-ticket` was tested against 13 manually reviewed synthetic ticket cases using the configured Gemini model, `gemini-3.5-flash-lite`. The cases covered common support categories, technical details, billing issues, feature requests, underspecified reports, and one conflicting-context case in which the supplied category/issue context did not match the original ticket description.
 
-| Test scenario | Expected behavior | Recorded result |
-|---|---|---|
-| Summarization API test group | Endpoint handles tested summarization requests and responses | 5 tests passed |
+Each generated summary was compared with its source ticket for preservation of key facts, inclusion of important details, and unsupported additions. The test was a small manual content review, not a reference-summary benchmark or a statistically representative evaluation.
 
-### 7.2 Quality evaluation gap
+### 7.2 Results
 
-No formal reference-summary benchmark or human-rated quality study is recorded in the available evidence. ROUGE, BERTScore, factual-consistency scoring, and reviewer ratings have not been reported. Therefore, the five passing API tests establish functional behavior only; they do not establish summary quality or factual accuracy. Future evaluation should compare generated summaries with human-written references and review omissions, unsupported claims, and preservation of key technical details.
+| Evaluation check | Result |
+|---|---:|
+| Test cases submitted successfully | 13/13 |
+| Summaries generated | 13/13 |
+| Key ticket facts preserved in manual review | 13/13 |
+| Unsupported facts observed | 0 |
+| Important omissions observed | 0 |
+| Conflicting-context case handled by prioritizing original ticket | 1/1 |
+| Underspecified cases handled without inventing details | 4/4 |
+| Requested 2–3 sentence format followed | 0/13 |
+
+All 13 outputs were judged factually consistent with their input tickets in this sample. The conflicting-context case correctly prioritized the original ticket description rather than introducing the unrelated supplied category/issue context. In four underspecified cases, the summaries retained the stated uncertainty and did not invent missing details.
+
+### 7.3 Observations and limitations
+
+All 13 generated summaries consisted of one sentence, although the prompt requests a 2–3 sentence summary. This is a prompt-compliance limitation. The summaries were concise and readable, but the requested sentence-count constraint was not followed.
+
+The first attempt at the additional edge cases produced HTTP 422 responses because the test script sent null values for optional list fields. The requests were corrected to send only the description, and the four cases then generated summaries successfully. These initial validation errors were test-request construction issues, not Gemini generation failures.
+
+This evaluation is limited to 13 manually reviewed synthetic cases. It does not include human-written reference summaries, inter-reviewer agreement, ROUGE/BERTScore, a formal factual-consistency metric, production-distribution sampling, or latency analysis. The observed 13/13 result must not be interpreted as a general accuracy rate for real-world tickets. Future work should expand the dataset, use independent human reviewers and reference summaries, and adjust the prompt or output validation to enforce the requested 2–3 sentence format.
 
 ## 8. Knowledge-base similarity and recommendations
 
@@ -270,7 +287,7 @@ No formal labelled benchmark, top-1 team accuracy, precision/recall, or human ac
 | Sentiment analysis | 30-sample labelled comparison, 507-ticket unlabelled comparison, six-ticket manual spot check | Partially evaluated; real-world accuracy unverified |
 | Priority signal extraction | 120 completed saved outputs; first-pass metrics on 115 records | Execution completed; final metrics need recalculation |
 | Priority assignment | 120-ticket end-to-end production evaluation | Quantitatively evaluated; low accuracy and dataset limitations identified |
-| Ticket summarization | Five passing API tests | Functionally tested; summary quality not benchmarked |
+| Ticket summarization | 13 manually reviewed synthetic outputs; 13/13 factually consistent in this sample; one-sentence prompt-compliance issue | Small-sample manual content evaluation; generalization and formal benchmark metrics unavailable |
 | KB similarity/recommendations | Six passing API tests and historical seven-query retrieval experiment | Functionally tested; limited historical quality evaluation |
 | Team recommendation | Verified category-confirmation workflow and displayed recommendation | Functionally tested; recommendation quality not benchmarked |
 
@@ -281,7 +298,7 @@ No formal labelled benchmark, top-1 team accuracy, precision/recall, or human ac
 3. **Priority performance:** The deterministic engine's 46.67% accuracy and frequent Review predictions show that its current rules need further evaluation and refinement. No change should be accepted solely because it improves results on the same test set.
 4. **Signal extraction metrics:** Recalculate all five signal metrics and exact-match rate from the final 120 saved predictions before reporting final performance.
 5. **Sentiment validation:** Obtain a representative human-labelled real-ticket dataset; model agreement is not a substitute for accuracy.
-6. **Summarization quality:** Add human review for factual consistency, completeness, and unsupported statements.
+6. **Summarization quality:** A 13-case manual synthetic review found no factual errors or unsupported additions in the sampled outputs, but all outputs missed the prompt's requested 2–3 sentence format. Expand the evaluation with human reference summaries, independent reviewers, representative real tickets, and a prompt/output constraint check.
 7. **Retrieval quality:** Expand the query set and independently judged relevance labels; report production-aligned Precision@k, Recall@k, and MRR.
 8. **Team recommendation quality:** Collect human-assigned teams and reviewer acceptance data to evaluate top-1/top-k accuracy.
 9. **External model availability:** Gemini requests can experience transient service errors. Retry behavior and graceful handling should remain covered by tests.
@@ -289,6 +306,6 @@ No formal labelled benchmark, top-1 team accuracy, precision/recall, or human ac
 
 ## 12. Conclusion
 
-SupportIQ's seven AI/ML capabilities have been implemented and have varying levels of evaluation evidence. Category classification has the strongest quantitative comparison in the available synthetic evaluation, with Gemini outperforming BART on the tested dataset. Sentiment selection is supported by a small labelled synthetic comparison and limited manual spot checking, but real-world accuracy remains unknown. Priority extraction completed all 120 saved records, although its final aggregate metrics still need recalculation. The deterministic priority engine's measured accuracy is 46.67%, highlighting a clear area for improvement. Summarization, knowledge-base recommendations, and team recommendation have functional test evidence, but require dedicated quality benchmarks.
+SupportIQ's seven AI/ML capabilities have varying levels of evaluation evidence. Category classification has the strongest quantitative comparison in the available synthetic evaluation, with Gemini outperforming BART on the tested dataset. Sentiment selection is supported by a small labelled synthetic comparison and limited manual spot checking, but real-world accuracy remains unknown. Priority extraction completed all 120 saved records, although its final aggregate metrics still need recalculation. The deterministic priority engine's measured accuracy is 46.67%, highlighting a clear area for improvement. Ticket summarization has now received a 13-case manual synthetic content review: all sampled outputs preserved the ticket facts without observed unsupported additions, but none followed the requested 2–3 sentence format. This small sample does not establish general performance. The current production knowledge-base recommendation pipeline and team recommendation still require dedicated AI/ML quality evaluation.
 
 The 144 passing backend and API tests provide supporting evidence that the tested software paths work. They do not replace model-quality evaluation. Further work should prioritize reliable human-labelled datasets, final priority-signal metric recalculation, and quality benchmarks for summarization, retrieval, and team recommendations.
