@@ -1,0 +1,294 @@
+# SupportIQ — Testing and Evaluation Report
+
+**Project:** Support Ticket Intelligence (SupportIQ)  
+**Evaluation date:** 19 December 2026  
+**Scope:** AI/ML component testing and supporting backend/API verification
+
+## 1. Purpose and scope
+
+This report records the available test evidence for the seven AI/ML capabilities in SupportIQ:
+
+1. Ticket category classification — BART and Gemini
+2. Sentiment analysis
+3. Priority signal extraction — Gemini
+4. Priority assignment — deterministic rules engine
+5. Ticket summarization — Gemini
+6. Knowledge-base similarity and recommendations — Sentence Transformers and pgvector
+7. Team recommendation — Gemini
+
+The report distinguishes model-quality evaluation from software/API tests. A passing API test confirms expected application behavior for the tested case; it does not, by itself, establish model accuracy. Results on synthetic data and small manually judged samples are identified as such. No unmeasured quality scores are inferred.
+
+## 2. Test environment and method
+
+SupportIQ uses a FastAPI backend, Python AI modules, PostgreSQL with pgvector, Hugging Face Transformers, Sentence Transformers, and the Google Gen AI SDK. The frontend is React/Vite, but UI/dashboard checks are outside the AI/ML evaluation scope of this report.
+
+The evaluation evidence consists of:
+- Saved synthetic ticket evaluation datasets and model prediction outputs.
+- Model comparison and retrieval evaluation reports already present in the repository.
+- Existing automated backend and API test results.
+- Manual inspection of selected model outputs and known failure cases.
+
+### 2.1 Automated software test results
+
+| Test group | Result |
+|---|---:|
+| Backend unit tests | 70 passed |
+| API tests | 74 passed |
+| **Total** | **144 passed** |
+
+These results verify the tested backend and API behavior. They should not be interpreted as 144 independent model-quality measurements.
+
+## 3. Ticket category classification — BART and Gemini
+
+### 3.1 Test setup
+
+Both classifiers were evaluated on the same 120-ticket synthetic dataset, with 15 examples for each of the eight supported categories:
+
+- Technical Issue
+- Payment / Billing
+- Account / Authentication
+- Application Performance
+- Data / Reporting Issue
+- General Inquiry
+- Feature Request
+- Other
+
+BART uses `facebook/bart-large-mnli` for zero-shot classification. Gemini returns a structured classification response. Primary-category accuracy and macro F1 are reported separately from the relaxed category-identification check, which counts a category as identified when it appears as either primary or secondary.
+
+### 3.2 Results
+
+| Metric | BART | Gemini |
+|---|---:|---:|
+| Tickets evaluated | 120 | 120 |
+| Correct primary categories | 86 | 113 |
+| Primary accuracy | 71.67% | 94.17% |
+| Macro F1 | 0.7093 | 0.9404 |
+| Category identified as primary or secondary | 86/120 | 117/120 |
+| Category-identification rate | 71.67% | 97.50% |
+| Secondary-only correct identifications | 0 | 4 |
+| Average inference latency | 5.2640 s | 1.3172 s |
+| Out-of-scope outputs | 1 | 0 |
+| Final unresolved errors | 0 | 0 |
+
+Gemini's primary-category results by class:
+
+| Category | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| Technical Issue | 0.92 | 0.73 | 0.81 | 15 |
+| Payment / Billing | 0.88 | 1.00 | 0.94 | 15 |
+| Account / Authentication | 0.93 | 0.93 | 0.93 | 15 |
+| Application Performance | 1.00 | 1.00 | 1.00 | 15 |
+| Data / Reporting Issue | 1.00 | 1.00 | 1.00 | 15 |
+| General Inquiry | 1.00 | 0.87 | 0.93 | 15 |
+| Feature Request | 1.00 | 1.00 | 1.00 | 15 |
+| Other | 0.83 | 1.00 | 0.91 | 15 |
+| **Macro average** | **0.95** | **0.94** | **0.94** | **120** |
+
+Gemini's average latency is the measured average model-call processing time and excludes the deliberate inter-request delay used during evaluation.
+
+### 3.3 Error analysis and handling
+
+The Gemini confusion matrix showed the main primary-category errors:
+- Three Technical Issue tickets were predicted as Other.
+- One Technical Issue ticket was predicted as Account / Authentication.
+- One Account / Authentication ticket was predicted as Technical Issue.
+- Two General Inquiry tickets were predicted as Payment / Billing.
+
+The final Gemini run had five transient HTTP 503 failures. The affected records were retried, and all 120 records completed successfully. The final evaluation therefore reports zero unresolved inference errors; the transient failures remain an operational reliability observation.
+
+### 3.4 Interpretation
+
+On this balanced synthetic dataset, Gemini outperformed BART on primary accuracy and macro F1, and its measured average latency was lower in this run. The results do not establish performance on a representative production distribution. Human review remains necessary for disagreements, uncertain outputs, and cases where the ticket description is ambiguous.
+
+## 4. Sentiment analysis
+
+### 4.1 Models and test data
+
+The production model is `Horizon-Labs/multilingual-sentiment-small`. The baseline comparison model is `cardiffnlp/twitter-roberta-base-sentiment-latest`. Both produce Positive, Negative, or Neutral labels. Sentiment is evaluated independently and is not used as an input to the priority engine.
+
+### 4.2 Synthetic evaluation
+
+Both models were compared on the same 30 synthetic support-ticket samples.
+
+| Metric | CardiffNLP baseline | Horizon Labs |
+|---|---:|---:|
+| Correct predictions | 24/30 | 29/30 |
+| Agreement with expected labels | 80.00% | 96.67% |
+| Neutral correctly classified | 4/10 | 9/10 |
+| Negative correctly classified | 10/10 | 10/10 |
+| Positive correctly classified | 10/10 | 10/10 |
+
+One shared error was a factual laptop error-code report that both models classified as Negative instead of Neutral.
+
+### 4.3 Real-ticket comparison and spot check
+
+On 507 English support tickets without human-verified sentiment labels, model prediction distributions were:
+
+| Prediction | CardiffNLP | Horizon Labs |
+|---|---:|---:|
+| Neutral | 404 | 473 |
+| Negative | 103 | 33 |
+| Positive | 0 | 1 |
+| **Total** | **507** | **507** |
+
+The models agreed on 432/507 tickets (85.21%) and disagreed on 75. This is agreement only; without verified labels it is not an accuracy score.
+
+A separate manual spot check reviewed six real tickets provisionally expected to be Neutral. Horizon Labs matched all six provisional labels (6/6). This small sample is preliminary and not representative of all support tickets.
+
+### 4.4 Interpretation and limitations
+
+Horizon Labs was selected for production based on its higher result on the 30 synthetic examples, stronger Neutral identification in that sample, relevance of its model card to support-ticket text, and the small manual spot check. The synthetic set is small, the 507-ticket dataset has no human-verified labels, and the six-ticket spot check is too small to establish real-world accuracy. Representative human-labelled tickets are required for stronger validation.
+
+## 5. Priority signal extraction — Gemini
+
+### 5.1 Purpose and expected output
+
+Gemini extracts five evidence-based signals from the ticket description:
+
+| Signal | Allowed values |
+|---|---|
+| Security | Yes, Suspected, No, Unknown |
+| Scope | Organization-wide, Multiple users, Individual, Unknown |
+| Severity | Total outage, Degraded, Minor, Unknown |
+| Business impact | Critical, Important, Non-critical, None, Unknown |
+| Workaround | Available, Unavailable, Unknown |
+
+The extractor is responsible for structured signal extraction, not final priority assignment. The prompt instructs it to use explicit evidence and avoid unsupported assumptions. Sentiment is not used.
+
+### 5.2 Execution status and available metrics
+
+The final saved prediction file contains 120 ticket records after retrying five transient API failures (SYN-044, SYN-049, SYN-093, SYN-096, and SYN-118). All five retries succeeded, leaving 120 completed records and zero unresolved API errors.
+
+The first-pass metric report was calculated on only 115 successful records, before those five retries:
+
+| Signal | First-pass accuracy | Correct / 115 |
+|---|---:|---:|
+| Security | 66.09% | 76 |
+| Scope | 33.04% | 38 |
+| Severity | 50.43% | 58 |
+| Business impact | 88.70% | 102 |
+| Workaround | 98.26% | 113 |
+| Exact match across all five signals | 13.04% | 15/115 |
+
+These are explicitly **partial first-pass metrics**, not final 120-ticket metrics. The saved predictions were completed after retry, but the aggregate metrics were not recomputed in the recorded evaluation evidence. The first-pass average model latency was 1.2308 seconds.
+
+### 5.3 Interpretation and limitations
+
+The first-pass results indicate that extraction quality varied substantially by signal. Workaround extraction performed strongly in this sample, while scope and exact five-signal agreement were weak. These numbers must not be presented as final 120-ticket performance. A metric-only recalculation from the final saved predictions, with no additional Gemini calls, is still required for a final quantitative result.
+
+The dataset itself also requires careful review: expected labels may not always align with the wording of a ticket. Ambiguous or contradictory labels can distort measured extraction accuracy.
+
+## 6. Priority assignment — deterministic rules engine
+
+### 6.1 Method
+
+The priority engine consumes the structured impact signals and applies deterministic rules to assign Low, Medium, High, Critical, or Review. It does not use sentiment. When evidence is insufficient or unknown, the engine can return Review rather than infer a priority.
+
+### 6.2 Production evaluation
+
+The production rules were evaluated end-to-end on 120 synthetic tickets.
+
+| Metric | Result |
+|---|---:|
+| Correct predictions | 56/120 |
+| Accuracy | 46.67% |
+| Macro precision | 0.6123 |
+| Macro recall | 0.6249 |
+| Macro F1 | 0.4909 |
+
+Per-priority results:
+
+| Priority | Precision | Recall | F1 | Support |
+|---|---:|---:|---:|---:|
+| Low | 1.0000 | 0.4308 | 0.6022 | 65 |
+| Medium | 0.5000 | 0.0690 | 0.1212 | 29 |
+| High | 0.0000 | 0.0000 | 0.0000 | 0 |
+| Critical | 0.6667 | 1.0000 | 0.8000 | 2 |
+| Review | 0.2824 | 1.0000 | 0.4404 | 24 |
+
+There were no ground-truth High examples, so High-priority performance cannot be assessed from this dataset. The engine correctly identified both Critical examples, but the support is only two.
+
+### 6.3 Error analysis
+
+The engine frequently returned Review: 85 predictions were Review, of which 24 matched the expected label. The other 61 Review predictions corresponded to 35 expected Low tickets and 26 expected Medium tickets. This indicates that the current rules are conservative and often defer rather than make a more specific assignment.
+
+Dataset-label ambiguity is another limitation. For example, SYN-014 describes employees across an office being unable to connect to Wi-Fi, while its expected scope label is Individual. Such mismatches make it difficult to distinguish a rule-engine error from a ground-truth labelling problem.
+
+### 6.4 Experimental rule — not adopted
+
+A separate offline experiment changed some Review outcomes to Medium for a narrowly defined combination of Unknown scope, Degraded severity, and limited business-impact values. It reported 53.33% accuracy on the same 120 records, but it also changed 45 predictions, corrected 15 previously incorrect predictions, and made seven previously correct predictions incorrect.
+
+This experiment is not part of the production engine and is not adopted as the production result. The production baseline remains 46.67%. The experiment should not be treated as independent validation because it was tested on the same evaluation set.
+
+## 7. Ticket summarization — Gemini
+
+### 7.1 Functional verification
+
+Ticket summarization is implemented as a Gemini-backed capability that generates a concise summary from ticket content. The summarization API test group recorded five passing tests.
+
+| Test scenario | Expected behavior | Recorded result |
+|---|---|---|
+| Summarization API test group | Endpoint handles tested summarization requests and responses | 5 tests passed |
+
+### 7.2 Quality evaluation gap
+
+No formal reference-summary benchmark or human-rated quality study is recorded in the available evidence. ROUGE, BERTScore, factual-consistency scoring, and reviewer ratings have not been reported. Therefore, the five passing API tests establish functional behavior only; they do not establish summary quality or factual accuracy. Future evaluation should compare generated summaries with human-written references and review omissions, unsupported claims, and preservation of key technical details.
+
+## 8. Knowledge-base similarity and recommendations
+
+### 8.1 Current retrieval implementation
+
+The production retriever uses `sentence-transformers/all-MiniLM-L6-v2` to generate normalized 384-dimensional embeddings and PostgreSQL/pgvector cosine-distance search. The knowledge base contains 864 rows. The configured similarity threshold is 0.70. The recommendation API defaults to top 5 results and accepts top_k values from 1 through 10.
+
+### 8.2 Historical retrieval experiment
+
+A repository evaluation compared the MiniLM embedding retriever with an experimental Cross-Encoder reranker using seven queries and 35 manually judged candidate pairs.
+
+| Metric | Embedding retriever | Cross-Encoder reranker |
+|---|---:|---:|
+| Mean Precision@5 | 0.2857 | 0.2857 |
+| Mean nDCG@5 | 0.7971 | 0.8359 |
+| Top-1 relevant rate | 0.2857 | 0.4286 |
+
+The reranker improved mean nDCG@5 and the top-1 relevant rate in this small experiment, but did not improve Precision@5. Relevance labels were assigned by manual inspection and are not independently verified ground truth. The Cross-Encoder is experimental and is not the current production retrieval component.
+
+### 8.3 Functional verification and limitations
+
+The knowledge-base API test group recorded six passing tests. This verifies the tested API behavior, not retrieval relevance. The historical experiment is small and must not be presented as a comprehensive evaluation of the current production pipeline. The available evidence does not include a larger production-aligned Precision@k, Recall@k, or MRR benchmark. Future evaluation should use a larger query set, independent relevance judgments, and explicit retrieval metrics.
+
+## 9. Team recommendation — Gemini
+
+The team recommender uses Gemini and the application's `TEAM_RESPONSIBILITIES` definitions to suggest a responsible support team based on the confirmed ticket categories. Functional verification was performed through the category-confirmation workflow: after a transient Gemini generation failure was resolved, category confirmation was saved and the primary team recommendation was displayed.
+
+No formal labelled benchmark, top-1 team accuracy, precision/recall, or human acceptance-rate evaluation is recorded. Therefore, team recommendation is functionally verified in the tested workflow, but its recommendation quality is not quantitatively established. Future evaluation should use human-labelled ticket-to-team assignments and record top-1 accuracy, top-k accuracy, and reviewer acceptance.
+
+## 10. Consolidated AI/ML evaluation status
+
+| AI/ML component | Available evidence | Evaluation status |
+|---|---|---|
+| Category classification | 120-ticket BART/Gemini comparison, accuracy, macro F1, confusion analysis | Quantitatively evaluated on synthetic data |
+| Sentiment analysis | 30-sample labelled comparison, 507-ticket unlabelled comparison, six-ticket manual spot check | Partially evaluated; real-world accuracy unverified |
+| Priority signal extraction | 120 completed saved outputs; first-pass metrics on 115 records | Execution completed; final metrics need recalculation |
+| Priority assignment | 120-ticket end-to-end production evaluation | Quantitatively evaluated; low accuracy and dataset limitations identified |
+| Ticket summarization | Five passing API tests | Functionally tested; summary quality not benchmarked |
+| KB similarity/recommendations | Six passing API tests and historical seven-query retrieval experiment | Functionally tested; limited historical quality evaluation |
+| Team recommendation | Verified category-confirmation workflow and displayed recommendation | Functionally tested; recommendation quality not benchmarked |
+
+## 11. Overall limitations and recommended improvements
+
+1. **Synthetic evaluation data:** Classification and priority metrics are based on a limited synthetic dataset and may not represent production traffic.
+2. **Ground-truth quality:** Some expected priority signal labels appear inconsistent with ticket descriptions. Review and correct labels before drawing strong conclusions.
+3. **Priority performance:** The deterministic engine's 46.67% accuracy and frequent Review predictions show that its current rules need further evaluation and refinement. No change should be accepted solely because it improves results on the same test set.
+4. **Signal extraction metrics:** Recalculate all five signal metrics and exact-match rate from the final 120 saved predictions before reporting final performance.
+5. **Sentiment validation:** Obtain a representative human-labelled real-ticket dataset; model agreement is not a substitute for accuracy.
+6. **Summarization quality:** Add human review for factual consistency, completeness, and unsupported statements.
+7. **Retrieval quality:** Expand the query set and independently judged relevance labels; report production-aligned Precision@k, Recall@k, and MRR.
+8. **Team recommendation quality:** Collect human-assigned teams and reviewer acceptance data to evaluate top-1/top-k accuracy.
+9. **External model availability:** Gemini requests can experience transient service errors. Retry behavior and graceful handling should remain covered by tests.
+10. **Human oversight:** Model outputs are decision-support suggestions. Ambiguous classifications, low-confidence/unknown evidence, and recommendations should remain reviewable by a human.
+
+## 12. Conclusion
+
+SupportIQ's seven AI/ML capabilities have been implemented and have varying levels of evaluation evidence. Category classification has the strongest quantitative comparison in the available synthetic evaluation, with Gemini outperforming BART on the tested dataset. Sentiment selection is supported by a small labelled synthetic comparison and limited manual spot checking, but real-world accuracy remains unknown. Priority extraction completed all 120 saved records, although its final aggregate metrics still need recalculation. The deterministic priority engine's measured accuracy is 46.67%, highlighting a clear area for improvement. Summarization, knowledge-base recommendations, and team recommendation have functional test evidence, but require dedicated quality benchmarks.
+
+The 144 passing backend and API tests provide supporting evidence that the tested software paths work. They do not replace model-quality evaluation. Further work should prioritize reliable human-labelled datasets, final priority-signal metric recalculation, and quality benchmarks for summarization, retrieval, and team recommendations.
