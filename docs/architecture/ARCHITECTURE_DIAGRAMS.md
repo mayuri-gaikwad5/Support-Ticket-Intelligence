@@ -115,7 +115,7 @@ sequenceDiagram
     MODELS-->>SUM: Summary
     SUM-->>SVC: Summary result
 
-    Note over SVC: Each analysis stage is isolated by exception handling.<br/>Failures add warnings; remaining stages continue.
+    Note over SVC: Analysis stages are isolated. A stage failure adds a warning and later stages continue.
     SVC->>DB: INSERT submitted_tickets with available analysis
     alt Insert succeeds
         DB-->>SVC: Saved ticket identifiers and timestamps
