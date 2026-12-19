@@ -15,22 +15,22 @@ flowchart LR
         UI["React 19 + Vite UI"]
     end
     subgraph APP["Python application runtime"]
-        API["FastAPI application<br/>REST routes + validation"]
-        SVC["Ticket service<br/>orchestration + persistence"]
+        API["FastAPI application - REST routes + validation"]
+        SVC["Ticket service - orchestration + persistence"]
         subgraph AI["AI engine modules"]
-            PIPE["Knowledge-base analysis pipeline<br/>classification + retrieval + provisional routing"]
-            CLS["Classification<br/>BART + Gemini validation"]
-            KB["Knowledge-base retrieval<br/>MiniLM embeddings"]
-            TEAM["Team recommendation<br/>Gemini"]
-            PRI["Priority analysis<br/>Gemini signals + Python rules"]
-            SEN["Sentiment analysis<br/>Horizon Labs transformer"]
-            SUM["Ticket summarization<br/>Gemini"]
+            PIPE["Knowledge-base analysis pipeline - classification + retrieval + provisional routing"]
+            CLS["Classification - BART + Gemini validation"]
+            KB["Knowledge-base retrieval - MiniLM embeddings"]
+            TEAM["Team recommendation - Gemini"]
+            PRI["Priority analysis - Gemini signals + Python rules"]
+            SEN["Sentiment analysis - Horizon Labs transformer"]
+            SUM["Ticket summarization - Gemini"]
         end
-        DBACCESS["Database connection layer<br/>psycopg"]
+        DBACCESS["Database connection layer - psycopg"]
     end
     subgraph EXTERNAL["External / persistent services"]
         GEM["Google Gemini API"]
-        PG[("PostgreSQL<br/>pgvector extension")]
+        PG[("PostgreSQL - pgvector extension")]
     end
 
     USER --> UI
@@ -44,9 +44,9 @@ flowchart LR
     PIPE --> CLS
     PIPE --> KB
     PIPE --> TEAM
-    CLS -->|"zero-shot inference"| BART["BART-large-MNLI<br/>local model runtime"]
+    CLS -->|"zero-shot inference"| BART["BART-large-MNLI - local model runtime"]
     CLS -->|"classification validation"| GEM
-    KB -->|"encode query"| MINILM["all-MiniLM-L6-v2<br/>local embedding runtime"]
+    KB -->|"encode query"| MINILM["all-MiniLM-L6-v2 - local embedding runtime"]
     KB <-->|"vector query / KB rows"| DBACCESS
     PRI -->|"extract impact signals"| GEM
     SUM -->|"generate summary"| GEM
@@ -146,21 +146,21 @@ The pipeline runs BART and Gemini classification, then attempts a provisional te
 flowchart TD
     A["Ticket description"] --> B["BART scope and category prediction"]
     B --> C["Gemini structured classification"]
-    C --> D{ "Gemini classified?" }
+    C --> D{"Gemini classified?"}
     D -->|Yes| E["Generate provisional team recommendation"]
     D -->|No| F["No provisional team recommendation"]
     E --> G["Combine BART and Gemini outcomes"]
     F --> G
-    G --> H{ "Both models out of scope?" }
-    H -->|Yes| I["out_of_scope<br/>stop KB retrieval"]
-    H -->|No| J{ "BART says in-scope?" }
-    J -->|No| K["manual_review<br/>stop KB retrieval"]
-    J -->|Yes| L["Retrieve KB candidates<br/>MiniLM + pgvector"]
-    L --> M{ "Any candidates?" }
+    G --> H{"Both models out of scope?"}
+    H -->|Yes| I["out_of_scope - stop KB retrieval"]
+    H -->|No| J{"BART says in-scope?"}
+    J -->|No| K["manual_review - stop KB retrieval"]
+    J -->|Yes| L["Retrieve KB candidates - MiniLM + pgvector"]
+    L --> M{"Any candidates?"}
     M -->|No| N["no_candidates"]
-    M -->|Yes| O{ "Top similarity >= 0.70?" }
-    O -->|Yes| P["candidate_match<br/>human verification required"]
-    O -->|No| Q["manual_review<br/>weak similarity"]
+    M -->|Yes| O{"Top similarity >= 0.70?"}
+    O -->|Yes| P["candidate_match - human verification required"]
+    O -->|No| Q["manual_review - weak similarity"]
     I --> R["Human reviews ticket if needed"]
     K --> R
     N --> R
@@ -169,7 +169,7 @@ flowchart TD
     R --> S["Human confirms primary and secondary categories"]
     S --> T["Save classification confirmation"]
     T --> U["Update submitted ticket"]
-    U --> V["Regenerate team recommendation<br/>using confirmed categories"]
+    U --> V["Regenerate team recommendation - using confirmed categories"]
     V --> W["Persist confirmed categories and team result"]
 ```
 
@@ -323,17 +323,17 @@ erDiagram
 
 ```mermaid
 flowchart TB
-    APP["FastAPI app<br/>backend/app/main.py"] --> ROUTER["api_router<br/>backend/app/api/router.py"]
-    ROUTER --> A["analysis.py<br/>/api/classify-category"]
-    ROUTER --> S["sentiment.py<br/>/api/analyze-sentiment"]
-    ROUTER --> P["priority.py<br/>/api/analyze-priority"]
-    ROUTER --> K["knowledge_base.py<br/>/api/knowledge-base/recommend"]
-    ROUTER --> F["recommendation_feedback.py<br/>/api/knowledge-base/feedback"]
-    ROUTER --> C["classification_confirmation.py<br/>/api/classification/confirm"]
-    ROUTER --> Z["summarization.py<br/>/api/summarize-ticket"]
-    ROUTER --> B["bulk_upload.py<br/>/api/tickets/bulk-upload + batch routes"]
-    ROUTER --> T["tickets.py<br/>/api/tickets + ticket actions"]
-    T --> TS["ticket_service.py<br/>submission orchestration"]
+    APP["FastAPI app - backend/app/main.py"] --> ROUTER["api_router - backend/app/api/router.py"]
+    ROUTER --> A["analysis.py - /api/classify-category"]
+    ROUTER --> S["sentiment.py - /api/analyze-sentiment"]
+    ROUTER --> P["priority.py - /api/analyze-priority"]
+    ROUTER --> K["knowledge_base.py - /api/knowledge-base/recommend"]
+    ROUTER --> F["recommendation_feedback.py - /api/knowledge-base/feedback"]
+    ROUTER --> C["classification_confirmation.py - /api/classification/confirm"]
+    ROUTER --> Z["summarization.py - /api/summarize-ticket"]
+    ROUTER --> B["bulk_upload.py - /api/tickets/bulk-upload + batch routes"]
+    ROUTER --> T["tickets.py - /api/tickets + ticket actions"]
+    T --> TS["ticket_service.py - submission orchestration"]
     B --> TS
     TS --> AI["AI engine modules"]
     TS --> DB[("PostgreSQL")]
