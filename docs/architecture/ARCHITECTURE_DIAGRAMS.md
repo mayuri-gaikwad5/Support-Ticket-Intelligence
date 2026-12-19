@@ -21,10 +21,10 @@ flowchart LR
             PIPE["Knowledge-base analysis pipeline<br/>classification + retrieval + provisional routing"]
             CLS["Classification<br/>BART + Gemini validation"]
             KB["Knowledge-base retrieval<br/>MiniLM embeddings"]
+            TEAM["Team recommendation<br/>Gemini"]
             PRI["Priority analysis<br/>Gemini signals + Python rules"]
             SEN["Sentiment analysis<br/>Horizon Labs transformer"]
             SUM["Ticket summarization<br/>Gemini"]
-            TEAM["Team recommendation<br/>Gemini"]
         end
         DBACCESS["Database connection layer<br/>psycopg"]
     end
