@@ -1,0 +1,206 @@
+
+import pytest
+
+from ai_engine.knowledge_base import retriever
+
+
+class FakeVector:
+    def tolist(self):
+        return [0.1, 0.2, 0.3]
+
+
+class FakeModel:
+    def __init__(self):
+        self.received_texts = None
+        self.received_options = None
+
+    def encode(self, texts, **kwargs):
+        self.received_texts = texts
+        self.received_options = kwargs
+        return [FakeVector()]
+
+
+class FakeCursor:
+    def __init__(self, rows):
+        self.rows = rows
+        self.query = None
+        self.params = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def execute(self, query, params):
+        self.query = query
+        self.params = params
+
+    def fetchall(self):
+        return self.rows
+
+
+class FakeConnection:
+    def __init__(self, rows):
+        self.fake_cursor = FakeCursor(rows)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def cursor(self):
+        return self.fake_cursor
+
+
+def sample_row(score=0.92):
+    return (
+        "KB-001",
+        "Unable to access employee portal",
+        "Account / Authentication",
+        "Employee Portal",
+        "Cannot sign in",
+        "Access Issue",
+        ["Login failure"],
+        ["Incorrect credentials"],
+        ["Check account status"],
+        ["Reset password"],
+        ["Escalate to IT administrator"],
+        "verified",
+        score,
+    )
+
+
+def setup_retrieval(monkeypatch, rows=None):
+    model = FakeModel()
+    connection = FakeConnection(rows or [])
+
+    monkeypatch.setattr(
+        retriever,
+        "load_model",
+        lambda: model,
+    )
+
+    monkeypatch.setattr(
+        retriever,
+        "get_connection",
+        lambda: connection,
+    )
+
+    return model, connection
+
+
+def test_retrieves_knowledge_base_results(monkeypatch):
+    model, connection = setup_retrieval(
+        monkeypatch,
+        [sample_row()],
+    )
+
+    results = retriever.retrieve_knowledge_base_issues(
+        "  Cannot sign in  ",
+        top_k=5,
+    )
+
+    assert len(results) == 1
+    assert results[0]["issue_id"] == "KB-001"
+    assert results[0]["issue_title"] == "Unable to access employee portal"
+    assert results[0]["similarity_score"] == 0.92
+    assert results[0]["rank"] == 1
+
+    assert model.received_texts == ["Cannot sign in"]
+    assert model.received_options == {
+        "convert_to_numpy": True,
+        "normalize_embeddings": True,
+    }
+
+    assert "FROM knowledge_base" in connection.fake_cursor.query
+
+
+def test_applies_category_filter(monkeypatch):
+    _, connection = setup_retrieval(monkeypatch)
+
+    retriever.retrieve_knowledge_base_issues(
+        "Payment failed",
+        top_k=3,
+        categories=["Payment / Billing"],
+    )
+
+    query = connection.fake_cursor.query
+    params = connection.fake_cursor.params
+
+    assert "WHERE category = ANY(%s)" in query
+    assert params[2] == ["Payment / Billing"]
+    assert params[3] == 3
+
+
+def test_uses_requested_top_k(monkeypatch):
+    _, connection = setup_retrieval(monkeypatch)
+
+    retriever.retrieve_knowledge_base_issues(
+        "Application is slow",
+        top_k=7,
+    )
+
+    assert connection.fake_cursor.params[-1] == 7
+
+
+def test_returns_empty_list_when_no_matches(monkeypatch):
+    setup_retrieval(monkeypatch, [])
+
+    results = retriever.retrieve_knowledge_base_issues(
+        "Unknown support issue",
+    )
+
+    assert results == []
+
+
+def test_assigns_sequential_ranks(monkeypatch):
+    rows = [
+        sample_row(0.95),
+        sample_row(0.88),
+    ]
+
+    setup_retrieval(monkeypatch, rows)
+
+    results = retriever.retrieve_knowledge_base_issues(
+        "Portal login problem",
+    )
+
+    assert [item["rank"] for item in results] == [1, 2]
+    assert [item["similarity_score"] for item in results] == [
+        0.95,
+        0.88,
+    ]
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "",
+        "   ",
+        None,
+    ],
+)
+def test_rejects_empty_query(query):
+    with pytest.raises(ValueError, match="Query cannot be empty"):
+        retriever.retrieve_knowledge_base_issues(query)
+
+
+@pytest.mark.parametrize(
+    "top_k",
+    [
+        0,
+        -1,
+        11,
+        1.5,
+        "5",
+        None,
+    ],
+)
+def test_rejects_invalid_top_k(top_k):
+    with pytest.raises(ValueError, match="top_k must be between 1 and 10"):
+        retriever.retrieve_knowledge_base_issues(
+            "Application issue",
+            top_k=top_k,
+        )
