@@ -245,3 +245,23 @@ def test_rejects_invalid_top_k(top_k):
             "Application issue",
             top_k=top_k,
         )
+
+
+
+def test_applies_category_filter_to_approved_ticket_resolutions(monkeypatch):
+    _, _, approved_connection = setup_retrieval(monkeypatch)
+
+    retriever.retrieve_knowledge_base_issues(
+        "Payment failed",
+        top_k=4,
+        categories=["Payment / Billing"],
+    )
+
+    query = approved_connection.fake_cursor.query
+    params = approved_connection.fake_cursor.params
+
+    assert "approved_ticket_resolutions" in query
+    assert "ANY(%s::text[])" in query
+    assert params[2] == ["Payment / Billing"]
+    assert params[3] == ["Payment / Billing"]
+    assert params[4] == 4
