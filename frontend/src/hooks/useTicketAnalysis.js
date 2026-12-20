@@ -109,9 +109,8 @@ export default function useTicketAnalysis() {
   };
 
   const handleAnalyze = async () => {
-    if (!title.trim() || !ticket.trim() ||
-        !customerName.trim() || !customerEmail.trim()) {
-      setMessage("Please complete all ticket details.");
+    if (!title.trim() || !ticket.trim()) {
+      setMessage("Please enter a ticket title and description.");
       return;
     }
 
