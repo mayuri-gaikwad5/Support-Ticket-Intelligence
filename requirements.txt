@@ -9,6 +9,8 @@ psycopg[binary]>=3.2
 pgvector>=0.3
 python-dotenv>=1.0
 python-multipart>=0.0.9
+PyJWT>=2.8
+pwdlib[argon2]>=0.2
 
 # Generative AI
 google-genai>=1.0
