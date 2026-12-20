@@ -4,7 +4,9 @@ import React from "react";
 export default function Sidebar({ activePage, setActivePage, role = 'supervisor' }) {
   const navItems = role === 'client'
     ? [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'My Tickets', icon: '▤' }, { id: 'submit', label: 'Submit Ticket', icon: '+' }]
-    : [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'Tickets', icon: '▤' }, { id: 'bulk-upload', label: 'Bulk Upload', icon: '⇧' }];
+    : role === 'supervisor'
+      ? [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'Tickets', icon: '▤' }, { id: 'bulk-upload', label: 'Bulk Upload', icon: '⇧' }]
+      : [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'Assigned Tickets', icon: '▤' }];
   return (
     <aside className="sidebar">
       <div className="brand">
