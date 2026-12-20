@@ -119,5 +119,5 @@ def test_support_team_cannot_add_attempt_while_verified_resolution_is_current(mo
     )
 
     assert response.status_code == 409
-    assert "active verified resolution" in response.json()["detail"]
+    assert "current resolution or a pending Supervisor review" in response.json()["detail"]
     assert cursor.execute.call_count == 2
