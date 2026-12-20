@@ -6,6 +6,7 @@ from psycopg.rows import dict_row
 
 from ai_engine.database.connection import get_connection
 from backend.app.core.security import get_current_user, require_roles
+from ai_engine.knowledge_base.retriever import load_model
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -146,15 +147,20 @@ def verify_resolution(
                 f"Resolution: {resolution['resolution_steps']}\n"
                 f"Verification: {request.verification_notes}"
             )
+            model = load_model()
+            embedding_values = model.encode(
+                [searchable], convert_to_numpy=True, normalize_embeddings=True
+            )[0].tolist()
+            embedding_vector = "[" + ",".join(map(str, embedding_values)) + "]"
             cursor.execute(
                 """
                 INSERT INTO resolved_ticket_knowledge
-                    (resolution_id, searchable_text, approval_status)
-                VALUES (%s, %s, 'pending')
+                    (resolution_id, searchable_text, embedding, approval_status)
+                VALUES (%s, %s, %s::vector, 'pending')
                 ON CONFLICT (resolution_id) DO NOTHING
                 RETURNING id
                 """,
-                (resolution_id, searchable),
+                (resolution_id, searchable, embedding_vector),
             )
             candidate = cursor.fetchone()
     return {
