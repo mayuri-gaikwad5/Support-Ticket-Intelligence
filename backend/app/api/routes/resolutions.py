@@ -281,17 +281,47 @@ def decide_knowledge_candidate(
         with conn.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
+                SELECT id, searchable_text, embedding
+                FROM resolved_ticket_knowledge
+                WHERE id = %s AND approval_status = 'pending'
+                FOR UPDATE
+                """,
+                (candidate_id,),
+            )
+            pending = cursor.fetchone()
+            if not pending:
+                raise HTTPException(status_code=404, detail="Pending knowledge candidate not found.")
+
+            embedding_vector = None
+            if request.decision == "approved" and pending["embedding"] is None:
+                try:
+                    model = load_model()
+                    values = model.encode(
+                        [pending["searchable_text"]],
+                        convert_to_numpy=True,
+                        normalize_embeddings=True,
+                    )[0].tolist()
+                    embedding_vector = "[" + ",".join(map(str, values)) + "]"
+                except Exception:
+                    logger.exception("Could not generate embedding before knowledge approval")
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Knowledge embedding is unavailable. Please retry approval later.",
+                    )
+
+            cursor.execute(
+                """
                 UPDATE resolved_ticket_knowledge
                 SET approval_status = %s, reviewed_by = %s,
-                    reviewed_at = CURRENT_TIMESTAMP, review_notes = %s
+                    reviewed_at = CURRENT_TIMESTAMP, review_notes = %s,
+                    embedding = COALESCE(%s::vector, embedding)
                 WHERE id = %s AND approval_status = 'pending'
                 RETURNING id, approval_status, reviewed_by, reviewed_at
                 """,
-                (request.decision, user["id"], request.rejection_reason, candidate_id),
+                (request.decision, user["id"], request.rejection_reason,
+                 embedding_vector, candidate_id),
             )
             candidate = cursor.fetchone()
-            if not candidate:
-                raise HTTPException(status_code=404, detail="Pending knowledge candidate not found.")
     return {
         "success": True,
         "candidate": candidate,
