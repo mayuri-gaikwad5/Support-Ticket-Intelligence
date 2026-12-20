@@ -24,7 +24,7 @@ All application endpoints listed in Sections 3–8 are mounted under the `/api` 
 
 \nFor authentication, role permissions, ticket ownership/assignment, resolution lifecycle, knowledge-candidate review and feature-specific test coverage, see the [Authentication, RBAC and Resolution Workflow guide](AUTHENTICATION_RBAC_RESOLUTION_WORKFLOW.md).\n\n## 2. API endpoint index
 
-The active API router currently exposes 19 `/api` endpoints.
+The endpoint index below lists the core ticket, analysis, human-review, and bulk-processing routes. Resolution-lifecycle routes are listed in Section 3.6 and the linked workflow guide.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -34,7 +34,7 @@ The active API router currently exposes 19 `/api` endpoints.
 | PATCH | `/api/tickets/{ticket_id}/status` | Update ticket status |
 | POST | `/api/tickets/{ticket_id}/confirm-classification` | Save human-confirmed ticket categories |
 | POST | `/api/tickets/{ticket_id}/confirm-priority` | Save human-confirmed priority signals and recalculated priority |
-| POST | `/api/tickets/{ticket_id}/accepted-resolutions` | Record an accepted resolution |
+| POST | `/api/tickets/{ticket_id}/accepted-resolutions` | Legacy accepted-resolution storage; similar-ticket decisions use the audited resolution-feedback route |
 | POST | `/api/classify-category` | Run standalone BART category classification |
 | POST | `/api/analyze-sentiment` | Run standalone sentiment analysis |
 | POST | `/api/analyze-priority` | Extract priority signals and calculate priority |
@@ -136,7 +136,7 @@ Allowed values are `Open`, `In Progress`, `Resolved`, and `Closed`.
 
 The response contains `success`, `ticket_id`, the updated `ticket_status`, and `updated_at`. Returns HTTP 404 if the ticket does not exist.
 
-### 3.5 Record an accepted resolution
+### 3.5 Legacy accepted-resolution endpoint
 
 ```http
 POST /api/tickets/{ticket_id}/accepted-resolutions
@@ -518,3 +518,38 @@ http://127.0.0.1:8000/docs
 ```
 
 Swagger UI is generated from the active FastAPI route definitions and should be used to inspect the live request schemas and response models. This Markdown document summarises the route implementation; when the implementation changes, update this reference and verify it against Swagger UI and the route modules.
+
+
+### 3.6 Resolution lifecycle and similar-ticket feedback
+
+The current resolution workflow keeps historical recommendations separate from resolutions created for the ticket being handled.
+
+| Method | Path | Access | Purpose |
+|---|---|---|---|
+| GET | `/api/tickets/{ticket_id}/resolutions` | Supervisor; assigned Support Team; owning Client (current approved resolution only) | Read resolution-attempt history |
+| POST | `/api/tickets/{ticket_id}/resolutions` | Assigned Support Team | Create an actual resolution attempt with root cause and steps |
+| POST | `/api/tickets/{ticket_id}/resolutions/{resolution_id}/unsuccessful` | Assigned Support Team | Mark an attempt unsuccessful with notes |
+| POST | `/api/tickets/{ticket_id}/resolutions/{resolution_id}/verify` | Assigned Support Team | Submit verification notes and send the attempt for Supervisor review |
+| GET | `/api/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team; owning Client | Read saved Accept/Decline decisions |
+| POST | `/api/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team | Save an Accept/Decline decision for a historical recommendation |
+| GET | `/api/knowledge-candidates` | Supervisor | List pending actual-resolution candidates |
+| POST | `/api/knowledge-candidates/{candidate_id}/decision` | Supervisor | Approve or reject a candidate; rejection requires a reason |
+| POST | `/api/tickets/{ticket_id}/client-resolution-feedback` | Owning Client | Confirm or dispute a Supervisor-approved resolution |
+
+Historical recommendation feedback request:
+
+```json
+{
+  "source_issue_id": "RES-21",
+  "source_ticket_id": "TKT-SOURCE",
+  "source_resolution_id": 21,
+  "decision": "accepted",
+  "decision_reason": "The proposed steps match the symptoms."
+}
+```
+
+For a curated Knowledge Base recommendation, send its `source_issue_id` and `decision`; omit both source-ticket identifiers. For an approved ticket-resolution recommendation, provide the source ticket and resolution identifiers returned with the recommendation. The decision is stored in `ticket_resolution_feedback` and upserted by current ticket plus source issue, preventing duplicate rows. Accepting guidance does not resolve the current ticket or create another knowledge record. Declining it does not alter the current ticket.
+
+An actual resolution attempt is stored in `ticket_resolutions`. Support Team submission creates a pending Supervisor-review candidate in `resolved_ticket_knowledge`; no embedding is generated at this stage. Supervisor approval generates/uses the embedding, records the approved resolution in `approved_ticket_resolutions`, and marks the current resolution and ticket as verified/Resolved. Rejection requires a reason, does not create searchable knowledge, and leaves the ticket unresolved so another attempt can be submitted.
+
+The curated `knowledge_base` table is not modified by this workflow. Retrieval independently searches `knowledge_base` and `approved_ticket_resolutions`, then combines and ranks their results. `ticket_resolution_feedback` is an audit/feedback table, not a retrieval corpus. The legacy `resolved_ticket_knowledge` table remains the Supervisor review queue and is not queried as an approved retrieval corpus.
