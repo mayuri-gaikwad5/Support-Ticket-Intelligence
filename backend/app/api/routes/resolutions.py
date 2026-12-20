@@ -147,11 +147,15 @@ def verify_resolution(
                 f"Resolution: {resolution['resolution_steps']}\n"
                 f"Verification: {request.verification_notes}"
             )
-            model = load_model()
-            embedding_values = model.encode(
-                [searchable], convert_to_numpy=True, normalize_embeddings=True
-            )[0].tolist()
-            embedding_vector = "[" + ",".join(map(str, embedding_values)) + "]"
+            embedding_vector = None
+            try:
+                model = load_model()
+                embedding_values = model.encode(
+                    [searchable], convert_to_numpy=True, normalize_embeddings=True
+                )[0].tolist()
+                embedding_vector = "[" + ",".join(map(str, embedding_values)) + "]"
+            except Exception:
+                logger.exception("Could not generate embedding for verified resolution candidate")
             cursor.execute(
                 """
                 INSERT INTO resolved_ticket_knowledge
