@@ -118,6 +118,15 @@ def verify_resolution(
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
+                "SELECT id FROM ticket_resolutions WHERE ticket_id = %s AND status = 'verified' LIMIT 1",
+                (ticket_id,),
+            )
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=409,
+                    detail="This ticket already has a verified final resolution.",
+                )
+            cursor.execute(
                 """
                 UPDATE ticket_resolutions
                 SET status = 'verified', verification_notes = %s,
@@ -251,6 +260,7 @@ def client_resolution_feedback(
                     client_confirmed_at = CURRENT_TIMESTAMP,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE ticket_id = %s AND client_id = %s
+                  AND ticket_status = 'Resolved'
                 RETURNING ticket_id, client_resolution_confirmed, client_confirmed_at
                 """,
                 (request.resolved, request.feedback, ticket_id, user["id"]),
