@@ -163,18 +163,20 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
         if (active) setResolutionError(err.message || "Could not load resolution history.");
       });
 
-    apiGet(`/tickets/${encodeURIComponent(ticket.ticket_id)}/resolution-feedback`)
-      .then((response) => {
-        if (!active) return;
-        const decisions = {};
-        (response.feedback || []).forEach((item) => {
-          decisions[item.source_issue_id] = item;
+    if (role !== "client") {
+      apiGet(`/tickets/${encodeURIComponent(ticket.ticket_id)}/resolution-feedback`)
+        .then((response) => {
+          if (!active) return;
+          const decisions = {};
+          (response.feedback || []).forEach((item) => {
+            decisions[item.source_issue_id] = item;
+          });
+          setResolutionDecisions(decisions);
+        })
+        .catch((err) => {
+          if (active) setResolutionError(err.message || "Could not load recommendation decisions.");
         });
-        setResolutionDecisions(decisions);
-      })
-      .catch((err) => {
-        if (active) setResolutionError(err.message || "Could not load recommendation decisions.");
-      });
+    }
 
     if (role === "supervisor") {
       apiGet("/auth/support-users")
