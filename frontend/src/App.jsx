@@ -42,10 +42,6 @@ export default function App() {
   const analysis = useTicketAnalysis();
   const ticketData = useTickets(Boolean(user));
 
-  useEffect(() => {
-    if (user) ticketData.fetchTickets();
-  }, [user]);
-
   const openTicket = async (ticketId, returnPage = "tickets") => {
     const ticket = await ticketData.fetchTicketDetails(ticketId);
 
