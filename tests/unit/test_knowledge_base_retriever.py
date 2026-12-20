@@ -1,4 +1,3 @@
-
 import pytest
 
 from ai_engine.knowledge_base import retriever
@@ -72,9 +71,13 @@ def sample_row(score=0.92):
     )
 
 
-def setup_retrieval(monkeypatch, rows=None):
+def setup_retrieval(monkeypatch, rows=None, approved_rows=None):
     model = FakeModel()
-    connection = FakeConnection(rows or [])
+    # The retriever intentionally opens one connection for curated KB records
+    # and a second connection for Supervisor-approved resolved-ticket knowledge.
+    curated_connection = FakeConnection(rows or [])
+    approved_connection = FakeConnection(approved_rows or [])
+    connections = iter([curated_connection, approved_connection])
 
     monkeypatch.setattr(
         retriever,
@@ -85,14 +88,14 @@ def setup_retrieval(monkeypatch, rows=None):
     monkeypatch.setattr(
         retriever,
         "get_connection",
-        lambda: connection,
+        lambda: next(connections),
     )
 
-    return model, connection
+    return model, curated_connection, approved_connection
 
 
 def test_retrieves_knowledge_base_results(monkeypatch):
-    model, connection = setup_retrieval(
+    model, connection, _ = setup_retrieval(
         monkeypatch,
         [sample_row()],
     )
@@ -118,7 +121,7 @@ def test_retrieves_knowledge_base_results(monkeypatch):
 
 
 def test_applies_category_filter(monkeypatch):
-    _, connection = setup_retrieval(monkeypatch)
+    _, connection, _ = setup_retrieval(monkeypatch)
 
     retriever.retrieve_knowledge_base_issues(
         "Payment failed",
@@ -135,7 +138,7 @@ def test_applies_category_filter(monkeypatch):
 
 
 def test_uses_requested_top_k(monkeypatch):
-    _, connection = setup_retrieval(monkeypatch)
+    _, connection, _ = setup_retrieval(monkeypatch)
 
     retriever.retrieve_knowledge_base_issues(
         "Application is slow",

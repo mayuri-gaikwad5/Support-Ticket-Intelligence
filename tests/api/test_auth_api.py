@@ -1,0 +1,138 @@
+from unittest.mock import MagicMock
+
+from fastapi.testclient import TestClient
+
+from backend.app.main import app
+from backend.app.api.routes import auth
+
+
+client = TestClient(app)
+
+
+def mock_auth_database(monkeypatch, user):
+    connection = MagicMock()
+    cursor = MagicMock()
+    connection.__enter__.return_value = connection
+    connection.cursor.return_value.__enter__.return_value = cursor
+    cursor.fetchone.return_value = user
+    monkeypatch.setattr(auth, "get_connection", lambda: connection)
+    return cursor
+
+
+def test_client_registration_creates_client_account(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-characters")
+    user = {
+        "id": 21,
+        "name": "New Client",
+        "email": "client@example.com",
+        "role": "client",
+        "is_active": True,
+        "created_at": "2026-12-20T10:00:00",
+    }
+    cursor = mock_auth_database(monkeypatch, user)
+
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "name": "New Client",
+            "email": " CLIENT@EXAMPLE.COM ",
+            "password": "secure-pass-123",
+        },
+    )
+
+    assert response.status_code == 201
+    assert response.json()["user"]["role"] == "client"
+    assert response.json()["access_token"]
+    inserted_values = cursor.execute.call_args.args[1]
+    assert inserted_values[1] == "client@example.com"
+    assert inserted_values[2] != "secure-pass-123"
+    assert inserted_values[3] == "client"
+
+
+def test_login_accepts_valid_credentials(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-characters")
+    user = {
+        "id": 22,
+        "name": "Existing Client",
+        "email": "client@example.com",
+        "password_hash": auth.hash_password("secure-pass-123"),
+        "role": "client",
+        "is_active": True,
+    }
+    mock_auth_database(monkeypatch, user)
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": " CLIENT@example.com ", "password": "secure-pass-123"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+    assert response.json()["user"]["email"] == "client@example.com"
+    assert "password_hash" not in response.json()["user"]
+
+
+def test_login_rejects_invalid_password(monkeypatch):
+    user = {
+        "id": 23,
+        "name": "Existing Client",
+        "email": "client@example.com",
+        "password_hash": auth.hash_password("correct-password"),
+        "role": "client",
+        "is_active": True,
+    }
+    mock_auth_database(monkeypatch, user)
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "client@example.com", "password": "wrong-password"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password."
+
+
+def test_login_rejects_inactive_account(monkeypatch):
+    user = {
+        "id": 24,
+        "name": "Inactive Client",
+        "email": "inactive@example.com",
+        "password_hash": auth.hash_password("secure-pass-123"),
+        "role": "client",
+        "is_active": False,
+    }
+    mock_auth_database(monkeypatch, user)
+
+    response = client.post(
+        "/api/auth/login",
+        json={"email": "inactive@example.com", "password": "secure-pass-123"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password."
+
+
+def test_registration_rejects_invalid_email():
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "name": "New Client",
+            "email": "not-an-email",
+            "password": "secure-pass-123",
+        },
+    )
+
+    assert response.status_code == 422
+
+
+def test_registration_rejects_short_password():
+    response = client.post(
+        "/api/auth/register",
+        json={
+            "name": "New Client",
+            "email": "client@example.com",
+            "password": "short",
+        },
+    )
+
+    assert response.status_code == 422

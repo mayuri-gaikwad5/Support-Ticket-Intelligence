@@ -5,7 +5,7 @@ import json
 import logging
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query, UploadFile, File
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from psycopg.rows import dict_row
@@ -13,6 +13,7 @@ from psycopg.rows import dict_row
 from ai_engine.database.connection import get_connection
 from backend.app.schemas.ticket import TicketSubmissionRequest
 from backend.app.services.ticket_service import process_ticket
+from backend.app.core.security import require_roles
 
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,10 @@ REQUIRED_CSV_COLUMNS = {
 
 
 @router.post("/tickets/bulk-upload")
-def bulk_upload_tickets(file: UploadFile = File(...)):
+def bulk_upload_tickets(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_roles('supervisor')),
+):
 
     if not file.filename or not file.filename.lower().endswith(".csv"):
         raise HTTPException(
@@ -301,6 +305,7 @@ def bulk_upload_tickets(file: UploadFile = File(...)):
 def list_upload_batches(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
+    user: dict = Depends(require_roles('supervisor')),
 ):
     try:
         with get_connection() as conn:
@@ -338,7 +343,7 @@ def list_upload_batches(
 
 
 @router.get("/tickets/batches/{batch_id}")
-def get_upload_batch(batch_id: str):
+def get_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervisor'))):
 
     try:
         with get_connection() as conn:
@@ -408,7 +413,7 @@ def get_upload_batch(batch_id: str):
 
 
 @router.get("/tickets/batches/{batch_id}/export")
-def export_upload_batch(batch_id: str):
+def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervisor'))):
 
     fieldnames = [
         "ticket_id",

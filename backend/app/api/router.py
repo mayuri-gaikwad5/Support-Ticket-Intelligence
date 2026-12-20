@@ -9,8 +9,13 @@ from backend.app.api.routes.classification_confirmation import router as classif
 from backend.app.api.routes.summarization import router as summarization_router
 from backend.app.api.routes.bulk_upload import router as bulk_upload_router
 from backend.app.api.routes.tickets import router as tickets_router
+from backend.app.api.routes.auth import router as auth_router
+from backend.app.api.routes.resolutions import router as resolutions_router
 
 api_router = APIRouter()
+
+api_router.include_router(auth_router, prefix="/api", tags=["Authentication"])
+api_router.include_router(resolutions_router, prefix="/api", tags=["Resolutions and Knowledge Review"])
 
 api_router.include_router(analysis_router, prefix="/api", tags=["Ticket Analysis"])
 api_router.include_router(sentiment_router, prefix="/api", tags=["Sentiment Analysis"])

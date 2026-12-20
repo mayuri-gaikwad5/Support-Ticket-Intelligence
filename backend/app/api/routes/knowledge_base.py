@@ -1,4 +1,5 @@
-﻿from fastapi import APIRouter, HTTPException
+﻿from fastapi import APIRouter, HTTPException, Depends
+from backend.app.core.security import get_current_user
 from pydantic import BaseModel, Field
 
 from ai_engine.knowledge_base.pipeline import analyze_knowledge_base_ticket
@@ -13,7 +14,7 @@ class KnowledgeBaseRequest(BaseModel):
 
 
 @router.post("/knowledge-base/recommend")
-def recommend_knowledge_base_issue(request: KnowledgeBaseRequest):
+def recommend_knowledge_base_issue(request: KnowledgeBaseRequest, user: dict = Depends(get_current_user)):
     try:
         return analyze_knowledge_base_ticket(
             description=request.description,

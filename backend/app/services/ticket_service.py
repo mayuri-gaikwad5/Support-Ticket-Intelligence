@@ -22,6 +22,7 @@ def process_ticket(
     submission_source: str = "manual",
     upload_batch_id: str | None = None,
     source_row_number: int | None = None,
+    client_id: int | None = None,
 ):
     ticket_id = f"TKT-{uuid4().hex.upper()}"
     description = request.description.strip()
@@ -142,12 +143,13 @@ def process_ticket(
                         similar_tickets,
                         submission_source,
                         upload_batch_id,
-                        source_row_number
+                        source_row_number,
+                        client_id
                     )
                     VALUES (
                         %s, %s, %s, %s, %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s
+                        %s, %s, %s, %s, %s
                     )
                     RETURNING id, ticket_id, ticket_status,
                               created_at, updated_at
@@ -175,6 +177,7 @@ def process_ticket(
                         submission_source,
                         upload_batch_id,
                         source_row_number,
+                        client_id,
                     ),
                 )
                 saved_ticket = cursor.fetchone()

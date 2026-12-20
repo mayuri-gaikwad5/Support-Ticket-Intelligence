@@ -1,6 +1,6 @@
 
 import React, { useCallback, useEffect, useState } from "react";
-import { apiGet, apiUpload } from "../../services/api";
+import { apiGet, apiUpload, apiDownload } from "../../services/api";
 import "./BulkUpload.css";
 
 const REQUIRED_COLUMNS = [
@@ -9,8 +9,6 @@ const REQUIRED_COLUMNS = [
   "customer_name",
   "customer_email",
 ];
-
-const API_BASE_URL = "http://127.0.0.1:8000/api";
 
 export default function BulkUpload({ onOpenTicket, isActive = true }) {
   const [file, setFile] = useState(null);
@@ -134,38 +132,16 @@ export default function BulkUpload({ onOpenTicket, isActive = true }) {
     setError("");
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/tickets/batches/${encodeURIComponent(batchId)}/export`
+      const blob = await apiDownload(
+        `/tickets/batches/${encodeURIComponent(batchId)}/export`
       );
-
-      if (!response.ok) {
-        let message = "Could not export this batch.";
-
-        try {
-          const data = await response.json();
-
-          message =
-            typeof data.detail === "string"
-              ? data.detail
-              : JSON.stringify(data.detail || data);
-        } catch {
-          // Keep the default message if the response isn't JSON.
-        }
-
-        throw new Error(message);
-      }
-
-      const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
-
       link.href = url;
       link.download = `analysed_${batchId}.csv`;
-
       document.body.appendChild(link);
       link.click();
       link.remove();
-
       window.URL.revokeObjectURL(url);
     } catch (err) {
       setError(err.message || "CSV export failed.");

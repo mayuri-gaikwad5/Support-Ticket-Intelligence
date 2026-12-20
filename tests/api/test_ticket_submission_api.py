@@ -24,9 +24,10 @@ def test_ticket_submission_success(monkeypatch):
         "warnings": [],
     }
 
-    def mock_process_ticket(request):
+    def mock_process_ticket(request, client_id=None):
         assert request.title == "Login issue"
         assert request.customer_name == "Test User"
+        assert client_id == 1
         return mock_response
 
     monkeypatch.setattr(tickets, "process_ticket", mock_process_ticket)
@@ -36,8 +37,8 @@ def test_ticket_submission_success(monkeypatch):
         json={
             "title": "Login issue",
             "description": "Unable to log in to the application.",
-            "customer_name": "Test User",
-            "customer_email": "test@example.com",
+            "customer_name": "Spoofed Name",
+            "customer_email": "spoofed@example.com",
         },
     )
 

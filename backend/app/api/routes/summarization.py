@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from backend.app.core.security import get_current_user
 from pydantic import BaseModel, Field
 
 from ai_engine.summarization.ticket_summarizer import summarize_ticket
@@ -16,7 +17,7 @@ class TicketSummaryRequest(BaseModel):
 
 
 @router.post("/summarize-ticket")
-def generate_ticket_summary(request: TicketSummaryRequest):
+def generate_ticket_summary(request: TicketSummaryRequest, user: dict = Depends(get_current_user)):
     try:
         return summarize_ticket(
             ticket_description=request.description,

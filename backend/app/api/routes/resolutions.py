@@ -1,0 +1,391 @@
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from psycopg.rows import dict_row
+
+from ai_engine.database.connection import get_connection
+from backend.app.core.security import get_current_user, require_roles
+from ai_engine.knowledge_base.retriever import load_model
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+class ResolutionAttemptRequest(BaseModel):
+    root_cause: str = Field(min_length=3, max_length=5000)
+    resolution_steps: str = Field(min_length=3, max_length=10000)
+
+
+class VerificationRequest(BaseModel):
+    verification_notes: str = Field(min_length=3, max_length=5000)
+
+
+class KnowledgeDecisionRequest(BaseModel):
+    decision: str
+    rejection_reason: str | None = Field(default=None, max_length=2000)
+
+
+def _ticket_scope(ticket_id: str, user: dict):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id, ticket_title, ticket_description,
+                       client_id, assigned_to
+                FROM submitted_tickets
+                WHERE ticket_id = %s
+                  AND (%s = 'supervisor' OR assigned_to = %s)
+                """,
+                (ticket_id, user["role"], user["id"]),
+            )
+            ticket = cursor.fetchone()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found.")
+    return ticket
+
+
+@router.get("/tickets/{ticket_id}/resolutions")
+def list_resolutions(
+    ticket_id: str,
+    user: dict = Depends(get_current_user),
+):
+    client_only = user["role"] == "client"
+    if client_only:
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute("SELECT ticket_id FROM submitted_tickets WHERE ticket_id = %s AND client_id = %s", (ticket_id, user["id"]))
+                if not cursor.fetchone():
+                    raise HTTPException(status_code=404, detail="Ticket not found.")
+    else:
+        _ticket_scope(ticket_id, user)
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT r.*, r.resolution_status AS status,
+                       creator.name AS created_by_name,
+                       verifier.name AS verified_by_name
+                FROM ticket_resolutions r
+                LEFT JOIN users creator ON creator.id = r.created_by
+                LEFT JOIN users verifier ON verifier.id = r.verified_by
+                WHERE r.ticket_id = %s
+                  AND (%s = FALSE OR (r.resolution_status = 'verified' AND r.is_current = TRUE))
+                ORDER BY r.attempt_number
+                """,
+                (ticket_id, client_only),
+            )
+            return {"success": True, "resolutions": cursor.fetchall()}
+
+
+@router.post("/tickets/{ticket_id}/resolutions", status_code=201)
+def add_resolution(
+    ticket_id: str,
+    request: ResolutionAttemptRequest,
+    user: dict = Depends(require_roles("support_team")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id FROM submitted_tickets
+                WHERE ticket_id = %s
+                  AND (%s = 'supervisor' OR assigned_to = %s)
+                FOR UPDATE
+                """,
+                (ticket_id, user["role"], user["id"]),
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Ticket not found.")
+            cursor.execute(
+                """
+                SELECT id
+                FROM ticket_resolutions
+                WHERE ticket_id = %s AND is_current = TRUE
+                LIMIT 1
+                """,
+                (ticket_id,),
+            )
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=409,
+                    detail="The ticket already has an active verified resolution. Record a new attempt only after the client reports that the issue is unresolved.",
+                )
+            cursor.execute(
+                "SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt "
+                "FROM ticket_resolutions WHERE ticket_id = %s",
+                (ticket_id,),
+            )
+            attempt = cursor.fetchone()["next_attempt"]
+            cursor.execute(
+                """
+                INSERT INTO ticket_resolutions
+                    (ticket_id, attempt_number, root_cause, resolution_steps,
+                     resolution_status, created_by)
+                VALUES (%s, %s, %s, %s, 'attempted', %s)
+                RETURNING *, resolution_status AS status
+                """,
+                (ticket_id, attempt, request.root_cause,
+                 request.resolution_steps, user["id"]),
+            )
+            return {"success": True, "resolution": cursor.fetchone()}
+
+
+class UnsuccessfulResolutionRequest(BaseModel):
+    notes: str = Field(min_length=3, max_length=5000)
+
+
+@router.post("/tickets/{ticket_id}/resolutions/{resolution_id}/unsuccessful")
+def mark_resolution_unsuccessful(
+    ticket_id: str,
+    resolution_id: int,
+    request: UnsuccessfulResolutionRequest,
+    user: dict = Depends(require_roles("support_team")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id FROM submitted_tickets
+                WHERE ticket_id = %s AND assigned_to = %s
+                FOR UPDATE
+                """,
+                (ticket_id, user["id"]),
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Ticket not found.")
+            cursor.execute(
+                """
+                UPDATE ticket_resolutions
+                SET resolution_status = 'unsuccessful', verification_notes = %s,
+                    is_current = FALSE
+                WHERE id = %s AND ticket_id = %s AND resolution_status = 'attempted'
+                RETURNING *, resolution_status AS status
+                """,
+                (request.notes, resolution_id, ticket_id),
+            )
+            resolution = cursor.fetchone()
+            if not resolution:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Resolution attempt not found or is no longer pending.",
+                )
+    return {"success": True, "resolution": resolution}
+
+
+@router.post("/tickets/{ticket_id}/resolutions/{resolution_id}/verify")
+def verify_resolution(
+    ticket_id: str,
+    resolution_id: int,
+    request: VerificationRequest,
+    user: dict = Depends(require_roles("support_team")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id FROM submitted_tickets
+                WHERE ticket_id = %s AND assigned_to = %s
+                FOR UPDATE
+                """,
+                (ticket_id, user["id"]),
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Ticket not found.")
+            cursor.execute(
+                "SELECT id FROM ticket_resolutions WHERE ticket_id = %s AND is_current = TRUE LIMIT 1",
+                (ticket_id,),
+            )
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=409,
+                    detail="This ticket already has a verified final resolution.",
+                )
+            cursor.execute(
+                """
+                UPDATE ticket_resolutions
+                SET resolution_status = 'verified', verification_notes = %s,
+                    verified_by = %s, verified_at = CURRENT_TIMESTAMP,
+                    is_current = TRUE
+                WHERE id = %s AND ticket_id = %s
+                  AND resolution_status = 'attempted'
+                RETURNING *, resolution_status AS status
+                """,
+                (request.verification_notes, user["id"], resolution_id, ticket_id),
+            )
+            resolution = cursor.fetchone()
+            if not resolution:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Resolution not found or already verified.",
+                )
+            cursor.execute(
+                """
+                UPDATE submitted_tickets
+                SET ticket_status = 'Resolved',
+                    client_resolution_confirmed = NULL,
+                    client_resolution_feedback = NULL,
+                    client_confirmed_at = NULL,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE ticket_id = %s
+                """,
+                (ticket_id,),
+            )
+            searchable = (
+                f"Ticket: {ticket_id}\nRoot cause: {resolution['root_cause']}\n"
+                f"Resolution: {resolution['resolution_steps']}\n"
+                f"Verification: {request.verification_notes}"
+            )
+            embedding_vector = None
+            try:
+                model = load_model()
+                embedding_values = model.encode(
+                    [searchable], convert_to_numpy=True, normalize_embeddings=True
+                )[0].tolist()
+                embedding_vector = "[" + ",".join(map(str, embedding_values)) + "]"
+            except Exception:
+                logger.exception("Could not generate embedding for verified resolution candidate")
+            cursor.execute(
+                """
+                INSERT INTO resolved_ticket_knowledge
+                    (resolution_id, searchable_text, embedding, approval_status)
+                VALUES (%s, %s, %s::vector, 'pending')
+                ON CONFLICT (resolution_id) DO NOTHING
+                RETURNING id
+                """,
+                (resolution_id, searchable, embedding_vector),
+            )
+            candidate = cursor.fetchone()
+    return {
+        "success": True,
+        "resolution": resolution,
+        "knowledge_candidate_id": candidate["id"] if candidate else None,
+        "knowledge_status": "pending_supervisor_approval",
+    }
+
+
+@router.get("/knowledge-candidates")
+def list_knowledge_candidates(
+    user: dict = Depends(require_roles("supervisor")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT k.*, r.ticket_id, r.root_cause, r.resolution_steps
+                FROM resolved_ticket_knowledge k
+                JOIN ticket_resolutions r ON r.id = k.resolution_id
+                WHERE k.approval_status = 'pending'
+                ORDER BY k.created_at
+                """
+            )
+            return {"success": True, "candidates": cursor.fetchall()}
+
+
+@router.post("/knowledge-candidates/{candidate_id}/decision")
+def decide_knowledge_candidate(
+    candidate_id: int,
+    request: KnowledgeDecisionRequest,
+    user: dict = Depends(require_roles("supervisor")),
+):
+    if request.decision not in {"approved", "rejected"}:
+        raise HTTPException(status_code=400, detail="Decision must be approved or rejected.")
+    if request.decision == "rejected" and not (request.rejection_reason or "").strip():
+        raise HTTPException(status_code=400, detail="A rejection reason is required.")
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT id, searchable_text, embedding
+                FROM resolved_ticket_knowledge
+                WHERE id = %s AND approval_status = 'pending'
+                FOR UPDATE
+                """,
+                (candidate_id,),
+            )
+            pending = cursor.fetchone()
+            if not pending:
+                raise HTTPException(status_code=404, detail="Pending knowledge candidate not found.")
+
+            embedding_vector = None
+            if request.decision == "approved" and pending["embedding"] is None:
+                try:
+                    model = load_model()
+                    values = model.encode(
+                        [pending["searchable_text"]],
+                        convert_to_numpy=True,
+                        normalize_embeddings=True,
+                    )[0].tolist()
+                    embedding_vector = "[" + ",".join(map(str, values)) + "]"
+                except Exception:
+                    logger.exception("Could not generate embedding before knowledge approval")
+                    raise HTTPException(
+                        status_code=503,
+                        detail="Knowledge embedding is unavailable. Please retry approval later.",
+                    )
+
+            cursor.execute(
+                """
+                UPDATE resolved_ticket_knowledge
+                SET approval_status = %s, reviewed_by = %s,
+                    reviewed_at = CURRENT_TIMESTAMP, review_notes = %s,
+                    embedding = COALESCE(%s::vector, embedding)
+                WHERE id = %s AND approval_status = 'pending'
+                RETURNING id, approval_status, reviewed_by, reviewed_at
+                """,
+                (request.decision, user["id"], request.rejection_reason,
+                 embedding_vector, candidate_id),
+            )
+            candidate = cursor.fetchone()
+    return {
+        "success": True,
+        "candidate": candidate,
+        "rejection_reason": request.rejection_reason if request.decision == "rejected" else None,
+        "message": (
+            "Candidate approved. It remains separate from the curated Knowledge Base."
+            if request.decision == "approved"
+            else "Candidate rejected."
+        ),
+    }
+
+
+class ClientResolutionFeedbackRequest(BaseModel):
+    resolved: bool
+    feedback: str = Field(default="", max_length=3000)
+
+
+@router.post("/tickets/{ticket_id}/client-resolution-feedback")
+def client_resolution_feedback(
+    ticket_id: str,
+    request: ClientResolutionFeedbackRequest,
+    user: dict = Depends(require_roles("client")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                UPDATE submitted_tickets
+                SET client_resolution_confirmed = %s,
+                    client_resolution_feedback = %s,
+                    client_confirmed_at = CURRENT_TIMESTAMP,
+                    ticket_status = CASE WHEN %s = FALSE THEN 'In Progress' ELSE ticket_status END,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE ticket_id = %s AND client_id = %s
+                  AND ticket_status = 'Resolved'
+                RETURNING ticket_id, client_resolution_confirmed, client_confirmed_at
+                """,
+                (request.resolved, request.feedback, request.resolved, ticket_id, user["id"]),
+            )
+            result = cursor.fetchone()
+            if result and not request.resolved:
+                cursor.execute(
+                    """
+                    UPDATE ticket_resolutions
+                    SET is_current = FALSE
+                    WHERE ticket_id = %s AND is_current = TRUE
+                    """,
+                    (ticket_id,),
+                )
+            if not result:
+                raise HTTPException(status_code=404, detail="Ticket not found.")
+    return {"success": True, "confirmation": result}

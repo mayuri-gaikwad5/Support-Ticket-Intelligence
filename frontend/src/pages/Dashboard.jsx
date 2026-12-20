@@ -136,6 +136,7 @@ export default function Dashboard({
   loading,
   onViewAll,
   onOpenTicket,
+  role = "supervisor",
 }) {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
@@ -336,14 +337,14 @@ export default function Dashboard({
           <p>Monitor support activity and ticket performance.</p>
         </div>
 
-        <button
-          className="primary-button"
-          onClick={() =>
-            window.dispatchEvent(new Event("open-submit-ticket"))
-          }
-        >
-          + Create Ticket
-        </button>
+        {role === "client" && (
+          <button
+            className="primary-button"
+            onClick={() => window.dispatchEvent(new Event("open-submit-ticket"))}
+          >
+            + Submit Ticket
+          </button>
+        )}
       </div>
 
       <section className="content-panel">

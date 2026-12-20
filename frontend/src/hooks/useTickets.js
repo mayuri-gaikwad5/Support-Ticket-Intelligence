@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiGet } from "../services/api";
 
-export default function useTickets() {
+export default function useTickets(enabled = true) {
   const [tickets, setTickets] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -52,8 +52,8 @@ export default function useTickets() {
   }, [tickets, search]);
 
   useEffect(() => {
-    fetchTickets();
-  }, [fetchTickets]);
+    if (enabled) fetchTickets();
+  }, [fetchTickets, enabled]);
 
   return {
     tickets,

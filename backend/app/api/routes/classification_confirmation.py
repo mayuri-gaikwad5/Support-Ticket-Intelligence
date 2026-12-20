@@ -1,7 +1,8 @@
 
 import json
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Depends
+from backend.app.core.security import require_roles
 from pydantic import BaseModel, Field
 
 from ai_engine.database.connection import get_connection
@@ -25,7 +26,7 @@ class ClassificationConfirmationRequest(BaseModel):
 
 
 @router.post("/classification/confirm")
-def confirm_classification(request: ClassificationConfirmationRequest):
+def confirm_classification(request: ClassificationConfirmationRequest, user: dict = Depends(require_roles('supervisor', 'support_team'))):
 
     categories = [
         request.bart_primary_category,

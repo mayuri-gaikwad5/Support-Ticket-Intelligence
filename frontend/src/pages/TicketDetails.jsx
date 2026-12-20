@@ -1,6 +1,6 @@
 ﻿
 import React, { useEffect, useState } from "react";
-import { apiPatch, apiPost } from "../services/api";
+import { apiPatch, apiPost, apiGet } from "../services/api";
 
 const CATEGORIES = [
   "Technical Issue",
@@ -38,7 +38,7 @@ function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export default function TicketDetails({ ticket, onBack }) {
+export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   const [status, setStatus] = useState(ticket?.ticket_status || "Open");
   const [acceptedResolutions, setAcceptedResolutions] = useState(
     ticket?.accepted_resolutions || []
@@ -84,6 +84,21 @@ export default function TicketDetails({ ticket, onBack }) {
   const [savingResolution, setSavingResolution] = useState(null);
   const [savingCategory, setSavingCategory] = useState(false);
   const [savingPriority, setSavingPriority] = useState(false);
+  const [resolutionAttempts, setResolutionAttempts] = useState([]);
+  const [supportUsers, setSupportUsers] = useState([]);
+  const [assignedTo, setAssignedTo] = useState(ticket?.assigned_to || "");
+  const [assignmentMessage, setAssignmentMessage] = useState("");
+  const [rootCause, setRootCause] = useState("");
+  const [resolutionSteps, setResolutionSteps] = useState("");
+  const [verificationNotes, setVerificationNotes] = useState("");
+  const [resolutionFeedback, setResolutionFeedback] = useState("");
+  const [resolutionError, setResolutionError] = useState("");
+  const [clientResolutionConfirmed, setClientResolutionConfirmed] = useState(
+    ticket?.client_resolution_confirmed ?? null
+  );
+  const [clientResolutionFeedback, setClientResolutionFeedback] = useState(
+    ticket?.client_resolution_feedback || ""
+  );
   const [categoryFeedback, setCategoryFeedback] = useState("");
   const [priorityFeedback, setPriorityFeedback] = useState("");
 
@@ -93,6 +108,8 @@ export default function TicketDetails({ ticket, onBack }) {
   useEffect(() => {
     setStatus(ticket?.ticket_status || "Open");
     setAcceptedResolutions(ticket?.accepted_resolutions || []);
+    setClientResolutionConfirmed(ticket?.client_resolution_confirmed ?? null);
+    setClientResolutionFeedback(ticket?.client_resolution_feedback || "");
 
     setConfirmedCategory(
       ticket?.confirmed_primary_category ||
@@ -127,6 +144,43 @@ export default function TicketDetails({ ticket, onBack }) {
     setMessage("");
     setError("");
   }, [ticket]);
+
+  useEffect(() => {
+    if (!ticket?.ticket_id) {
+      setResolutionAttempts([]);
+      setSupportUsers([]);
+      return;
+    }
+
+    let active = true;
+    setResolutionError("");
+    setResolutionFeedback("");
+    setAssignedTo(ticket.assigned_to ? String(ticket.assigned_to) : "");
+
+    apiGet(`/tickets/${encodeURIComponent(ticket.ticket_id)}/resolutions`)
+      .then((response) => {
+        if (active) setResolutionAttempts(response.resolutions || []);
+      })
+      .catch((err) => {
+        if (active) setResolutionError(err.message || "Could not load resolution history.");
+      });
+
+    if (role === "supervisor") {
+      apiGet("/auth/support-users")
+        .then((response) => {
+          if (active) setSupportUsers(response.users || []);
+        })
+        .catch((err) => {
+          if (active) setAssignmentMessage(err.message || "Could not load Support Team accounts.");
+        });
+    } else {
+      setSupportUsers([]);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [ticket?.ticket_id, ticket?.assigned_to, role]);
 
   if (!ticket) {
     return (
@@ -337,6 +391,7 @@ export default function TicketDetails({ ticket, onBack }) {
             <strong>{ticket.customer_email || "Not provided"}</strong>
           </div>
 
+          {role !== "client" && (
           <div className="detail-row status-management-row">
             <span>Ticket Status</span>
             <select
@@ -347,10 +402,24 @@ export default function TicketDetails({ ticket, onBack }) {
             >
               <option value="Open">Open</option>
               <option value="In Progress">In Progress</option>
-              <option value="Resolved">Resolved</option>
-              <option value="Closed">Closed</option>
+              {status === "Resolved" && <option value="Resolved" disabled>Resolved</option>}
+              {role === "supervisor" && <option value="Closed">Closed</option>}
             </select>
           </div>
+          )}
+
+          {clientResolutionConfirmed !== null && clientResolutionConfirmed !== undefined && (
+            <div className="detail-row">
+              <span>Client resolution confirmation</span>
+              <strong>{clientResolutionConfirmed ? "Confirmed resolved" : "Reported not resolved"}</strong>
+            </div>
+          )}
+          {clientResolutionFeedback && (
+            <div className="detail-description">
+              <h3>Client feedback</h3>
+              <p>{clientResolutionFeedback}</p>
+            </div>
+          )}
 
           <div className="detail-row">
             <span>Submitted</span>
@@ -439,6 +508,105 @@ export default function TicketDetails({ ticket, onBack }) {
         </section>
       </div>
 
+      <section className="content-panel human-review-panel">
+      {role === "supervisor" && (
+        <div className="supervisor-assignment-panel">
+          <span className="eyebrow">SUPERVISOR ACTION</span>
+          <h2>Assign Support Team</h2>
+          <div className="review-field">
+            <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
+              <option value="">Unassigned</option>
+              {supportUsers.map((member) => <option key={member.id} value={member.id}>{member.name} ({member.email})</option>)}
+            </select>
+            <button className="primary-button" onClick={async () => {
+              try {
+                await apiPatch(`/tickets/${ticket.ticket_id}/assign`, { assigned_to: assignedTo ? Number(assignedTo) : null });
+                setAssignmentMessage("Ticket assignment updated.");
+              } catch (err) { setAssignmentMessage(err.message || "Could not assign ticket."); }
+            }}>Save assignment</button>
+            {assignmentMessage && <span className="success-message">{assignmentMessage}</span>}
+          </div>
+        </div>
+      )}
+
+        <span className="eyebrow">RESOLUTION WORKFLOW</span>
+        <h2>Resolution Attempts</h2>
+        {resolutionAttempts.length === 0 ? <p>No resolution attempts recorded yet.</p> : resolutionAttempts.map((attempt) => (
+          <article className="kb-card" key={attempt.id}>
+            <strong>Attempt {attempt.attempt_number} · {attempt.status}</strong>
+            <p><strong>Root cause:</strong> {attempt.root_cause}</p>
+            <p><strong>Resolution steps:</strong> {attempt.resolution_steps}</p>
+            {attempt.verification_notes && <p><strong>Verification:</strong> {attempt.verification_notes}</p>}
+            {role === "support_team" && attempt.status === "attempted" && (
+              <div className="review-field">
+                <label>Verification notes<textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} /></label>
+                <button className="primary-button" disabled={verificationNotes.trim().length < 3} onClick={async () => {
+                  try {
+                    await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/verify`, { verification_notes: verificationNotes });
+                    setStatus("Resolved");
+                    const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
+                    setResolutionAttempts(refreshed.resolutions || []);
+                    setResolutionFeedback("Resolution verified and sent for Supervisor knowledge review.");
+                    setVerificationNotes("");
+                  } catch (err) { setResolutionError(err.message); }
+                }}>Verify resolution</button>
+                <button className="button button-reject" disabled={verificationNotes.trim().length < 3} onClick={async () => {
+                  try {
+                    await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/unsuccessful`, { notes: verificationNotes });
+                    const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
+                    setResolutionAttempts(refreshed.resolutions || []);
+                    setResolutionFeedback("Attempt marked unsuccessful. You can record another attempt.");
+                    setVerificationNotes("");
+                  } catch (err) { setResolutionError(err.message); }
+                }}>Mark unsuccessful</button>
+              </div>
+            )}
+          </article>
+        ))}
+        {role === "support_team" && (
+          <div className="review-field">
+            <label>Root cause<textarea value={rootCause} onChange={(e) => setRootCause(e.target.value)} placeholder="What caused the issue?" /></label>
+            <label>Resolution steps<textarea value={resolutionSteps} onChange={(e) => setResolutionSteps(e.target.value)} placeholder="What actions were taken?" /></label>
+            <button className="primary-button" disabled={!rootCause.trim() || !resolutionSteps.trim()} onClick={async () => {
+              try {
+                await apiPost(`/tickets/${ticket.ticket_id}/resolutions`, { root_cause: rootCause, resolution_steps: resolutionSteps });
+                const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
+                setResolutionAttempts(refreshed.resolutions || []);
+                setRootCause(""); setResolutionSteps(""); setResolutionFeedback("Resolution attempt saved.");
+              } catch (err) { setResolutionError(err.message); }
+            }}>Save resolution attempt</button>
+          </div>
+        )}
+        {role === "client" && status === "Resolved" && (
+          <div className="review-field">
+            <label>Confirm whether your issue is resolved</label>
+            <textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} placeholder="Optional feedback" />
+            <div className="review-actions">
+              <button className="primary-button" onClick={async () => {
+                try {
+                  const result = await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: true, feedback: verificationNotes });
+                  setClientResolutionConfirmed(result.confirmation.client_resolution_confirmed);
+                  setClientResolutionFeedback(verificationNotes);
+                  setResolutionFeedback("Thank you. Your confirmation has been recorded.");
+                } catch (err) { setResolutionError(err.message); }
+              }}>Yes, resolved</button>
+              <button className="button" onClick={async () => {
+                try {
+                  const result = await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: false, feedback: verificationNotes });
+                  setClientResolutionConfirmed(result.confirmation.client_resolution_confirmed);
+                  setClientResolutionFeedback(verificationNotes);
+                  setStatus("In Progress");
+                  setResolutionFeedback("Your feedback has been recorded. The ticket has returned to In Progress.");
+                } catch (err) { setResolutionError(err.message); }
+              }}>Not resolved</button>
+            </div>
+          </div>
+        )}
+        {resolutionFeedback && <p className="success-message">{resolutionFeedback}</p>}
+        {resolutionError && <p className="message">{resolutionError}</p>}
+      </section>
+
+      {role !== "client" && <>
       {/* CATEGORY HUMAN REVIEW */}
       <section className="content-panel human-review-panel">
         <span className="eyebrow">HUMAN REVIEW</span>
@@ -586,6 +754,8 @@ export default function TicketDetails({ ticket, onBack }) {
         </div>
       </section>
 
+      </>}
+
       <section className="content-panel">
         <span className="eyebrow">AI-GENERATED SUMMARY</span>
         <h2>Ticket Summary</h2>
@@ -639,6 +809,7 @@ export default function TicketDetails({ ticket, onBack }) {
                 </p>
 
                 <div className="resolution-action">
+                  {role !== "client" && (
                   <button
                     className={
                       isAccepted(item)
@@ -656,6 +827,7 @@ export default function TicketDetails({ ticket, onBack }) {
                         ? "Resolution Accepted"
                         : "Accept Resolution"}
                   </button>
+                  )}
                 </div>
               </article>
             ))}
