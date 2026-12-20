@@ -129,3 +129,16 @@ def test_curated_feedback_rejects_ticket_resolution_identifiers(monkeypatch):
 
     assert response.status_code == 400
     assert "valid only for approved ticket-resolution" in response.json()["detail"]
+
+
+
+def test_feedback_rejects_unknown_curated_knowledge_issue(monkeypatch):
+    setup_mock_database(monkeypatch, [{"ticket_id": "TKT-CURRENT"}, None])
+
+    response = client.post(
+        "/api/tickets/TKT-CURRENT/resolution-feedback",
+        json={"source_issue_id": "KB-DOES-NOT-EXIST", "decision": "declined"},
+    )
+
+    assert response.status_code == 400
+    assert "curated Knowledge Base issue does not exist" in response.json()["detail"]
