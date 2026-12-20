@@ -800,6 +800,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                 </div>
 
                 <div className="similar-ticket-meta">
+                  {item.source_ticket_id && <span>Historical ticket: {item.source_ticket_id}</span>}
                   {item.issue_id && <span>{item.issue_id}</span>}
                   {item.category && <span>{item.category}</span>}
                   {item.application && <span>{item.application}</span>}
@@ -823,6 +824,11 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                   {item.resolution_steps || "Not available"}
                 </p>
 
+                {resolutionDecisionFor(item) && (
+                  <p className="resolution-decision-status">
+                    Your team decision: <strong>{resolutionDecisionFor(item) === "accepted" ? "Accepted as guidance" : "Declined"}</strong>
+                  </p>
+                )}
                 <div className="resolution-action">
                   {role !== "client" && (
                     <>
