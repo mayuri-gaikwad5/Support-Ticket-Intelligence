@@ -8,8 +8,8 @@ CREATE TABLE IF NOT EXISTS ticket_resolution_feedback (
     id BIGSERIAL PRIMARY KEY,
     ticket_id VARCHAR(100) NOT NULL REFERENCES submitted_tickets(ticket_id) ON DELETE CASCADE,
     source_issue_id VARCHAR(100) NOT NULL,
-    source_ticket_id VARCHAR(100) REFERENCES submitted_tickets(ticket_id) ON DELETE SET NULL,
-    source_resolution_id BIGINT REFERENCES ticket_resolutions(id) ON DELETE SET NULL,
+    source_ticket_id VARCHAR(100) REFERENCES submitted_tickets(ticket_id) ON DELETE RESTRICT,
+    source_resolution_id BIGINT REFERENCES ticket_resolutions(id) ON DELETE RESTRICT,
     decision VARCHAR(10) NOT NULL CHECK (decision IN ('accepted', 'declined')),
     CHECK ((source_ticket_id IS NULL) = (source_resolution_id IS NULL)),
     decision_reason TEXT,
@@ -37,6 +37,22 @@ CREATE TABLE IF NOT EXISTS approved_ticket_resolutions (
 
 CREATE INDEX IF NOT EXISTS idx_approved_ticket_resolutions_source_ticket
     ON approved_ticket_resolutions(source_ticket_id);
+
+-- Do not silently omit legacy approved resolutions that have no embedding.
+-- Stop before creating the new corpus so the operator can investigate the records.
+DO $
+BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM resolved_ticket_knowledge
+        WHERE approval_status = 'approved'
+          AND embedding IS NULL
+    ) THEN
+        RAISE EXCEPTION
+            'Migration stopped: approved legacy resolution candidates contain NULL embeddings. Resolve these records before applying migration 007.';
+    END IF;
+END
+$;
 
 -- Keep the legacy review queue intact, but backfill the new retrieval corpus
 -- only from records that were already Supervisor-approved.
