@@ -1,0 +1,210 @@
+import logging
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from psycopg.rows import dict_row
+
+from ai_engine.database.connection import get_connection
+from backend.app.core.security import require_roles
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+
+
+class ResolutionAttemptRequest(BaseModel):
+    root_cause: str = Field(min_length=3, max_length=5000)
+    resolution_steps: str = Field(min_length=3, max_length=10000)
+
+
+class VerificationRequest(BaseModel):
+    verification_notes: str = Field(min_length=3, max_length=5000)
+
+
+class KnowledgeDecisionRequest(BaseModel):
+    decision: str
+    rejection_reason: str | None = Field(default=None, max_length=2000)
+
+
+def _ticket_scope(ticket_id: str, user: dict):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id, ticket_title, ticket_description,
+                       client_id, assigned_to
+                FROM submitted_tickets
+                WHERE ticket_id = %s
+                  AND (%s = 'supervisor' OR assigned_to = %s)
+                """,
+                (ticket_id, user["role"], user["id"]),
+            )
+            ticket = cursor.fetchone()
+    if not ticket:
+        raise HTTPException(status_code=404, detail="Ticket not found.")
+    return ticket
+
+
+@router.get("/tickets/{ticket_id}/resolutions")
+def list_resolutions(
+    ticket_id: str,
+    user: dict = Depends(require_roles("supervisor", "support_team")),
+):
+    _ticket_scope(ticket_id, user)
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT r.*, creator.name AS created_by_name,
+                       verifier.name AS verified_by_name
+                FROM ticket_resolutions r
+                LEFT JOIN users creator ON creator.id = r.created_by
+                LEFT JOIN users verifier ON verifier.id = r.verified_by
+                WHERE r.ticket_id = %s
+                ORDER BY r.attempt_number
+                """,
+                (ticket_id,),
+            )
+            return {"success": True, "resolutions": cursor.fetchall()}
+
+
+@router.post("/tickets/{ticket_id}/resolutions", status_code=201)
+def add_resolution(
+    ticket_id: str,
+    request: ResolutionAttemptRequest,
+    user: dict = Depends(require_roles("supervisor", "support_team")),
+):
+    _ticket_scope(ticket_id, user)
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                "SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt "
+                "FROM ticket_resolutions WHERE ticket_id = %s FOR UPDATE",
+                (ticket_id,),
+            )
+            attempt = cursor.fetchone()["next_attempt"]
+            cursor.execute(
+                """
+                INSERT INTO ticket_resolutions
+                    (ticket_id, attempt_number, root_cause, resolution_steps,
+                     status, created_by)
+                VALUES (%s, %s, %s, %s, 'attempted', %s)
+                RETURNING *
+                """,
+                (ticket_id, attempt, request.root_cause,
+                 request.resolution_steps, user["id"]),
+            )
+            return {"success": True, "resolution": cursor.fetchone()}
+
+
+@router.post("/tickets/{ticket_id}/resolutions/{resolution_id}/verify")
+def verify_resolution(
+    ticket_id: str,
+    resolution_id: int,
+    request: VerificationRequest,
+    user: dict = Depends(require_roles("supervisor", "support_team")),
+):
+    _ticket_scope(ticket_id, user)
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                UPDATE ticket_resolutions
+                SET status = 'verified', verification_notes = %s,
+                    verified_by = %s, verified_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND ticket_id = %s
+                  AND status <> 'verified'
+                RETURNING *
+                """,
+                (request.verification_notes, user["id"], resolution_id, ticket_id),
+            )
+            resolution = cursor.fetchone()
+            if not resolution:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Resolution not found or already verified.",
+                )
+            cursor.execute(
+                """
+                UPDATE submitted_tickets
+                SET ticket_status = 'Resolved', updated_at = CURRENT_TIMESTAMP
+                WHERE ticket_id = %s
+                """,
+                (ticket_id,),
+            )
+            searchable = (
+                f"Ticket: {ticket_id}\nRoot cause: {resolution['root_cause']}\n"
+                f"Resolution: {resolution['resolution_steps']}\n"
+                f"Verification: {request.verification_notes}"
+            )
+            cursor.execute(
+                """
+                INSERT INTO resolved_ticket_knowledge
+                    (resolution_id, searchable_text, approval_status)
+                VALUES (%s, %s, 'pending')
+                ON CONFLICT (resolution_id) DO NOTHING
+                RETURNING id
+                """,
+                (resolution_id, searchable),
+            )
+            candidate = cursor.fetchone()
+    return {
+        "success": True,
+        "resolution": resolution,
+        "knowledge_candidate_id": candidate["id"] if candidate else None,
+        "knowledge_status": "pending_supervisor_approval",
+    }
+
+
+@router.get("/knowledge-candidates")
+def list_knowledge_candidates(
+    user: dict = Depends(require_roles("supervisor")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT k.*, r.ticket_id, r.root_cause, r.resolution_steps
+                FROM resolved_ticket_knowledge k
+                JOIN ticket_resolutions r ON r.id = k.resolution_id
+                WHERE k.approval_status = 'pending'
+                ORDER BY k.created_at
+                """
+            )
+            return {"success": True, "candidates": cursor.fetchall()}
+
+
+@router.post("/knowledge-candidates/{candidate_id}/decision")
+def decide_knowledge_candidate(
+    candidate_id: int,
+    request: KnowledgeDecisionRequest,
+    user: dict = Depends(require_roles("supervisor")),
+):
+    if request.decision not in {"approved", "rejected"}:
+        raise HTTPException(status_code=400, detail="Decision must be approved or rejected.")
+    if request.decision == "rejected" and not (request.rejection_reason or "").strip():
+        raise HTTPException(status_code=400, detail="A rejection reason is required.")
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                UPDATE resolved_ticket_knowledge
+                SET approval_status = %s, reviewed_by = %s,
+                    reviewed_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND approval_status = 'pending'
+                RETURNING id, approval_status, reviewed_by, reviewed_at
+                """,
+                (request.decision, user["id"], candidate_id),
+            )
+            candidate = cursor.fetchone()
+            if not candidate:
+                raise HTTPException(status_code=404, detail="Pending knowledge candidate not found.")
+    return {
+        "success": True,
+        "candidate": candidate,
+        "rejection_reason": request.rejection_reason if request.decision == "rejected" else None,
+        "message": (
+            "Candidate approved. It remains separate from the curated Knowledge Base."
+            if request.decision == "approved"
+            else "Candidate rejected."
+        ),
+    }
