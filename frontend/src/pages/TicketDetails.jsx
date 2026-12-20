@@ -343,6 +343,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             <strong>{ticket.customer_email || "Not provided"}</strong>
           </div>
 
+          {role !== "client" && (
           <div className="detail-row status-management-row">
             <span>Ticket Status</span>
             <select
@@ -357,6 +358,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
               <option value="Closed">Closed</option>
             </select>
           </div>
+          )}
 
           <div className="detail-row">
             <span>Submitted</span>
@@ -508,6 +510,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
         {resolutionError && <p className="message">{resolutionError}</p>}
       </section>
 
+      {role !== "client" && <>
       {/* CATEGORY HUMAN REVIEW */}
       <section className="content-panel human-review-panel">
         <span className="eyebrow">HUMAN REVIEW</span>
@@ -655,6 +658,8 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
         </div>
       </section>
 
+      </>}
+
       <section className="content-panel">
         <span className="eyebrow">AI-GENERATED SUMMARY</span>
         <h2>Ticket Summary</h2>
@@ -708,6 +713,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                 </p>
 
                 <div className="resolution-action">
+                  {role !== "client" && (
                   <button
                     className={
                       isAccepted(item)
@@ -725,6 +731,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                         ? "Resolution Accepted"
                         : "Accept Resolution"}
                   </button>
+                  )}
                 </div>
               </article>
             ))}
