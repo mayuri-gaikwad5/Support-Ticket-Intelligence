@@ -51,9 +51,21 @@ WHERE legacy.approval_status = 'approved'
   AND legacy.reviewed_by IS NOT NULL
 ON CONFLICT (resolution_id) DO NOTHING;
 
--- Old workflow marked tickets Resolved before Supervisor approval. Preserve
--- those historical approvals, but return tickets with only pending/rejected
--- candidates to In Progress so the new approval gate is enforced.
+-- Old workflow marked resolutions verified before Supervisor approval.
+-- Revert only legacy candidates that were never approved; preserve approved history.
+UPDATE ticket_resolutions AS resolution
+SET resolution_status = CASE
+        WHEN legacy.approval_status = 'rejected' THEN 'unsuccessful'
+        ELSE 'attempted'
+    END,
+    verified_by = NULL,
+    verified_at = NULL,
+    is_current = FALSE
+FROM resolved_ticket_knowledge AS legacy
+WHERE legacy.resolution_id = resolution.id
+  AND legacy.approval_status <> 'approved';
+
+-- Return tickets whose only candidate was pending/rejected to In Progress.
 UPDATE submitted_tickets AS ticket
 SET ticket_status = 'In Progress',
     updated_at = CURRENT_TIMESTAMP
