@@ -54,7 +54,7 @@ export default function App() {
   };
 
   const analysis = useTicketAnalysis();
-  const ticketData = useTickets();
+  const ticketData = useTickets(Boolean(user));
 
   useEffect(() => {
     if (user) ticketData.fetchTickets();
