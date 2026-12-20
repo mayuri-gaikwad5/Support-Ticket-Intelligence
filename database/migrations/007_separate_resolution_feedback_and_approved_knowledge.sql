@@ -40,7 +40,7 @@ CREATE INDEX IF NOT EXISTS idx_approved_ticket_resolutions_source_ticket
 
 -- Do not silently omit legacy approved resolutions that have no embedding.
 -- Stop before creating the new corpus so the operator can investigate the records.
-DO $
+DO $$
 BEGIN
     IF EXISTS (
         SELECT 1
@@ -52,7 +52,7 @@ BEGIN
             'Migration stopped: approved legacy resolution candidates contain NULL embeddings. Resolve these records before applying migration 007.';
     END IF;
 END
-$;
+$$;
 
 -- Keep the legacy review queue intact, but backfill the new retrieval corpus
 -- only from records that were already Supervisor-approved.
