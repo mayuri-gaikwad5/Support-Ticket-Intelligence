@@ -2,6 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from typing import Literal
 from psycopg.rows import dict_row
 
 from ai_engine.database.connection import get_connection
@@ -16,7 +17,7 @@ class HistoricalResolutionFeedbackRequest(BaseModel):
     source_issue_id: str = Field(min_length=1, max_length=100)
     source_ticket_id: str | None = Field(default=None, max_length=100)
     source_resolution_id: int | None = Field(default=None, ge=1)
-    decision: str
+    decision: Literal["accepted", "declined"]
     decision_reason: str | None = Field(default=None, max_length=2000)
 
 
@@ -58,8 +59,6 @@ def record_historical_resolution_feedback(
     request: HistoricalResolutionFeedbackRequest,
     user: dict = Depends(require_roles("support_team", "supervisor")),
 ):
-    if request.decision not in {"accepted", "declined"}:
-        raise HTTPException(status_code=400, detail="Decision must be accepted or declined.")
     if request.source_ticket_id == ticket_id:
         raise HTTPException(status_code=400, detail="A ticket cannot use its own resolution as historical guidance.")
 
@@ -77,10 +76,21 @@ def record_historical_resolution_feedback(
             if not cursor.fetchone():
                 raise HTTPException(status_code=404, detail="Ticket not found.")
 
+            is_ticket_resolution = request.source_issue_id.startswith("RES-")
+            if is_ticket_resolution and request.source_resolution_id is None:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Approved ticket-resolution recommendations require source ticket and resolution identifiers.",
+                )
             if bool(request.source_ticket_id) != bool(request.source_resolution_id):
                 raise HTTPException(
                     status_code=400,
                     detail="Source ticket and source resolution identifiers must be provided together.",
+                )
+            if request.source_resolution_id is not None and not is_ticket_resolution:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Source identifiers are valid only for approved ticket-resolution recommendations.",
                 )
 
             if request.source_resolution_id is not None:
@@ -144,7 +154,7 @@ class VerificationRequest(BaseModel):
 
 
 class KnowledgeDecisionRequest(BaseModel):
-    decision: str
+    decision: Literal["approved", "rejected"]
     rejection_reason: str | None = Field(default=None, max_length=2000)
 
 
