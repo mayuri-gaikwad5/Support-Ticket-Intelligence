@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from "react";
 import "./App.css";
 import "./layout.css";
@@ -18,6 +17,8 @@ import AuthPage from "./pages/AuthPage";
 import { apiGet } from "./services/api";
 import SupervisorTools from "./pages/SupervisorTools";
 
+const SESSION_EXPIRED_EVENT = "supportiq:session-expired";
+
 export default function App() {
   const [activePage, setActivePage] = useState("dashboard");
   const [previousPage, setPreviousPage] = useState("tickets");
@@ -25,20 +26,40 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem("supportiq_token");
-    if (!token) { setAuthLoading(false); return; }
-    apiGet("/auth/me").then((result) => setUser(result.user)).catch(() => {
+    const handleSessionExpired = () => {
       localStorage.removeItem("supportiq_token");
-    }).finally(() => setAuthLoading(false));
+      setUser(null);
+      setActivePage("dashboard");
+      setPreviousPage("tickets");
+    };
+
+    window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => {
+      window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
+    };
+  }, []);
+
+  useEffect(() => {
+    const token = localStorage.getItem("supportiq_token");
+    if (!token) {
+      setAuthLoading(false);
+      return;
+    }
+
+    apiGet("/auth/me")
+      .then((result) => setUser(result.user))
+      .catch(() => {
+        localStorage.removeItem("supportiq_token");
+      })
+      .finally(() => setAuthLoading(false));
   }, []);
 
   const logout = () => {
     localStorage.removeItem("supportiq_token");
     setUser(null);
     setActivePage("dashboard");
+    setPreviousPage("tickets");
   };
-
-
 
   const analysis = useTicketAnalysis();
   const ticketData = useTickets(Boolean(user));
