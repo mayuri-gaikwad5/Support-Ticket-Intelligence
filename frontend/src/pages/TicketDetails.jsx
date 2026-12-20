@@ -527,6 +527,15 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                     setVerificationNotes("");
                   } catch (err) { setResolutionError(err.message); }
                 }}>Verify resolution</button>
+                <button className="button button-reject" disabled={verificationNotes.trim().length < 3} onClick={async () => {
+                  try {
+                    await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/unsuccessful`, { notes: verificationNotes });
+                    const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
+                    setResolutionAttempts(refreshed.resolutions || []);
+                    setResolutionFeedback("Attempt marked unsuccessful. You can record another attempt.");
+                    setVerificationNotes("");
+                  } catch (err) { setResolutionError(err.message); }
+                }}>Mark unsuccessful</button>
               </div>
             )}
           </article>
