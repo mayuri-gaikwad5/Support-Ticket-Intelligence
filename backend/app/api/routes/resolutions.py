@@ -317,12 +317,13 @@ def client_resolution_feedback(
                 SET client_resolution_confirmed = %s,
                     client_resolution_feedback = %s,
                     client_confirmed_at = CURRENT_TIMESTAMP,
+                    ticket_status = CASE WHEN %s = FALSE THEN 'In Progress' ELSE ticket_status END,
                     updated_at = CURRENT_TIMESTAMP
                 WHERE ticket_id = %s AND client_id = %s
                   AND ticket_status = 'Resolved'
                 RETURNING ticket_id, client_resolution_confirmed, client_confirmed_at
                 """,
-                (request.resolved, request.feedback, ticket_id, user["id"]),
+                (request.resolved, request.feedback, request.resolved, ticket_id, user["id"]),
             )
             result = cursor.fetchone()
             if not result:
