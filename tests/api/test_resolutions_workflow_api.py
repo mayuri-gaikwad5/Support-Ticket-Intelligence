@@ -88,3 +88,36 @@ def test_client_cannot_create_resolution_attempt(monkeypatch):
     )
 
     assert response.status_code == 403
+
+
+def test_support_team_cannot_add_attempt_while_verified_resolution_is_current(monkeypatch):
+    user = {
+        "id": 7,
+        "name": "Operator",
+        "email": "operator@example.com",
+        "role": "support_team",
+        "is_active": True,
+    }
+    connection = MagicMock()
+    cursor = MagicMock()
+    connection.__enter__.return_value = connection
+    connection.cursor.return_value.__enter__.return_value = cursor
+    cursor.fetchone.side_effect = [
+        {"ticket_id": "TKT-100"},
+        {"id": 9},
+    ]
+
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+    monkeypatch.setattr(resolutions, "get_connection", lambda: connection)
+
+    response = client.post(
+        "/api/tickets/TKT-100/resolutions",
+        json={
+            "root_cause": "Database connection issue",
+            "resolution_steps": "Restarted the service",
+        },
+    )
+
+    assert response.status_code == 409
+    assert "active verified resolution" in response.json()["detail"]
+    assert cursor.execute.call_count == 2
