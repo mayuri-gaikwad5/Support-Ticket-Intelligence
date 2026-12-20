@@ -471,10 +471,19 @@ def decide_knowledge_candidate(
                         verified_by = %s,
                         verified_at = CURRENT_TIMESTAMP,
                         is_current = TRUE
-                    WHERE id = %s AND is_current = FALSE
+                    WHERE id = %s
+                      AND resolution_status = 'attempted'
+                      AND is_current = FALSE
+                    RETURNING id
                     """,
                     (user["id"], resolution["id"]),
                 )
+                approved_resolution = cursor.fetchone()
+                if not approved_resolution:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="This resolution is no longer eligible for approval.",
+                    )
                 cursor.execute(
                     """
                     UPDATE submitted_tickets
@@ -491,7 +500,10 @@ def decide_knowledge_candidate(
                 cursor.execute(
                     """
                     UPDATE ticket_resolutions
-                    SET resolution_status = 'unsuccessful', is_current = FALSE
+                    SET resolution_status = 'unsuccessful',
+                        verified_by = NULL,
+                        verified_at = NULL,
+                        is_current = FALSE
                     WHERE id = (
                         SELECT resolution_id FROM resolved_ticket_knowledge WHERE id = %s
                     ) AND resolution_status = 'attempted'
@@ -503,7 +515,7 @@ def decide_knowledge_candidate(
         "candidate": candidate,
         "rejection_reason": request.rejection_reason if request.decision == "rejected" else None,
         "message": (
-            "Candidate approved. It remains separate from the curated Knowledge Base."
+            "Candidate approved and added to the separate approved ticket-resolution retrieval corpus."
             if request.decision == "approved"
             else "Candidate rejected."
         ),
