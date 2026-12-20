@@ -14,10 +14,28 @@ import AllTickets from "./pages/AllTickets";
 import SubmitTicket from "./pages/SubmitTicket";
 import TicketDetails from "./pages/TicketDetails";
 import BulkUpload from "./features/bulk-upload/BulkUpload";
+import AuthPage from "./pages/AuthPage";
+import { apiGet } from "./services/api";
 
 export default function App() {
   const [activePage, setActivePage] = useState("dashboard");
   const [previousPage, setPreviousPage] = useState("tickets");
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem("supportiq_token");
+    if (!token) { setAuthLoading(false); return; }
+    apiGet("/auth/me").then((result) => setUser(result.user)).catch(() => {
+      localStorage.removeItem("supportiq_token");
+    }).finally(() => setAuthLoading(false));
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("supportiq_token");
+    setUser(null);
+    setActivePage("dashboard");
+  };
 
   const analysis = useTicketAnalysis();
   const ticketData = useTickets();
@@ -69,7 +87,7 @@ export default function App() {
       />
 
       <div className="main-area">
-        <Topbar />
+        <Topbar user={user} onLogout={logout} />
 
         <main className="page-content">
           {ticketData.error && (
