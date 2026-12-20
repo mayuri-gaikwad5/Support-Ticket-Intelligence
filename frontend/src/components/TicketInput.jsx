@@ -37,17 +37,7 @@ function TicketInput({
         </div>
 
         <div className="form-field full-width">
-          <p className="field-hint">Your account name and email will be attached automatically to this ticket.</p>
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="customer-name">Customer name</label>
-          <input id="customer-name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Enter customer name" maxLength={150} disabled={loading} />
-        </div>
-
-        <div className="form-field">
-          <label htmlFor="customer-email">Customer email</label>
-          <input id="customer-email" type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="customer@example.com" maxLength={255} disabled={loading} />
+          <p className="field-hint">Your registered account name and email will be attached to this ticket automatically.</p>
         </div>
 
         <div className="form-field full-width">
