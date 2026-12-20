@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
 
 from ai_engine.database.connection import get_connection
-from backend.app.core.security import require_roles
+from backend.app.core.security import get_current_user, require_roles
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -47,9 +47,16 @@ def _ticket_scope(ticket_id: str, user: dict):
 @router.get("/tickets/{ticket_id}/resolutions")
 def list_resolutions(
     ticket_id: str,
-    user: dict = Depends(require_roles("supervisor", "support_team")),
+    user: dict = Depends(get_current_user),
 ):
-    _ticket_scope(ticket_id, user)
+    if user["role"] == "client":
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute("SELECT ticket_id FROM submitted_tickets WHERE ticket_id = %s AND client_id = %s", (ticket_id, user["id"]))
+                if not cursor.fetchone():
+                    raise HTTPException(status_code=404, detail="Ticket not found.")
+    else:
+        _ticket_scope(ticket_id, user)
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
@@ -76,9 +83,10 @@ def add_resolution(
     _ticket_scope(ticket_id, user)
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("SELECT ticket_id FROM submitted_tickets WHERE ticket_id = %s FOR UPDATE", (ticket_id,))
             cursor.execute(
                 "SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt "
-                "FROM ticket_resolutions WHERE ticket_id = %s FOR UPDATE",
+                "FROM ticket_resolutions WHERE ticket_id = %s",
                 (ticket_id,),
             )
             attempt = cursor.fetchone()["next_attempt"]
@@ -101,7 +109,7 @@ def verify_resolution(
     ticket_id: str,
     resolution_id: int,
     request: VerificationRequest,
-    user: dict = Depends(require_roles("supervisor", "support_team")),
+    user: dict = Depends(require_roles("support_team")),
 ):
     _ticket_scope(ticket_id, user)
     with get_connection() as conn:
@@ -208,3 +216,34 @@ def decide_knowledge_candidate(
             else "Candidate rejected."
         ),
     }
+
+
+class ClientResolutionFeedbackRequest(BaseModel):
+    resolved: bool
+    feedback: str = Field(default="", max_length=3000)
+
+
+@router.post("/tickets/{ticket_id}/client-resolution-feedback")
+def client_resolution_feedback(
+    ticket_id: str,
+    request: ClientResolutionFeedbackRequest,
+    user: dict = Depends(require_roles("client")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                UPDATE submitted_tickets
+                SET client_resolution_confirmed = %s,
+                    client_resolution_feedback = %s,
+                    client_confirmed_at = CURRENT_TIMESTAMP,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE ticket_id = %s AND client_id = %s
+                RETURNING ticket_id, client_resolution_confirmed, client_confirmed_at
+                """,
+                (request.resolved, request.feedback, ticket_id, user["id"]),
+            )
+            result = cursor.fetchone()
+            if not result:
+                raise HTTPException(status_code=404, detail="Ticket not found.")
+    return {"success": True, "confirmation": result}
