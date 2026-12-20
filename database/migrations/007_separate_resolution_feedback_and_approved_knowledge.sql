@@ -76,6 +76,14 @@ WHERE ticket.ticket_status = 'Resolved'
       JOIN resolved_ticket_knowledge legacy ON legacy.resolution_id = resolution.id
       WHERE resolution.ticket_id = ticket.ticket_id
         AND legacy.approval_status <> 'approved'
+  )
+  AND NOT EXISTS (
+      SELECT 1
+      FROM ticket_resolutions approved_resolution
+      JOIN resolved_ticket_knowledge approved_legacy
+          ON approved_legacy.resolution_id = approved_resolution.id
+      WHERE approved_resolution.ticket_id = ticket.ticket_id
+        AND approved_legacy.approval_status = 'approved'
   );
 
 COMMIT;
