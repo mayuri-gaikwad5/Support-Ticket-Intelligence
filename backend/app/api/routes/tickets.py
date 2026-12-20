@@ -622,3 +622,43 @@ def confirm_ticket_priority(
             status_code=500,
             detail="Could not save priority confirmation.",
         )
+
+
+class TicketAssignmentRequest(BaseModel):
+    assigned_to: int | None = Field(default=None, ge=1)
+
+
+@router.patch("/tickets/{ticket_id}/assign")
+def assign_ticket(
+    ticket_id: str,
+    request: TicketAssignmentRequest,
+    user: dict = Depends(require_roles("supervisor")),
+):
+    try:
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                if request.assigned_to is not None:
+                    cursor.execute(
+                        "SELECT id FROM users WHERE id = %s AND role = 'support_team' AND is_active = TRUE",
+                        (request.assigned_to,),
+                    )
+                    if not cursor.fetchone():
+                        raise HTTPException(status_code=400, detail="Select an active Support Team account.")
+                cursor.execute(
+                    """
+                    UPDATE submitted_tickets
+                    SET assigned_to = %s, updated_at = CURRENT_TIMESTAMP
+                    WHERE ticket_id = %s
+                    RETURNING ticket_id, assigned_to, updated_at
+                    """,
+                    (request.assigned_to, ticket_id),
+                )
+                result = cursor.fetchone()
+        if not result:
+            raise HTTPException(status_code=404, detail="Ticket not found.")
+        return {"success": True, "ticket": result}
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Ticket assignment failed")
+        raise HTTPException(status_code=500, detail="Could not assign ticket.")
