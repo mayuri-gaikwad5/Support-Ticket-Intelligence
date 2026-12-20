@@ -69,7 +69,7 @@ def list_resolutions(
                 LEFT JOIN users creator ON creator.id = r.created_by
                 LEFT JOIN users verifier ON verifier.id = r.verified_by
                 WHERE r.ticket_id = %s
-                  AND (%s = FALSE OR r.status = 'verified')
+                  AND (%s = FALSE OR (r.status = 'verified' AND r.is_current = TRUE))
                 ORDER BY r.attempt_number
                 """,
                 (ticket_id, client_only),
