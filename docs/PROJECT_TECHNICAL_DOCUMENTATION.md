@@ -1,7 +1,7 @@
 # Support Ticket Intelligence (SupportIQ)
 ## Project Technical Documentation
 
-> **Documentation scope:** This document describes the implementation inspected in the repository. It distinguishes current implementation from historical experiments and preliminary evaluation results. Model scores are not presented as calibrated probabilities, and no unmeasured performance claims are made.
+> **Feature documentation:** Authentication, role permissions, resolution history, client feedback, knowledge-candidate governance, migrations, and feature test evidence are documented in [AUTHENTICATION_RBAC_RESOLUTION_DOCUMENTATION.md](AUTHENTICATION_RBAC_RESOLUTION_DOCUMENTATION.md). That feature document is the authoritative current reference for the role-based resolution workflow; older accepted-resolution descriptions below describe the earlier workflow and should not be read as the new workflow.\n\n> **Documentation scope:** This document describes the implementation inspected in the repository. It distinguishes current implementation from historical experiments and preliminary evaluation results. Model scores are not presented as calibrated probabilities, and no unmeasured performance claims are made.
 
 ## 1. Project overview
 
@@ -605,3 +605,23 @@ The implementation description was checked against the following repository path
 
 ---
 *This document is an implementation-oriented overview. When code, model configuration, database schema, or API contracts change, update this document alongside the relevant source and evaluation records.*
+
+
+## 14. Authentication, role-based access and resolution workflow
+
+The application now includes JWT authentication, three application roles (Supervisor, Support Team, Client), ticket ownership and assignment controls, a multi-attempt resolution history, Support Team verification, client resolution feedback, and Supervisor governance of resolved-ticket knowledge candidates.
+
+The feature was introduced in [PR #4](https://github.com/mayuri-gaikwad5/Support-Ticket-Intelligence/pull/4), squash-merged into `main` as commit `0d56e826ab1571c6776f795258954729d1bbefb6`.
+
+**Read the dedicated feature specification:** [Authentication, RBAC and Ticket Resolution Workflow](AUTHENTICATION_RBAC_RESOLUTION_DOCUMENTATION.md).
+
+That document includes:
+- Role responsibilities and access-control rules.
+- Authentication endpoints, JWT configuration, password handling, and session-expiration behavior.
+- Resolution attempt, verification, and client-feedback state transitions.
+- Supervisor approval/rejection of knowledge candidates and separation from the curated Knowledge Base.
+- Database migrations 003–006 and safe migration guidance.
+- Automated test scenarios, recorded manual checks, test/build results, and known verification gaps.
+
+**Recorded feature validation:** 161 backend tests passed and the frontend production build succeeded on the feature branch before merge. No GitHub Actions workflow run was available for PR #4. A post-merge test run and browser-level expired-session redirect check remain follow-up verification items; see the dedicated feature document.
+
