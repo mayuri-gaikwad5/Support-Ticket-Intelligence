@@ -197,11 +197,11 @@ def decide_knowledge_candidate(
                 """
                 UPDATE resolved_ticket_knowledge
                 SET approval_status = %s, reviewed_by = %s,
-                    reviewed_at = CURRENT_TIMESTAMP
+                    reviewed_at = CURRENT_TIMESTAMP, review_notes = %s
                 WHERE id = %s AND approval_status = 'pending'
                 RETURNING id, approval_status, reviewed_by, reviewed_at
                 """,
-                (request.decision, user["id"], candidate_id),
+                (request.decision, user["id"], request.rejection_reason, candidate_id),
             )
             candidate = cursor.fetchone()
             if not candidate:
