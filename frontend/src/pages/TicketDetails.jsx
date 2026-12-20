@@ -521,6 +521,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                 <button className="primary-button" disabled={verificationNotes.trim().length < 3} onClick={async () => {
                   try {
                     await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/verify`, { verification_notes: verificationNotes });
+                    setStatus("Resolved");
                     const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
                     setResolutionAttempts(refreshed.resolutions || []);
                     setResolutionFeedback("Resolution verified and sent for Supervisor knowledge review.");
