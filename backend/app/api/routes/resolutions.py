@@ -49,7 +49,8 @@ def list_resolutions(
     ticket_id: str,
     user: dict = Depends(get_current_user),
 ):
-    if user["role"] == "client":
+    client_only = user["role"] == "client"
+    if client_only:
         with get_connection() as conn:
             with conn.cursor(row_factory=dict_row) as cursor:
                 cursor.execute("SELECT ticket_id FROM submitted_tickets WHERE ticket_id = %s AND client_id = %s", (ticket_id, user["id"]))
@@ -67,9 +68,10 @@ def list_resolutions(
                 LEFT JOIN users creator ON creator.id = r.created_by
                 LEFT JOIN users verifier ON verifier.id = r.verified_by
                 WHERE r.ticket_id = %s
+                  AND (%s = FALSE OR r.status = 'verified')
                 ORDER BY r.attempt_number
                 """,
-                (ticket_id,),
+                (ticket_id, client_only),
             )
             return {"success": True, "resolutions": cursor.fetchall()}
 
