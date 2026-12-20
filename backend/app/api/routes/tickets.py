@@ -1,7 +1,7 @@
 
 import logging
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
@@ -18,6 +18,7 @@ from backend.app.schemas.ticket import (
 )
 
 from backend.app.services.ticket_service import process_ticket
+from backend.app.core.security import get_current_user, require_roles
 
 
 logger = logging.getLogger(__name__)
@@ -52,8 +53,13 @@ class TicketPriorityConfirmationRequest(BaseModel):
 # ============================================================
 
 @router.post("/tickets", status_code=201)
-def create_ticket(request: TicketSubmissionRequest):
-    return process_ticket(request)
+def create_ticket(
+    request: TicketSubmissionRequest,
+    user: dict = Depends(require_roles('client')),
+):
+    request.customer_name = user['name']
+    request.customer_email = user['email']
+    return process_ticket(request, client_id=user['id'])
 
 
 # ============================================================
@@ -66,10 +72,18 @@ def list_tickets(
     offset: int = Query(default=0, ge=0),
     source: str | None = Query(default=None),
     batch_id: str | None = Query(default=None),
+    user: dict = Depends(get_current_user),
 ):
     try:
         conditions = []
         params = []
+
+        if user['role'] == 'client':
+            conditions.append('client_id = %s')
+            params.append(user['id'])
+        elif user['role'] == 'support_team':
+            conditions.append('assigned_to = %s')
+            params.append(user['id'])
 
         if source:
             if source not in {"manual", "csv"}:
@@ -170,7 +184,7 @@ def list_tickets(
 # ============================================================
 
 @router.get("/tickets/{ticket_id}")
-def get_ticket(ticket_id: str):
+def get_ticket(ticket_id: str, user: dict = Depends(get_current_user)):
 
     try:
         with get_connection() as conn:
@@ -181,8 +195,9 @@ def get_ticket(ticket_id: str):
                     SELECT *
                     FROM submitted_tickets
                     WHERE ticket_id = %s
+                      AND (%s = 'supervisor' OR client_id = %s OR assigned_to = %s)
                     """,
-                    (ticket_id,),
+                    (ticket_id, user['role'], user['id'], user['id']),
                 )
 
                 ticket = cursor.fetchone()
@@ -217,6 +232,7 @@ def get_ticket(ticket_id: str):
 def accept_resolution(
     ticket_id: str,
     request: AcceptedResolutionRequest,
+    user: dict = Depends(require_roles('supervisor', 'support_team')),
 ):
 
     try:
@@ -235,12 +251,15 @@ def accept_resolution(
                         END,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE ticket_id = %s
+                      AND (%s = 'supervisor' OR assigned_to = %s)
                     RETURNING ticket_id, accepted_resolutions
                     """,
                     (
                         Jsonb([request.resolution]),
                         Jsonb([request.resolution]),
                         ticket_id,
+                        user['role'],
+                        user['id'],
                     ),
                 )
 
@@ -278,6 +297,7 @@ def accept_resolution(
 def update_ticket_status(
     ticket_id: str,
     request: TicketStatusRequest,
+    user: dict = Depends(require_roles('supervisor', 'support_team')),
 ):
 
     try:
@@ -290,9 +310,10 @@ def update_ticket_status(
                     SET ticket_status = %s,
                         updated_at = CURRENT_TIMESTAMP
                     WHERE ticket_id = %s
+                      AND (%s = 'supervisor' OR assigned_to = %s)
                     RETURNING ticket_id, ticket_status, updated_at
                     """,
-                    (request.status, ticket_id),
+                    (request.status, ticket_id, user['role'], user['id']),
                 )
 
                 result = cursor.fetchone()
@@ -329,6 +350,7 @@ def update_ticket_status(
 def confirm_ticket_classification(
     ticket_id: str,
     request: TicketClassificationConfirmationRequest,
+    user: dict = Depends(require_roles('supervisor', 'support_team')),
 ):
 
     primary = request.confirmed_primary_category
@@ -514,6 +536,7 @@ def confirm_ticket_classification(
 def confirm_ticket_priority(
     ticket_id: str,
     request: TicketPriorityConfirmationRequest,
+    user: dict = Depends(require_roles('supervisor', 'support_team')),
 ):
 
     try:
