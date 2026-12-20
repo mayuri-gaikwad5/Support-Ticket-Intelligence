@@ -142,7 +142,8 @@ def mark_resolution_unsuccessful(
             cursor.execute(
                 """
                 UPDATE ticket_resolutions
-                SET status = 'unsuccessful', verification_notes = %s
+                SET status = 'unsuccessful', verification_notes = %s,
+                    is_current = FALSE
                 WHERE id = %s AND ticket_id = %s AND status = 'attempted'
                 RETURNING *
                 """,
@@ -177,7 +178,7 @@ def verify_resolution(
             if not cursor.fetchone():
                 raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
-                "SELECT id FROM ticket_resolutions WHERE ticket_id = %s AND status = 'verified' LIMIT 1",
+                "SELECT id FROM ticket_resolutions WHERE ticket_id = %s AND is_current = TRUE LIMIT 1",
                 (ticket_id,),
             )
             if cursor.fetchone():
@@ -206,7 +207,11 @@ def verify_resolution(
             cursor.execute(
                 """
                 UPDATE submitted_tickets
-                SET ticket_status = 'Resolved', updated_at = CURRENT_TIMESTAMP
+                SET ticket_status = 'Resolved',
+                    client_resolution_confirmed = NULL,
+                    client_resolution_feedback = NULL,
+                    client_confirmed_at = NULL,
+                    updated_at = CURRENT_TIMESTAMP
                 WHERE ticket_id = %s
                 """,
                 (ticket_id,),
@@ -327,6 +332,15 @@ def client_resolution_feedback(
                 (request.resolved, request.feedback, request.resolved, ticket_id, user["id"]),
             )
             result = cursor.fetchone()
+            if result and not request.resolved:
+                cursor.execute(
+                    """
+                    UPDATE ticket_resolutions
+                    SET is_current = FALSE
+                    WHERE ticket_id = %s AND is_current = TRUE
+                    """,
+                    (ticket_id,),
+                )
             if not result:
                 raise HTTPException(status_code=404, detail="Ticket not found.")
     return {"success": True, "confirmation": result}
