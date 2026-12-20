@@ -394,9 +394,23 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             >
               <option value="Open">Open</option>
               <option value="In Progress">In Progress</option>
+              {status === "Resolved" && <option value="Resolved" disabled>Resolved</option>}
               {role === "supervisor" && <option value="Closed">Closed</option>}
             </select>
           </div>
+          )}
+
+          {ticket.client_resolution_confirmed !== null && ticket.client_resolution_confirmed !== undefined && (
+            <div className="detail-row">
+              <span>Client resolution confirmation</span>
+              <strong>{ticket.client_resolution_confirmed ? "Confirmed resolved" : "Reported not resolved"}</strong>
+            </div>
+          )}
+          {ticket.client_resolution_feedback && (
+            <div className="detail-description">
+              <h3>Client feedback</h3>
+              <p>{ticket.client_resolution_feedback}</p>
+            </div>
           )}
 
           <div className="detail-row">
@@ -515,7 +529,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             <p><strong>Root cause:</strong> {attempt.root_cause}</p>
             <p><strong>Resolution steps:</strong> {attempt.resolution_steps}</p>
             {attempt.verification_notes && <p><strong>Verification:</strong> {attempt.verification_notes}</p>}
-            {role === "support_team" && attempt.status !== "verified" && (
+            {role === "support_team" && attempt.status === "attempted" && (
               <div className="review-field">
                 <label>Verification notes<textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} /></label>
                 <button className="primary-button" disabled={verificationNotes.trim().length < 3} onClick={async () => {
