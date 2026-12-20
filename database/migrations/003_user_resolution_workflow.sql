@@ -1,5 +1,7 @@
 -- SupportIQ authentication, assignment, resolution history and knowledge review.
--- Safe to run once after the existing ticket tables have been created.
+-- Safe to run repeatedly. Run 004 immediately after this migration.
+
+BEGIN;
 
 CREATE TABLE IF NOT EXISTS users (
     id BIGSERIAL PRIMARY KEY,
@@ -40,8 +42,23 @@ CREATE TABLE IF NOT EXISTS ticket_resolutions (
     )
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS idx_one_verified_resolution_per_ticket
-    ON ticket_resolutions(ticket_id) WHERE resolution_status = 'verified';
+-- Migration 004 replaces this historical constraint with the is_current index.
+-- Do not recreate the old index if 004 has already been applied.
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'ticket_resolutions'
+          AND column_name = 'is_current'
+    ) THEN
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_one_verified_resolution_per_ticket
+            ON ticket_resolutions(ticket_id)
+            WHERE resolution_status = 'verified';
+    END IF;
+END
+$$;
 
 CREATE TABLE IF NOT EXISTS resolved_ticket_knowledge (
     id BIGSERIAL PRIMARY KEY,
@@ -72,3 +89,5 @@ ALTER TABLE submitted_tickets
     ADD COLUMN IF NOT EXISTS client_confirmed_at TIMESTAMPTZ;
 
 ALTER TABLE resolved_ticket_knowledge ADD COLUMN IF NOT EXISTS review_notes TEXT;
+
+COMMIT;
