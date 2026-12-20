@@ -81,7 +81,7 @@ def list_resolutions(
 def add_resolution(
     ticket_id: str,
     request: ResolutionAttemptRequest,
-    user: dict = Depends(require_roles("supervisor", "support_team")),
+    user: dict = Depends(require_roles("support_team")),
 ):
     _ticket_scope(ticket_id, user)
     with get_connection() as conn:
