@@ -16,6 +16,7 @@ import TicketDetails from "./pages/TicketDetails";
 import BulkUpload from "./features/bulk-upload/BulkUpload";
 import AuthPage from "./pages/AuthPage";
 import { apiGet } from "./services/api";
+import SupervisorTools from "./pages/SupervisorTools";
 
 export default function App() {
   const [activePage, setActivePage] = useState("dashboard");
@@ -122,6 +123,8 @@ export default function App() {
               onOpenTicket={openTicket}
             />
           )}
+
+          {activePage === "supervisor-tools" && user.role === "supervisor" && <SupervisorTools />}
 
           {activePage === "submit" && (
             <SubmitTicket analysis={analysis} />
