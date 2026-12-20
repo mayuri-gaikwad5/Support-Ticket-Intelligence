@@ -141,6 +141,7 @@ def retrieve_knowledge_base_issues(
                 JOIN ticket_resolutions r ON r.id = k.resolution_id
                 JOIN submitted_tickets t ON t.ticket_id = r.ticket_id
                 WHERE k.approval_status = 'approved'
+                  AND r.is_current = TRUE
                   AND k.embedding IS NOT NULL
                 ORDER BY k.embedding <=> %s::vector
                 LIMIT %s
