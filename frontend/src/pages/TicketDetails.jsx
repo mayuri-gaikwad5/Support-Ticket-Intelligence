@@ -85,6 +85,9 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   const [savingCategory, setSavingCategory] = useState(false);
   const [savingPriority, setSavingPriority] = useState(false);
   const [resolutionAttempts, setResolutionAttempts] = useState([]);
+  const [supportUsers, setSupportUsers] = useState([]);
+  const [assignedTo, setAssignedTo] = useState(ticket?.assigned_to || "");
+  const [assignmentMessage, setAssignmentMessage] = useState("");
   const [rootCause, setRootCause] = useState("");
   const [resolutionSteps, setResolutionSteps] = useState("");
   const [verificationNotes, setVerificationNotes] = useState("");
@@ -448,6 +451,26 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
       </div>
 
       <section className="content-panel human-review-panel">
+      {role === "supervisor" && (
+        <section className="content-panel human-review-panel">
+          <span className="eyebrow">SUPERVISOR ACTION</span>
+          <h2>Assign Support Team</h2>
+          <div className="review-field">
+            <select value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
+              <option value="">Unassigned</option>
+              {supportUsers.map((member) => <option key={member.id} value={member.id}>{member.name} ({member.email})</option>)}
+            </select>
+            <button className="primary-button" onClick={async () => {
+              try {
+                await apiPatch(`/tickets/${ticket.ticket_id}/assign`, { assigned_to: assignedTo ? Number(assignedTo) : null });
+                setAssignmentMessage("Ticket assignment updated.");
+              } catch (err) { setAssignmentMessage(err.message || "Could not assign ticket."); }
+            }}>Save assignment</button>
+            {assignmentMessage && <span className="success-message">{assignmentMessage}</span>}
+          </div>
+        </section>
+      )}
+
         <span className="eyebrow">RESOLUTION WORKFLOW</span>
         <h2>Resolution Attempts</h2>
         {resolutionAttempts.length === 0 ? <p>No resolution attempts recorded yet.</p> : resolutionAttempts.map((attempt) => (
