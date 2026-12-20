@@ -299,6 +299,16 @@ def update_ticket_status(
     request: TicketStatusRequest,
     user: dict = Depends(require_roles('supervisor', 'support_team')),
 ):
+    if request.status == "Resolved":
+        raise HTTPException(
+            status_code=400,
+            detail="A ticket can be marked Resolved only after a Support Team operator verifies a resolution.",
+        )
+    if request.status == "Closed" and user["role"] != "supervisor":
+        raise HTTPException(
+            status_code=403,
+            detail="Only a Supervisor can close a ticket.",
+        )
 
     try:
         with get_connection() as conn:
