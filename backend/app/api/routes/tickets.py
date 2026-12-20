@@ -396,9 +396,10 @@ def confirm_ticket_classification(
                         gemini_secondary_categories
                     FROM submitted_tickets
                     WHERE ticket_id = %s
+                      AND (%s = 'supervisor' OR assigned_to = %s)
                     FOR UPDATE
                     """,
-                    (ticket_id,),
+                    (ticket_id, user['role'], user['id']),
                 )
 
                 ticket = cursor.fetchone()
@@ -553,9 +554,10 @@ def confirm_ticket_priority(
                         bart_primary_category
                     FROM submitted_tickets
                     WHERE ticket_id = %s
+                      AND (%s = 'supervisor' OR assigned_to = %s)
                     FOR UPDATE
                     """,
-                    (ticket_id,),
+                    (ticket_id, user['role'], user['id']),
                 )
 
                 ticket = cursor.fetchone()
