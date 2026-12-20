@@ -107,6 +107,38 @@ def add_resolution(
             return {"success": True, "resolution": cursor.fetchone()}
 
 
+class UnsuccessfulResolutionRequest(BaseModel):
+    notes: str = Field(min_length=3, max_length=5000)
+
+
+@router.post("/tickets/{ticket_id}/resolutions/{resolution_id}/unsuccessful")
+def mark_resolution_unsuccessful(
+    ticket_id: str,
+    resolution_id: int,
+    request: UnsuccessfulResolutionRequest,
+    user: dict = Depends(require_roles("support_team")),
+):
+    _ticket_scope(ticket_id, user)
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                UPDATE ticket_resolutions
+                SET status = 'unsuccessful', verification_notes = %s
+                WHERE id = %s AND ticket_id = %s AND status = 'attempted'
+                RETURNING *
+                """,
+                (request.notes, resolution_id, ticket_id),
+            )
+            resolution = cursor.fetchone()
+            if not resolution:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Resolution attempt not found or is no longer pending.",
+                )
+    return {"success": True, "resolution": resolution}
+
+
 @router.post("/tickets/{ticket_id}/resolutions/{resolution_id}/verify")
 def verify_resolution(
     ticket_id: str,
@@ -132,7 +164,7 @@ def verify_resolution(
                 SET status = 'verified', verification_notes = %s,
                     verified_by = %s, verified_at = CURRENT_TIMESTAMP
                 WHERE id = %s AND ticket_id = %s
-                  AND status <> 'verified'
+                  AND status = 'attempted'
                 RETURNING *
                 """,
                 (request.verification_notes, user["id"], resolution_id, ticket_id),
