@@ -82,7 +82,9 @@ def retrieve_knowledge_base_issues(
             resolution_steps,
             escalation_conditions,
             verification_status,
-            similarity_score
+            similarity_score,
+            NULL::text AS source_ticket_id,
+            NULL::bigint AS source_resolution_id
         FROM ranked_variations
         WHERE variation_rank = 1
         ORDER BY similarity_score DESC
@@ -108,6 +110,8 @@ def retrieve_knowledge_base_issues(
         "escalation_conditions",
         "verification_status",
         "similarity_score",
+        "source_ticket_id",
+        "source_resolution_id",
     ]
 
     results = [
@@ -136,11 +140,13 @@ def retrieve_knowledge_base_issues(
                     r.resolution_steps,
                     '' AS escalation_conditions,
                     'verified' AS verification_status,
-                    1 - (k.embedding <=> %s::vector) AS similarity_score
-                FROM resolved_ticket_knowledge k
+                    1 - (k.embedding <=> %s::vector) AS similarity_score,
+                    k.source_ticket_id,
+                    k.resolution_id AS source_resolution_id
+                FROM approved_ticket_resolutions k
                 JOIN ticket_resolutions r ON r.id = k.resolution_id
-                JOIN submitted_tickets t ON t.ticket_id = r.ticket_id
-                WHERE k.approval_status = 'approved'
+                JOIN submitted_tickets t ON t.ticket_id = k.source_ticket_id
+                WHERE r.resolution_status = 'verified'
                   AND r.is_current = TRUE
                   AND k.embedding IS NOT NULL
                 ORDER BY k.embedding <=> %s::vector
