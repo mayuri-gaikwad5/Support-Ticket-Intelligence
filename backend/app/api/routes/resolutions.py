@@ -207,9 +207,14 @@ def add_resolution(
                 raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
                 """
-                SELECT id
-                FROM ticket_resolutions
-                WHERE ticket_id = %s AND is_current = TRUE
+                SELECT r.id
+                FROM ticket_resolutions r
+                LEFT JOIN resolved_ticket_knowledge k ON k.resolution_id = r.id
+                WHERE r.ticket_id = %s
+                  AND (
+                      r.is_current = TRUE
+                      OR k.approval_status = 'pending'
+                  )
                 LIMIT 1
                 """,
                 (ticket_id,),
@@ -217,7 +222,7 @@ def add_resolution(
             if cursor.fetchone():
                 raise HTTPException(
                     status_code=409,
-                    detail="The ticket already has an active verified resolution. Record a new attempt only after the client reports that the issue is unresolved.",
+                    detail="The ticket already has a current resolution or a pending Supervisor review. Wait for the review decision before recording another attempt.",
                 )
             cursor.execute(
                 "SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt "
