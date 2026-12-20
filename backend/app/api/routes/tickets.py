@@ -361,6 +361,15 @@ def update_ticket_status(
                 )
 
                 result = cursor.fetchone()
+                if result and request.status in {"Open", "In Progress"}:
+                    cursor.execute(
+                        """
+                        UPDATE ticket_resolutions
+                        SET is_current = FALSE
+                        WHERE ticket_id = %s AND is_current = TRUE
+                        """,
+                        (ticket_id,),
+                    )
 
         if not result:
             raise HTTPException(
