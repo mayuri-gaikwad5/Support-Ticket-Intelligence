@@ -149,10 +149,17 @@ def retrieve_knowledge_base_issues(
                 WHERE r.resolution_status = 'verified'
                   AND r.is_current = TRUE
                   AND k.embedding IS NOT NULL
+                  AND (%s::text[] IS NULL OR COALESCE(
+                      t.confirmed_primary_category,
+                      t.gemini_primary_category,
+                      t.bart_primary_category,
+                      'Other'
+                  ) = ANY(%s::text[]))
                 ORDER BY k.embedding <=> %s::vector
                 LIMIT %s
                 """,
-                (vector, vector, top_k),
+                (vector, vector, list(categories) if categories else None,
+                 list(categories) if categories else None, top_k),
             )
             approved_rows = cur.fetchall()
 
