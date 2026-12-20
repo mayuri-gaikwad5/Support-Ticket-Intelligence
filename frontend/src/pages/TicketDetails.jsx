@@ -779,7 +779,8 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
 
       <section className="content-panel">
         <span className="eyebrow">KNOWLEDGE BASE</span>
-        <h2>Similar Knowledge Base Issues</h2>
+        <h2>Similar Issues & Historical Resolutions</h2>
+        <p>Recommendations can come from the curated Knowledge Base or previously Supervisor-approved ticket resolutions. Accepting or declining a recommendation does not resolve this ticket.</p>
 
         {similarIssues.length > 0 ? (
           <div className="similar-tickets-list">
