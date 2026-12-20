@@ -82,7 +82,7 @@ def test_ticket_status_update_handles_database_error(monkeypatch):
 
     response = client.patch(
         "/api/tickets/TKT-TEST123/status",
-        json={"status": "Resolved"},
+        json={"status": "In Progress"},
     )
 
     assert response.status_code == 500
