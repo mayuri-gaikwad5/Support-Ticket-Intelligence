@@ -2,7 +2,7 @@
 import logging
 
 from fastapi import APIRouter, HTTPException, Depends
-from backend.app.core.security import get_current_user, require_roles
+from backend.app.core.security import get_current_user, require_roles, require_roles
 from pydantic import BaseModel, Field
 from google.genai.errors import ServerError
 
@@ -70,7 +70,7 @@ def analyze_ticket_priority(request: PriorityAnalysisRequest, user: dict = Depen
 
 
 @router.post("/confirm-priority")
-def confirm_ticket_priority(request: PriorityConfirmationRequest):
+def confirm_ticket_priority(request: PriorityConfirmationRequest, user: dict = Depends(require_roles('supervisor', 'support_team'))):
     try:
         result = determine_priority(
             signals=request.signals,
