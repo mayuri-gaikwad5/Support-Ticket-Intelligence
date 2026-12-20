@@ -357,8 +357,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             >
               <option value="Open">Open</option>
               <option value="In Progress">In Progress</option>
-              <option value="Resolved">Resolved</option>
-              <option value="Closed">Closed</option>
+              {role === "supervisor" && <option value="Closed">Closed</option>}
             </select>
           </div>
           )}
