@@ -70,3 +70,5 @@ ALTER TABLE submitted_tickets
     ADD COLUMN IF NOT EXISTS client_resolution_confirmed BOOLEAN,
     ADD COLUMN IF NOT EXISTS client_resolution_feedback TEXT,
     ADD COLUMN IF NOT EXISTS client_confirmed_at TIMESTAMPTZ;
+
+ALTER TABLE resolved_ticket_knowledge ADD COLUMN IF NOT EXISTS review_notes TEXT;
