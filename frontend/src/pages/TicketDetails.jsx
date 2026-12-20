@@ -1,6 +1,6 @@
 ﻿
 import React, { useEffect, useState } from "react";
-import { apiPatch, apiPost } from "../services/api";
+import { apiPatch, apiPost, apiGet } from "../services/api";
 
 const CATEGORIES = [
   "Technical Issue",
@@ -38,7 +38,7 @@ function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export default function TicketDetails({ ticket, onBack }) {
+export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   const [status, setStatus] = useState(ticket?.ticket_status || "Open");
   const [acceptedResolutions, setAcceptedResolutions] = useState(
     ticket?.accepted_resolutions || []
@@ -84,6 +84,12 @@ export default function TicketDetails({ ticket, onBack }) {
   const [savingResolution, setSavingResolution] = useState(null);
   const [savingCategory, setSavingCategory] = useState(false);
   const [savingPriority, setSavingPriority] = useState(false);
+  const [resolutionAttempts, setResolutionAttempts] = useState([]);
+  const [rootCause, setRootCause] = useState("");
+  const [resolutionSteps, setResolutionSteps] = useState("");
+  const [verificationNotes, setVerificationNotes] = useState("");
+  const [resolutionFeedback, setResolutionFeedback] = useState("");
+  const [resolutionError, setResolutionError] = useState("");
   const [categoryFeedback, setCategoryFeedback] = useState("");
   const [priorityFeedback, setPriorityFeedback] = useState("");
 
@@ -438,6 +444,69 @@ export default function TicketDetails({ ticket, onBack }) {
           )}
         </section>
       </div>
+
+      <section className="content-panel human-review-panel">
+        <span className="eyebrow">RESOLUTION WORKFLOW</span>
+        <h2>Resolution Attempts</h2>
+        {resolutionAttempts.length === 0 ? <p>No resolution attempts recorded yet.</p> : resolutionAttempts.map((attempt) => (
+          <article className="kb-card" key={attempt.id}>
+            <strong>Attempt {attempt.attempt_number} · {attempt.status}</strong>
+            <p><strong>Root cause:</strong> {attempt.root_cause}</p>
+            <p><strong>Resolution steps:</strong> {attempt.resolution_steps}</p>
+            {attempt.verification_notes && <p><strong>Verification:</strong> {attempt.verification_notes}</p>}
+            {role === "support_team" && attempt.status !== "verified" && (
+              <div className="review-field">
+                <label>Verification notes<textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} /></label>
+                <button className="primary-button" onClick={async () => {
+                  try {
+                    await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/verify`, { verification_notes: verificationNotes });
+                    const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
+                    setResolutionAttempts(refreshed.resolutions || []);
+                    setResolutionFeedback("Resolution verified and sent for Supervisor knowledge review.");
+                    setVerificationNotes("");
+                  } catch (err) { setResolutionError(err.message); }
+                }}>Verify resolution</button>
+              </div>
+            )}
+          </article>
+        ))}
+        {(role === "supervisor" || role === "support_team") && (
+          <div className="review-field">
+            <label>Root cause<textarea value={rootCause} onChange={(e) => setRootCause(e.target.value)} placeholder="What caused the issue?" /></label>
+            <label>Resolution steps<textarea value={resolutionSteps} onChange={(e) => setResolutionSteps(e.target.value)} placeholder="What actions were taken?" /></label>
+            <button className="primary-button" disabled={!rootCause.trim() || !resolutionSteps.trim()} onClick={async () => {
+              try {
+                await apiPost(`/tickets/${ticket.ticket_id}/resolutions`, { root_cause: rootCause, resolution_steps: resolutionSteps });
+                const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
+                setResolutionAttempts(refreshed.resolutions || []);
+                setRootCause(""); setResolutionSteps(""); setResolutionFeedback("Resolution attempt saved.");
+              } catch (err) { setResolutionError(err.message); }
+            }}>Save resolution attempt</button>
+          </div>
+        )}
+        {role === "client" && (
+          <div className="review-field">
+            <label>Confirm whether your issue is resolved</label>
+            <textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} placeholder="Optional feedback" />
+            <div className="review-actions">
+              <button className="primary-button" onClick={async () => {
+                try {
+                  await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: true, feedback: verificationNotes });
+                  setResolutionFeedback("Thank you. Your confirmation has been recorded.");
+                } catch (err) { setResolutionError(err.message); }
+              }}>Yes, resolved</button>
+              <button className="button" onClick={async () => {
+                try {
+                  await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: false, feedback: verificationNotes });
+                  setResolutionFeedback("Your feedback has been recorded.");
+                } catch (err) { setResolutionError(err.message); }
+              }}>Not resolved</button>
+            </div>
+          </div>
+        )}
+        {resolutionFeedback && <p className="success-message">{resolutionFeedback}</p>}
+        {resolutionError && <p className="message">{resolutionError}</p>}
+      </section>
 
       {/* CATEGORY HUMAN REVIEW */}
       <section className="content-panel human-review-panel">
