@@ -1,19 +1,22 @@
--- Keep the latest client-accepted verified resolution active while preserving history.
+-- Keep the latest verified resolution active while preserving all prior attempts.
 -- Run after 003_user_resolution_workflow.sql.
 
 ALTER TABLE ticket_resolutions
     ADD COLUMN IF NOT EXISTS is_current BOOLEAN NOT NULL DEFAULT FALSE;
 
-UPDATE ticket_resolutions
-SET is_current = TRUE
-WHERE status = 'verified'
-  AND NOT EXISTS (
-      SELECT 1
-      FROM ticket_resolutions newer
-      WHERE newer.ticket_id = ticket_resolutions.ticket_id
-        AND newer.status = 'verified'
-        AND newer.verified_at > ticket_resolutions.verified_at
-  );
+WITH ranked_verified AS (
+    SELECT id,
+           ROW_NUMBER() OVER (
+               PARTITION BY ticket_id
+               ORDER BY verified_at DESC NULLS LAST, id DESC
+           ) AS position
+    FROM ticket_resolutions
+    WHERE status = 'verified'
+)
+UPDATE ticket_resolutions AS resolution
+SET is_current = (ranked_verified.position = 1)
+FROM ranked_verified
+WHERE resolution.id = ranked_verified.id;
 
 DROP INDEX IF EXISTS idx_one_verified_resolution_per_ticket;
 
