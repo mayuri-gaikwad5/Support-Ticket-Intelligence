@@ -22,6 +22,22 @@ export default function App() {
   const [previousPage, setPreviousPage] = useState("tickets");
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  useEffect(() => {
+    const token = localStorage.getItem("supportiq_token");
+    if (!token) { setAuthLoading(false); return; }
+    apiGet("/auth/me").then((result) => setUser(result.user)).catch(() => {
+      localStorage.removeItem("supportiq_token");
+    }).finally(() => setAuthLoading(false));
+  }, []);
+
+  const logout = () => {
+    localStorage.removeItem("supportiq_token");
+    setUser(null);
+    setActivePage("dashboard");
+  };
 
   useEffect(() => {
     const token = localStorage.getItem("supportiq_token");
@@ -39,6 +55,10 @@ export default function App() {
 
   const analysis = useTicketAnalysis();
   const ticketData = useTickets();
+
+  useEffect(() => {
+    if (user) ticketData.fetchTickets();
+  }, [user]);
 
   const openTicket = async (ticketId, returnPage = "tickets") => {
     const ticket = await ticketData.fetchTicketDetails(ticketId);
@@ -79,11 +99,15 @@ export default function App() {
       );
   }, []);
 
+  if (authLoading) return <div className="auth-screen">Loading SupportIQ...</div>;
+  if (!user) return <AuthPage onAuthenticated={setUser} />;
+
   return (
     <div className="app-shell">
       <Sidebar
         activePage={activePage}
         setActivePage={setActivePage}
+        role={user.role}
       />
 
       <div className="main-area">
