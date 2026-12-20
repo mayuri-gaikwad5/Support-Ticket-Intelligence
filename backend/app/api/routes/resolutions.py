@@ -272,7 +272,13 @@ def mark_resolution_unsuccessful(
                 UPDATE ticket_resolutions
                 SET resolution_status = 'unsuccessful', verification_notes = %s,
                     is_current = FALSE
-                WHERE id = %s AND ticket_id = %s AND resolution_status = 'attempted'
+                WHERE id = %s AND ticket_id = %s
+                  AND resolution_status = 'attempted'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM resolved_ticket_knowledge
+                      WHERE resolution_id = ticket_resolutions.id
+                        AND approval_status = 'pending'
+                  )
                 RETURNING *, resolution_status AS status
                 """,
                 (request.notes, resolution_id, ticket_id),
