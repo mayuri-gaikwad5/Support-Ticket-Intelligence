@@ -20,6 +20,38 @@ class HistoricalResolutionFeedbackRequest(BaseModel):
     decision_reason: str | None = Field(default=None, max_length=2000)
 
 
+@router.get("/tickets/{ticket_id}/resolution-feedback")
+def list_historical_resolution_feedback(
+    ticket_id: str,
+    user: dict = Depends(get_current_user),
+):
+    if user["role"] == "client":
+        with get_connection() as conn:
+            with conn.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(
+                    "SELECT 1 FROM submitted_tickets WHERE ticket_id = %s AND client_id = %s",
+                    (ticket_id, user["id"]),
+                )
+                if not cursor.fetchone():
+                    raise HTTPException(status_code=404, detail="Ticket not found.")
+    else:
+        _ticket_scope(ticket_id, user)
+
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT source_issue_id, source_ticket_id, source_resolution_id,
+                       decision, decision_reason, acted_by, updated_at
+                FROM ticket_resolution_feedback
+                WHERE ticket_id = %s
+                ORDER BY updated_at DESC
+                """,
+                (ticket_id,),
+            )
+            return {"success": True, "feedback": cursor.fetchall()}
+
+
 @router.post("/tickets/{ticket_id}/resolution-feedback")
 def record_historical_resolution_feedback(
     ticket_id: str,
