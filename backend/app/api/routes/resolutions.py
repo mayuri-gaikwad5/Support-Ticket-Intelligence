@@ -77,16 +77,35 @@ def record_historical_resolution_feedback(
             if not cursor.fetchone():
                 raise HTTPException(status_code=404, detail="Ticket not found.")
 
+            if bool(request.source_ticket_id) != bool(request.source_resolution_id):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Source ticket and source resolution identifiers must be provided together.",
+                )
+
             if request.source_resolution_id is not None:
                 cursor.execute(
                     """
-                    SELECT 1 FROM ticket_resolutions
-                    WHERE id = %s AND ticket_id = %s
+                    SELECT 1
+                    FROM approved_ticket_resolutions approved
+                    JOIN ticket_resolutions resolution
+                      ON resolution.id = approved.resolution_id
+                    WHERE approved.resolution_id = %s
+                      AND approved.source_ticket_id = %s
+                      AND ('RES-' || approved.id::text) = %s
+                      AND resolution.resolution_status = 'verified'
                     """,
-                    (request.source_resolution_id, request.source_ticket_id),
+                    (
+                        request.source_resolution_id,
+                        request.source_ticket_id,
+                        request.source_issue_id,
+                    ),
                 )
-                if not request.source_ticket_id or not cursor.fetchone():
-                    raise HTTPException(status_code=400, detail="Source resolution does not match its source ticket.")
+                if not cursor.fetchone():
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Source resolution is not an approved historical recommendation.",
+                    )
 
             cursor.execute(
                 """
