@@ -137,6 +137,43 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
     setError("");
   }, [ticket]);
 
+  useEffect(() => {
+    if (!ticket?.ticket_id) {
+      setResolutionAttempts([]);
+      setSupportUsers([]);
+      return;
+    }
+
+    let active = true;
+    setResolutionError("");
+    setResolutionFeedback("");
+    setAssignedTo(ticket.assigned_to ? String(ticket.assigned_to) : "");
+
+    apiGet(`/tickets/${encodeURIComponent(ticket.ticket_id)}/resolutions`)
+      .then((response) => {
+        if (active) setResolutionAttempts(response.resolutions || []);
+      })
+      .catch((err) => {
+        if (active) setResolutionError(err.message || "Could not load resolution history.");
+      });
+
+    if (role === "supervisor") {
+      apiGet("/auth/support-users")
+        .then((response) => {
+          if (active) setSupportUsers(response.users || []);
+        })
+        .catch((err) => {
+          if (active) setAssignmentMessage(err.message || "Could not load Support Team accounts.");
+        });
+    } else {
+      setSupportUsers([]);
+    }
+
+    return () => {
+      active = false;
+    };
+  }, [ticket?.ticket_id, ticket?.assigned_to, role]);
+
   if (!ticket) {
     return (
       <section className="content-panel empty-state">
@@ -481,7 +518,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             {role === "support_team" && attempt.status !== "verified" && (
               <div className="review-field">
                 <label>Verification notes<textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} /></label>
-                <button className="primary-button" onClick={async () => {
+                <button className="primary-button" disabled={verificationNotes.trim().length < 3} onClick={async () => {
                   try {
                     await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/verify`, { verification_notes: verificationNotes });
                     const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
@@ -508,7 +545,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             }}>Save resolution attempt</button>
           </div>
         )}
-        {role === "client" && (
+        {role === "client" && status === "Resolved" && (
           <div className="review-field">
             <label>Confirm whether your issue is resolved</label>
             <textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} placeholder="Optional feedback" />
