@@ -2,7 +2,7 @@
 import logging
 
 from fastapi import APIRouter, HTTPException, Depends
-from backend.app.core.security import get_current_user, require_roles, require_roles
+from backend.app.core.security import get_current_user, require_roles
 from pydantic import BaseModel, Field
 from google.genai.errors import ServerError
 
