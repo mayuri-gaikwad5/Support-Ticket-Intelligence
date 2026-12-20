@@ -305,13 +305,44 @@ def update_ticket_status(
     if request.status == "Resolved":
         raise HTTPException(
             status_code=400,
-            detail="A ticket can be marked Resolved only after a Support Team operator verifies a resolution.",
+            detail="A ticket can be marked Resolved only after a Supervisor approves its current resolution.",
         )
     if request.status == "Closed" and user["role"] != "supervisor":
         raise HTTPException(
             status_code=403,
             detail="Only a Supervisor can close a ticket.",
         )
+
+    if request.status == "Closed":
+        try:
+            with get_connection() as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute(
+                        """
+                        SELECT 1
+                        FROM ticket_resolutions resolution
+                        JOIN approved_ticket_resolutions approved
+                          ON approved.resolution_id = resolution.id
+                        WHERE resolution.ticket_id = %s
+                          AND resolution.resolution_status = 'verified'
+                          AND resolution.is_current = TRUE
+                        LIMIT 1
+                        """,
+                        (ticket_id,),
+                    )
+                    if not cursor.fetchone():
+                        raise HTTPException(
+                            status_code=409,
+                            detail="A ticket can be closed only after its current resolution has Supervisor approval.",
+                        )
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception("Ticket closure approval check failed")
+            raise HTTPException(
+                status_code=500,
+                detail="Could not validate Supervisor-approved resolution before closure.",
+            )
 
     try:
         with get_connection() as conn:
