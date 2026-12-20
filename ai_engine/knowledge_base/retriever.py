@@ -115,10 +115,50 @@ def retrieve_knowledge_base_issues(
         for row in rows
     ]
 
+    # Include only Supervisor-approved resolved-ticket knowledge. These records
+    # remain separate from the curated knowledge_base table.
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    'RES-' || k.id::text AS issue_id,
+                    t.ticket_title AS issue_title,
+                    COALESCE(t.confirmed_primary_category,
+                             t.gemini_primary_category,
+                             t.bart_primary_category, 'Other') AS category,
+                    'SupportIQ Resolved Ticket' AS application,
+                    k.searchable_text AS query_text,
+                    'verified_resolution' AS query_type,
+                    t.ticket_description AS symptoms,
+                    r.root_cause AS possible_causes,
+                    r.verification_notes AS diagnostic_steps,
+                    r.resolution_steps,
+                    '' AS escalation_conditions,
+                    'verified' AS verification_status,
+                    1 - (k.embedding <=> %s::vector) AS similarity_score
+                FROM resolved_ticket_knowledge k
+                JOIN ticket_resolutions r ON r.id = k.resolution_id
+                JOIN submitted_tickets t ON t.ticket_id = r.ticket_id
+                WHERE k.approval_status = 'approved'
+                  AND k.embedding IS NOT NULL
+                ORDER BY k.embedding <=> %s::vector
+                LIMIT %s
+                """,
+                (vector, vector, top_k),
+            )
+            approved_rows = cur.fetchall()
+
+    approved_results = [
+        dict(zip(columns, row))
+        for row in approved_rows
+    ]
+    results.extend(approved_results)
+    results.sort(key=lambda item: float(item["similarity_score"]), reverse=True)
+    results = results[:top_k]
+
     for rank, result in enumerate(results, start=1):
         result["rank"] = rank
-        result["similarity_score"] = float(
-            result["similarity_score"]
-        )
+        result["similarity_score"] = float(result["similarity_score"])
 
     return results
