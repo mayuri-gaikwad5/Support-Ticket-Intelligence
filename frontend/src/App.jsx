@@ -43,6 +43,13 @@ export default function App() {
   const analysis = useTicketAnalysis();
   const ticketData = useTickets(Boolean(user));
 
+  useEffect(() => {
+    if (user?.role === "client") {
+      analysis.setCustomerName(user.name || "");
+      analysis.setCustomerEmail(user.email || "");
+    }
+  }, [user?.id, user?.name, user?.email, user?.role]);
+
   const openTicket = async (ticketId, returnPage = "tickets") => {
     const ticket = await ticketData.fetchTicketDetails(ticketId);
 
