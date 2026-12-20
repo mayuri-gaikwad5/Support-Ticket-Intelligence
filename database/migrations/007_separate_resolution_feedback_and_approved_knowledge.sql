@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS ticket_resolution_feedback (
     source_ticket_id VARCHAR(100) REFERENCES submitted_tickets(ticket_id) ON DELETE SET NULL,
     source_resolution_id BIGINT REFERENCES ticket_resolutions(id) ON DELETE SET NULL,
     decision VARCHAR(10) NOT NULL CHECK (decision IN ('accepted', 'declined')),
+    CHECK ((source_ticket_id IS NULL) = (source_resolution_id IS NULL)),
     decision_reason TEXT,
     acted_by BIGINT NOT NULL REFERENCES users(id),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
