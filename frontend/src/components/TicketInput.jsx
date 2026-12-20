@@ -6,6 +6,8 @@ function TicketInput({
   customerName,
   customerEmail,
   setTitle,
+  setCustomerName,
+  setCustomerEmail,
   clearAnalysis,
   loading,
   handleAnalyze,
@@ -38,6 +40,16 @@ function TicketInput({
           <p className="field-hint">Your account name and email will be attached automatically to this ticket.</p>
         </div>
 
+        <div className="form-field">
+          <label htmlFor="customer-name">Customer name</label>
+          <input id="customer-name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Enter customer name" maxLength={150} disabled={loading} />
+        </div>
+
+        <div className="form-field">
+          <label htmlFor="customer-email">Customer email</label>
+          <input id="customer-email" type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="customer@example.com" maxLength={255} disabled={loading} />
+        </div>
+
         <div className="form-field full-width">
           <label htmlFor="ticket-description">Ticket description</label>
           <textarea
@@ -64,6 +76,8 @@ function TicketInput({
           disabled={
             loading ||
             !title.trim() ||
+            !customerName.trim() ||
+            !customerEmail.trim() ||
             !ticket.trim()
           }
         >
