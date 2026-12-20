@@ -204,14 +204,16 @@ def verify_resolution(
             cursor.execute(
                 """
                 UPDATE ticket_resolutions
-                SET resolution_status = 'verified', verification_notes = %s,
-                    verified_by = %s, verified_at = CURRENT_TIMESTAMP,
-                    is_current = TRUE
+                SET verification_notes = %s
                 WHERE id = %s AND ticket_id = %s
                   AND resolution_status = 'attempted'
+                  AND NOT EXISTS (
+                      SELECT 1 FROM resolved_ticket_knowledge
+                      WHERE resolution_id = ticket_resolutions.id
+                  )
                 RETURNING *, resolution_status AS status
                 """,
-                (request.verification_notes, user["id"], resolution_id, ticket_id),
+                (request.verification_notes, resolution_id, ticket_id),
             )
             resolution = cursor.fetchone()
             if not resolution:
@@ -219,18 +221,7 @@ def verify_resolution(
                     status_code=409,
                     detail="Resolution not found or already verified.",
                 )
-            cursor.execute(
-                """
-                UPDATE submitted_tickets
-                SET ticket_status = 'Resolved',
-                    client_resolution_confirmed = NULL,
-                    client_resolution_feedback = NULL,
-                    client_confirmed_at = NULL,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE ticket_id = %s
-                """,
-                (ticket_id,),
-            )
+            # Ticket remains open/in progress until a Supervisor approves.
             searchable = (
                 f"Ticket: {ticket_id}\nRoot cause: {resolution['root_cause']}\n"
                 f"Resolution: {resolution['resolution_steps']}\n"
@@ -337,6 +328,73 @@ def decide_knowledge_candidate(
                  embedding_vector, candidate_id),
             )
             candidate = cursor.fetchone()
+            if request.decision == "approved":
+                cursor.execute(
+                    """
+                    SELECT r.id, r.ticket_id, r.root_cause, r.resolution_steps,
+                           r.verification_notes
+                    FROM ticket_resolutions r
+                    JOIN resolved_ticket_knowledge k ON k.resolution_id = r.id
+                    WHERE k.id = %s
+                    FOR UPDATE OF r
+                    """,
+                    (candidate_id,),
+                )
+                resolution = cursor.fetchone()
+                if not resolution:
+                    raise HTTPException(status_code=409, detail="Resolution record is unavailable.")
+                searchable_text = (
+                    f"Ticket: {resolution['ticket_id']}\n"
+                    f"Root cause: {resolution['root_cause']}\n"
+                    f"Resolution: {resolution['resolution_steps']}\n"
+                    f"Verification: {resolution['verification_notes'] or ''}"
+                )
+                cursor.execute(
+                    """
+                    INSERT INTO approved_ticket_resolutions
+                        (resolution_id, source_ticket_id, searchable_text, embedding, approved_by)
+                    VALUES (%s, %s, %s, COALESCE(%s::vector, (
+                        SELECT embedding FROM resolved_ticket_knowledge WHERE id = %s
+                    )), %s)
+                    ON CONFLICT (resolution_id) DO NOTHING
+                    """,
+                    (resolution["id"], resolution["ticket_id"], searchable_text,
+                     embedding_vector, candidate_id, user["id"]),
+                )
+                cursor.execute(
+                    """
+                    UPDATE ticket_resolutions
+                    SET resolution_status = 'verified',
+                        verified_by = %s,
+                        verified_at = CURRENT_TIMESTAMP,
+                        is_current = TRUE
+                    WHERE id = %s AND is_current = FALSE
+                    """,
+                    (user["id"], resolution["id"]),
+                )
+                cursor.execute(
+                    """
+                    UPDATE submitted_tickets
+                    SET ticket_status = 'Resolved',
+                        client_resolution_confirmed = NULL,
+                        client_resolution_feedback = NULL,
+                        client_confirmed_at = NULL,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE ticket_id = %s
+                    """,
+                    (resolution["ticket_id"],),
+                )
+            else:
+                cursor.execute(
+                    """
+                    UPDATE ticket_resolutions
+                    SET resolution_status = 'unsuccessful', is_current = FALSE
+                    WHERE id = (
+                        SELECT resolution_id FROM resolved_ticket_knowledge WHERE id = %s
+                    ) AND resolution_status = 'attempted'
+                    """,
+                    (candidate_id,),
+                )
     return {
         "success": True,
         "candidate": candidate,
