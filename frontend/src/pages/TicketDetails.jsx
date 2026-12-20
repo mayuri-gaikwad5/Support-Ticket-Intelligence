@@ -541,7 +541,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             )}
           </article>
         ))}
-        {(role === "supervisor" || role === "support_team") && (
+        {role === "support_team" && (
           <div className="review-field">
             <label>Root cause<textarea value={rootCause} onChange={(e) => setRootCause(e.target.value)} placeholder="What caused the issue?" /></label>
             <label>Resolution steps<textarea value={resolutionSteps} onChange={(e) => setResolutionSteps(e.target.value)} placeholder="What actions were taken?" /></label>
