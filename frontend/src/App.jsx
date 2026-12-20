@@ -107,6 +107,7 @@ export default function App() {
               loading={ticketData.loading}
               onViewAll={() => setActivePage("tickets")}
               onOpenTicket={openTicket}
+              role={user.role}
             />
           )}
 
