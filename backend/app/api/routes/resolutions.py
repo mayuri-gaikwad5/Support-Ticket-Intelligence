@@ -12,6 +12,77 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+class HistoricalResolutionFeedbackRequest(BaseModel):
+    source_issue_id: str = Field(min_length=1, max_length=100)
+    source_ticket_id: str | None = Field(default=None, max_length=100)
+    source_resolution_id: int | None = Field(default=None, ge=1)
+    decision: str
+    decision_reason: str | None = Field(default=None, max_length=2000)
+
+
+@router.post("/tickets/{ticket_id}/resolution-feedback")
+def record_historical_resolution_feedback(
+    ticket_id: str,
+    request: HistoricalResolutionFeedbackRequest,
+    user: dict = Depends(require_roles("support_team", "supervisor")),
+):
+    if request.decision not in {"accepted", "declined"}:
+        raise HTTPException(status_code=400, detail="Decision must be accepted or declined.")
+    if request.source_ticket_id == ticket_id:
+        raise HTTPException(status_code=400, detail="A ticket cannot use its own resolution as historical guidance.")
+
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id FROM submitted_tickets
+                WHERE ticket_id = %s
+                  AND (%s = 'supervisor' OR assigned_to = %s)
+                FOR UPDATE
+                """,
+                (ticket_id, user["role"], user["id"]),
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Ticket not found.")
+
+            if request.source_resolution_id is not None:
+                cursor.execute(
+                    """
+                    SELECT 1 FROM ticket_resolutions
+                    WHERE id = %s AND ticket_id = %s
+                    """,
+                    (request.source_resolution_id, request.source_ticket_id),
+                )
+                if not request.source_ticket_id or not cursor.fetchone():
+                    raise HTTPException(status_code=400, detail="Source resolution does not match its source ticket.")
+
+            cursor.execute(
+                """
+                INSERT INTO ticket_resolution_feedback (
+                    ticket_id, source_issue_id, source_ticket_id,
+                    source_resolution_id, decision, decision_reason, acted_by
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (ticket_id, source_issue_id)
+                DO UPDATE SET
+                    source_ticket_id = EXCLUDED.source_ticket_id,
+                    source_resolution_id = EXCLUDED.source_resolution_id,
+                    decision = EXCLUDED.decision,
+                    decision_reason = EXCLUDED.decision_reason,
+                    acted_by = EXCLUDED.acted_by,
+                    updated_at = CURRENT_TIMESTAMP
+                RETURNING id, ticket_id, source_issue_id, source_ticket_id,
+                          source_resolution_id, decision, decision_reason, acted_by, updated_at
+                """,
+                (ticket_id, request.source_issue_id, request.source_ticket_id,
+                 request.source_resolution_id, request.decision,
+                 request.decision_reason, user["id"]),
+            )
+            feedback = cursor.fetchone()
+
+    return {"success": True, "feedback": feedback}
+
+
 class ResolutionAttemptRequest(BaseModel):
     root_cause: str = Field(min_length=3, max_length=5000)
     resolution_steps: str = Field(min_length=3, max_length=10000)
