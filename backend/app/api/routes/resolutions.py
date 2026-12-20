@@ -63,7 +63,8 @@ def list_resolutions(
         with conn.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
-                SELECT r.*, creator.name AS created_by_name,
+                SELECT r.*, r.resolution_status AS status,
+                       creator.name AS created_by_name,
                        verifier.name AS verified_by_name
                 FROM ticket_resolutions r
                 LEFT JOIN users creator ON creator.id = r.created_by
