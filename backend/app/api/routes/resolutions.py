@@ -98,6 +98,20 @@ def add_resolution(
             if not cursor.fetchone():
                 raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
+                """
+                SELECT id
+                FROM ticket_resolutions
+                WHERE ticket_id = %s AND is_current = TRUE
+                LIMIT 1
+                """,
+                (ticket_id,),
+            )
+            if cursor.fetchone():
+                raise HTTPException(
+                    status_code=409,
+                    detail="The ticket already has an active verified resolution. Record a new attempt only after the client reports that the issue is unresolved.",
+                )
+            cursor.execute(
                 "SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt "
                 "FROM ticket_resolutions WHERE ticket_id = %s",
                 (ticket_id,),
