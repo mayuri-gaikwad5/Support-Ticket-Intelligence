@@ -22,7 +22,7 @@ All application endpoints listed in Sections 3–8 are mounted under the `/api` 
 - Internal processing failures generally return HTTP 500. The priority analysis endpoint also returns HTTP 503 for selected temporary service failures.
 - AI outputs are decision-support results. Classification and priority confirmation endpoints preserve explicit human review workflows.
 
-## 2. API endpoint index
+\nFor authentication, role permissions, ticket ownership/assignment, resolution lifecycle, knowledge-candidate review and feature-specific test coverage, see the [Authentication, RBAC and Resolution Workflow guide](AUTHENTICATION_RBAC_RESOLUTION_WORKFLOW.md).\n\n## 2. API endpoint index
 
 The active API router currently exposes 19 `/api` endpoints.
 
