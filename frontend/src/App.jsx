@@ -85,9 +85,6 @@ export default function App() {
   if (authLoading) return <div className="auth-screen">Loading SupportIQ...</div>;
   if (!user) return <AuthPage onAuthenticated={setUser} />;
 
-  if (authLoading) return <div className="auth-screen">Loading SupportIQ...</div>;
-  if (!user) return <AuthPage onAuthenticated={setUser} />;
-
   return (
     <div className="app-shell">
       <Sidebar
