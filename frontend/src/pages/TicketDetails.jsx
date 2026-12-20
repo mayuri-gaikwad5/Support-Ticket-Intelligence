@@ -364,11 +364,6 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   const resolutionDecisionFor = (item) =>
     resolutionDecisions[item.issue_id]?.decision || null;
 
-  const isAccepted = (item) =>
-    acceptedResolutions.some(
-      (accepted) => accepted.issue_id === item.issue_id
-    );
-
   return (
     <section className="ticket-details-page">
       <div className="page-heading">
