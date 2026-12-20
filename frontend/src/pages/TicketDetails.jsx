@@ -543,11 +543,22 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
         <h2>Resolution Attempts</h2>
         {resolutionAttempts.length === 0 ? <p>No resolution attempts recorded yet.</p> : resolutionAttempts.map((attempt) => (
           <article className="kb-card" key={attempt.id}>
-            <strong>Attempt {attempt.attempt_number} · {attempt.status}</strong>
+            <strong>
+              Attempt {attempt.attempt_number} · {
+                attempt.knowledge_approval_status === "pending"
+                  ? "Pending Supervisor approval"
+                  : attempt.knowledge_approval_status === "approved"
+                    ? "Supervisor approved"
+                    : attempt.knowledge_approval_status === "rejected"
+                      ? "Supervisor rejected"
+                      : attempt.status
+              }
+            </strong>
             <p><strong>Root cause:</strong> {attempt.root_cause}</p>
             <p><strong>Resolution steps:</strong> {attempt.resolution_steps}</p>
             {attempt.verification_notes && <p><strong>Verification:</strong> {attempt.verification_notes}</p>}
-            {role === "support_team" && attempt.status === "attempted" && (
+            {attempt.supervisor_review_notes && <p><strong>Supervisor review:</strong> {attempt.supervisor_review_notes}</p>}
+            {role === "support_team" && attempt.status === "attempted" && !attempt.knowledge_candidate_id && (
               <div className="review-field">
                 <label>Verification notes<textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} /></label>
                 <button className="primary-button" disabled={verificationNotes.trim().length < 3} onClick={async () => {
