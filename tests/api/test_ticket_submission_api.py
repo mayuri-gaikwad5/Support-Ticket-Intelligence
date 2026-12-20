@@ -16,8 +16,8 @@ def test_ticket_submission_success(monkeypatch):
             "ticket_id": "TKT-TEST123",
             "title": "Login issue",
             "description": "Unable to log in to the application.",
-            "customer_name": "Spoofed Name",
-            "customer_email": "spoofed@example.com",
+            "customer_name": "Test User",
+            "customer_email": "test@example.com",
             "ticket_status": "Open",
         },
         "analysis": {},
@@ -37,8 +37,8 @@ def test_ticket_submission_success(monkeypatch):
         json={
             "title": "Login issue",
             "description": "Unable to log in to the application.",
-            "customer_name": "Test User",
-            "customer_email": "test@example.com",
+            "customer_name": "Spoofed Name",
+            "customer_email": "spoofed@example.com",
         },
     )
 
