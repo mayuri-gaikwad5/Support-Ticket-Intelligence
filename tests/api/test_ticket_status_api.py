@@ -87,3 +87,35 @@ def test_ticket_status_update_handles_database_error(monkeypatch):
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Could not update ticket status."
+
+
+
+def test_ticket_status_update_rejects_manual_resolved_status():
+    response = client.patch(
+        "/api/tickets/TKT-TEST123/status",
+        json={"status": "Resolved"},
+    )
+
+    assert response.status_code == 400
+    assert "only after a Supervisor approves" in response.json()["detail"]
+
+
+def test_reopening_ticket_deactivates_current_resolution(monkeypatch):
+    cursor = setup_mock_database(
+        monkeypatch,
+        fetchone_result={
+            "ticket_id": "TKT-TEST123",
+            "ticket_status": "In Progress",
+            "updated_at": "2026-12-20T10:00:00",
+        },
+    )
+
+    response = client.patch(
+        "/api/tickets/TKT-TEST123/status",
+        json={"status": "In Progress"},
+    )
+
+    assert response.status_code == 200
+    assert cursor.execute.call_count == 2
+    assert "UPDATE ticket_resolutions" in cursor.execute.call_args_list[1].args[0]
+    assert "SET is_current = FALSE" in cursor.execute.call_args_list[1].args[0]
