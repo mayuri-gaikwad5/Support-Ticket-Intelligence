@@ -530,7 +530,7 @@ The current resolution workflow keeps historical recommendations separate from r
 | POST | `/api/tickets/{ticket_id}/resolutions` | Assigned Support Team | Create an actual resolution attempt with root cause and steps |
 | POST | `/api/tickets/{ticket_id}/resolutions/{resolution_id}/unsuccessful` | Assigned Support Team | Mark an attempt unsuccessful with notes |
 | POST | `/api/tickets/{ticket_id}/resolutions/{resolution_id}/verify` | Assigned Support Team | Submit verification notes and send the attempt for Supervisor review |
-| GET | `/api/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team; owning Client | Read saved Accept/Decline decisions |
+| GET | `/api/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team | Read saved Accept/Decline decisions |
 | POST | `/api/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team | Save an Accept/Decline decision for a historical recommendation |
 | GET | `/api/knowledge-candidates` | Supervisor | List pending actual-resolution candidates |
 | POST | `/api/knowledge-candidates/{candidate_id}/decision` | Supervisor | Approve or reject a candidate; rejection requires a reason |
