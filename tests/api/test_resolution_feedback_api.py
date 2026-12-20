@@ -85,7 +85,7 @@ def test_historical_resolution_feedback_rejects_invalid_decision():
         json={"source_issue_id": "KB-11", "decision": "ignore"},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 422
 
 
 def test_historical_resolution_feedback_rejects_self_reference():
@@ -99,3 +99,33 @@ def test_historical_resolution_feedback_rejects_self_reference():
     )
 
     assert response.status_code == 400
+
+
+
+def test_ticket_resolution_feedback_requires_source_identifiers(monkeypatch):
+    setup_mock_database(monkeypatch, [{"ticket_id": "TKT-CURRENT"}])
+
+    response = client.post(
+        "/api/tickets/TKT-CURRENT/resolution-feedback",
+        json={"source_issue_id": "RES-9", "decision": "accepted"},
+    )
+
+    assert response.status_code == 400
+    assert "require source ticket and resolution identifiers" in response.json()["detail"]
+
+
+def test_curated_feedback_rejects_ticket_resolution_identifiers(monkeypatch):
+    setup_mock_database(monkeypatch, [{"ticket_id": "TKT-CURRENT"}])
+
+    response = client.post(
+        "/api/tickets/TKT-CURRENT/resolution-feedback",
+        json={
+            "source_issue_id": "KB-11",
+            "source_ticket_id": "TKT-SOURCE",
+            "source_resolution_id": 9,
+            "decision": "accepted",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "valid only for approved ticket-resolution" in response.json()["detail"]
