@@ -68,7 +68,10 @@ def test_accept_historical_resolution_is_recorded(monkeypatch):
         "decision_reason": None,
         "acted_by": 1,
     }
-    setup_mock_database(monkeypatch, [{"ticket_id": "TKT-CURRENT"}, feedback])
+    setup_mock_database(
+        monkeypatch,
+        [{"ticket_id": "TKT-CURRENT"}, {"issue_id": "KB-11"}, feedback],
+    )
 
     response = client.post(
         "/api/tickets/TKT-CURRENT/resolution-feedback",
