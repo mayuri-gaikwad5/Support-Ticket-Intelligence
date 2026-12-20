@@ -306,7 +306,14 @@ def verify_resolution(
             if not cursor.fetchone():
                 raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
-                "SELECT id FROM ticket_resolutions WHERE ticket_id = %s AND is_current = TRUE LIMIT 1",
+                """
+                SELECT r.id
+                FROM ticket_resolutions r
+                LEFT JOIN resolved_ticket_knowledge k ON k.resolution_id = r.id
+                WHERE r.ticket_id = %s
+                  AND (r.is_current = TRUE OR k.approval_status = 'pending')
+                LIMIT 1
+                """,
                 (ticket_id,),
             )
             if cursor.fetchone():
@@ -340,15 +347,8 @@ def verify_resolution(
                 f"Resolution: {resolution['resolution_steps']}\n"
                 f"Verification: {request.verification_notes}"
             )
+            # Generate the embedding only after Supervisor approval.
             embedding_vector = None
-            try:
-                model = load_model()
-                embedding_values = model.encode(
-                    [searchable], convert_to_numpy=True, normalize_embeddings=True
-                )[0].tolist()
-                embedding_vector = "[" + ",".join(map(str, embedding_values)) + "]"
-            except Exception:
-                logger.exception("Could not generate embedding for verified resolution candidate")
             cursor.execute(
                 """
                 INSERT INTO resolved_ticket_knowledge
