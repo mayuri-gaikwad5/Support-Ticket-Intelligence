@@ -11,7 +11,7 @@ WITH ranked_verified AS (
                ORDER BY verified_at DESC NULLS LAST, id DESC
            ) AS position
     FROM ticket_resolutions
-    WHERE status = 'verified'
+    WHERE resolution_status = 'verified'
 )
 UPDATE ticket_resolutions AS resolution
 SET is_current = (ranked_verified.position = 1)
@@ -29,4 +29,4 @@ ALTER TABLE ticket_resolutions
 
 ALTER TABLE ticket_resolutions
     ADD CONSTRAINT ticket_resolutions_current_must_be_verified
-    CHECK (is_current = FALSE OR status = 'verified');
+    CHECK (is_current = FALSE OR resolution_status = 'verified');
