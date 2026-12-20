@@ -93,6 +93,12 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   const [verificationNotes, setVerificationNotes] = useState("");
   const [resolutionFeedback, setResolutionFeedback] = useState("");
   const [resolutionError, setResolutionError] = useState("");
+  const [clientResolutionConfirmed, setClientResolutionConfirmed] = useState(
+    ticket?.client_resolution_confirmed ?? null
+  );
+  const [clientResolutionFeedback, setClientResolutionFeedback] = useState(
+    ticket?.client_resolution_feedback || ""
+  );
   const [categoryFeedback, setCategoryFeedback] = useState("");
   const [priorityFeedback, setPriorityFeedback] = useState("");
 
@@ -102,6 +108,8 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   useEffect(() => {
     setStatus(ticket?.ticket_status || "Open");
     setAcceptedResolutions(ticket?.accepted_resolutions || []);
+    setClientResolutionConfirmed(ticket?.client_resolution_confirmed ?? null);
+    setClientResolutionFeedback(ticket?.client_resolution_feedback || "");
 
     setConfirmedCategory(
       ticket?.confirmed_primary_category ||
@@ -400,16 +408,16 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
           </div>
           )}
 
-          {ticket.client_resolution_confirmed !== null && ticket.client_resolution_confirmed !== undefined && (
+          {clientResolutionConfirmed !== null && clientResolutionConfirmed !== undefined && (
             <div className="detail-row">
               <span>Client resolution confirmation</span>
-              <strong>{ticket.client_resolution_confirmed ? "Confirmed resolved" : "Reported not resolved"}</strong>
+              <strong>{clientResolutionConfirmed ? "Confirmed resolved" : "Reported not resolved"}</strong>
             </div>
           )}
-          {ticket.client_resolution_feedback && (
+          {clientResolutionFeedback && (
             <div className="detail-description">
               <h3>Client feedback</h3>
-              <p>{ticket.client_resolution_feedback}</p>
+              <p>{clientResolutionFeedback}</p>
             </div>
           )}
 
@@ -502,7 +510,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
 
       <section className="content-panel human-review-panel">
       {role === "supervisor" && (
-        <section className="content-panel human-review-panel">
+        <div className="supervisor-assignment-panel">
           <span className="eyebrow">SUPERVISOR ACTION</span>
           <h2>Assign Support Team</h2>
           <div className="review-field">
@@ -518,7 +526,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             }}>Save assignment</button>
             {assignmentMessage && <span className="success-message">{assignmentMessage}</span>}
           </div>
-        </section>
+        </div>
       )}
 
         <span className="eyebrow">RESOLUTION WORKFLOW</span>
@@ -576,14 +584,19 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
             <div className="review-actions">
               <button className="primary-button" onClick={async () => {
                 try {
-                  await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: true, feedback: verificationNotes });
+                  const result = await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: true, feedback: verificationNotes });
+                  setClientResolutionConfirmed(result.confirmation.client_resolution_confirmed);
+                  setClientResolutionFeedback(verificationNotes);
                   setResolutionFeedback("Thank you. Your confirmation has been recorded.");
                 } catch (err) { setResolutionError(err.message); }
               }}>Yes, resolved</button>
               <button className="button" onClick={async () => {
                 try {
-                  await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: false, feedback: verificationNotes });
-                  setResolutionFeedback("Your feedback has been recorded.");
+                  const result = await apiPost(`/tickets/${ticket.ticket_id}/client-resolution-feedback`, { resolved: false, feedback: verificationNotes });
+                  setClientResolutionConfirmed(result.confirmation.client_resolution_confirmed);
+                  setClientResolutionFeedback(verificationNotes);
+                  setStatus("In Progress");
+                  setResolutionFeedback("Your feedback has been recorded. The ticket has returned to In Progress.");
                 } catch (err) { setResolutionError(err.message); }
               }}>Not resolved</button>
             </div>
