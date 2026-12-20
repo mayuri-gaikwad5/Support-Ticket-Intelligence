@@ -67,7 +67,7 @@ def test_ticket_status_update_returns_404_when_ticket_not_found(monkeypatch):
 
     response = client.patch(
         "/api/tickets/TKT-MISSING/status",
-        json={"status": "Resolved"},
+        json={"status": "In Progress"},
     )
 
     assert response.status_code == 404
