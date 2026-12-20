@@ -168,10 +168,15 @@ def list_resolutions(
                 """
                 SELECT r.*, r.resolution_status AS status,
                        creator.name AS created_by_name,
-                       verifier.name AS verified_by_name
+                       verifier.name AS verified_by_name,
+                       candidate.id AS knowledge_candidate_id,
+                       candidate.approval_status AS knowledge_approval_status,
+                       candidate.review_notes AS supervisor_review_notes
                 FROM ticket_resolutions r
                 LEFT JOIN users creator ON creator.id = r.created_by
                 LEFT JOIN users verifier ON verifier.id = r.verified_by
+                LEFT JOIN resolved_ticket_knowledge candidate
+                    ON candidate.resolution_id = r.id
                 WHERE r.ticket_id = %s
                   AND (%s = FALSE OR (r.resolution_status = 'verified' AND r.is_current = TRUE))
                 ORDER BY r.attempt_number
