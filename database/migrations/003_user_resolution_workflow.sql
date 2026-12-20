@@ -64,3 +64,9 @@ ALTER TABLE recommendation_feedback
     ADD COLUMN IF NOT EXISTS ticket_id VARCHAR(100) REFERENCES submitted_tickets(ticket_id),
     ADD COLUMN IF NOT EXISTS rejection_reason TEXT,
     ADD COLUMN IF NOT EXISTS acted_by BIGINT REFERENCES users(id);
+
+-- Client feedback is separate from operator verification.
+ALTER TABLE submitted_tickets
+    ADD COLUMN IF NOT EXISTS client_resolution_confirmed BOOLEAN,
+    ADD COLUMN IF NOT EXISTS client_resolution_feedback TEXT,
+    ADD COLUMN IF NOT EXISTS client_confirmed_at TIMESTAMPTZ;
