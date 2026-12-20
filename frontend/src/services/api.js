@@ -1,8 +1,25 @@
 const API_BASE_URL = "http://127.0.0.1:8000/api";
+const SESSION_EXPIRED_EVENT = "supportiq:session-expired";
 
-function authHeaders() {
-  const token = localStorage.getItem("supportiq_token");
+function authHeaders(token = localStorage.getItem("supportiq_token")) {
   return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+function handleUnauthorized(response, endpoint, token) {
+  const isAuthenticationRequest =
+    endpoint === "/auth/login" || endpoint === "/auth/register";
+
+  if (
+    response.status !== 401 ||
+    !token ||
+    isAuthenticationRequest ||
+    localStorage.getItem("supportiq_token") !== token
+  ) {
+    return;
+  }
+
+  localStorage.removeItem("supportiq_token");
+  window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
 }
 
 async function readResponse(response, fallback) {
@@ -23,14 +40,17 @@ async function readResponse(response, fallback) {
 }
 
 async function apiRequest(endpoint, options = {}) {
+  const token = localStorage.getItem("supportiq_token");
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
     ...options,
     headers: {
       ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...authHeaders(),
+      ...authHeaders(token),
       ...options.headers,
     },
   });
+
+  handleUnauthorized(response, endpoint, token);
   return readResponse(response, "Something went wrong.");
 }
 
@@ -51,9 +71,13 @@ export async function apiUpload(endpoint, formData) {
 }
 
 export async function apiDownload(endpoint) {
+  const token = localStorage.getItem("supportiq_token");
   const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-    headers: authHeaders(),
+    headers: authHeaders(token),
   });
+
+  handleUnauthorized(response, endpoint, token);
+
   if (!response.ok) {
     await readResponse(response, "Download failed.");
   }
