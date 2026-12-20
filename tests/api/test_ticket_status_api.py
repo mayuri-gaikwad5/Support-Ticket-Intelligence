@@ -32,7 +32,7 @@ def setup_mock_database(monkeypatch, fetchone_result=None, side_effect=None):
 def test_ticket_status_update_success(monkeypatch):
     mock_result = {
         "ticket_id": "TKT-TEST123",
-        "ticket_status": "Resolved",
+        "ticket_status": "In Progress",
         "updated_at": "2026-12-19T10:00:00",
     }
 
@@ -43,13 +43,13 @@ def test_ticket_status_update_success(monkeypatch):
 
     response = client.patch(
         "/api/tickets/TKT-TEST123/status",
-        json={"status": "Resolved"},
+        json={"status": "In Progress"},
     )
 
     assert response.status_code == 200
     assert response.json()["success"] is True
     assert response.json()["ticket_id"] == "TKT-TEST123"
-    assert response.json()["ticket_status"] == "Resolved"
+    assert response.json()["ticket_status"] == "In Progress"
     cursor.execute.assert_called_once()
 
 
