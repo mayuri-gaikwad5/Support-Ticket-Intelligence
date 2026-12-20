@@ -189,7 +189,8 @@ def verify_resolution(
                 """
                 UPDATE ticket_resolutions
                 SET status = 'verified', verification_notes = %s,
-                    verified_by = %s, verified_at = CURRENT_TIMESTAMP
+                    verified_by = %s, verified_at = CURRENT_TIMESTAMP,
+                    is_current = TRUE
                 WHERE id = %s AND ticket_id = %s
                   AND status = 'attempted'
                 RETURNING *
