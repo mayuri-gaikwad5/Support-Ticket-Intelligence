@@ -110,3 +110,21 @@ def create_support_user(
 ):
     user = _create_user(request.name, request.email, request.password, "support_team")
     return {"success": True, "user": user, "created_by": supervisor["id"]}
+
+
+@router.get("/auth/support-users")
+def list_support_users(
+    supervisor: dict = Depends(require_roles("supervisor")),
+):
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT id, name, email, is_active, created_at
+                FROM users
+                WHERE role = 'support_team'
+                ORDER BY name
+                """
+            )
+            users = cursor.fetchall()
+    return {"success": True, "users": users}
