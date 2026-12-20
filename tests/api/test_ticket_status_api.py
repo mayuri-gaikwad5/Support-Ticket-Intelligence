@@ -50,7 +50,9 @@ def test_ticket_status_update_success(monkeypatch):
     assert response.json()["success"] is True
     assert response.json()["ticket_id"] == "TKT-TEST123"
     assert response.json()["ticket_status"] == "In Progress"
-    cursor.execute.assert_called_once()
+    assert cursor.execute.call_count == 2
+    assert "UPDATE submitted_tickets" in cursor.execute.call_args_list[0].args[0]
+    assert "UPDATE ticket_resolutions" in cursor.execute.call_args_list[1].args[0]
 
 
 def test_ticket_status_update_rejects_invalid_status():
