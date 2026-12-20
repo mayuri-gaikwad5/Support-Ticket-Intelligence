@@ -83,10 +83,19 @@ def add_resolution(
     request: ResolutionAttemptRequest,
     user: dict = Depends(require_roles("support_team")),
 ):
-    _ticket_scope(ticket_id, user)
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cursor:
-            cursor.execute("SELECT ticket_id FROM submitted_tickets WHERE ticket_id = %s FOR UPDATE", (ticket_id,))
+            cursor.execute(
+                """
+                SELECT ticket_id FROM submitted_tickets
+                WHERE ticket_id = %s
+                  AND (%s = 'supervisor' OR assigned_to = %s)
+                FOR UPDATE
+                """,
+                (ticket_id, user["role"], user["id"]),
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
                 "SELECT COALESCE(MAX(attempt_number), 0) + 1 AS next_attempt "
                 "FROM ticket_resolutions WHERE ticket_id = %s",
@@ -118,9 +127,18 @@ def mark_resolution_unsuccessful(
     request: UnsuccessfulResolutionRequest,
     user: dict = Depends(require_roles("support_team")),
 ):
-    _ticket_scope(ticket_id, user)
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id FROM submitted_tickets
+                WHERE ticket_id = %s AND assigned_to = %s
+                FOR UPDATE
+                """,
+                (ticket_id, user["id"]),
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
                 """
                 UPDATE ticket_resolutions
@@ -146,9 +164,18 @@ def verify_resolution(
     request: VerificationRequest,
     user: dict = Depends(require_roles("support_team")),
 ):
-    _ticket_scope(ticket_id, user)
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT ticket_id FROM submitted_tickets
+                WHERE ticket_id = %s AND assigned_to = %s
+                FOR UPDATE
+                """,
+                (ticket_id, user["id"]),
+            )
+            if not cursor.fetchone():
+                raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
                 "SELECT id FROM ticket_resolutions WHERE ticket_id = %s AND status = 'verified' LIMIT 1",
                 (ticket_id,),
