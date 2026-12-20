@@ -93,6 +93,17 @@ def record_historical_resolution_feedback(
                     detail="Source identifiers are valid only for approved ticket-resolution recommendations.",
                 )
 
+            if request.source_resolution_id is None:
+                cursor.execute(
+                    "SELECT 1 FROM knowledge_base WHERE issue_id = %s LIMIT 1",
+                    (request.source_issue_id,),
+                )
+                if not cursor.fetchone():
+                    raise HTTPException(
+                        status_code=400,
+                        detail="The curated Knowledge Base issue does not exist.",
+                    )
+
             if request.source_resolution_id is not None:
                 cursor.execute(
                     """
