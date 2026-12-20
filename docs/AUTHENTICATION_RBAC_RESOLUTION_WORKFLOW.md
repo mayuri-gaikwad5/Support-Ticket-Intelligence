@@ -125,7 +125,7 @@ All routes below are mounted under `/api`.
 | POST | `/tickets/{ticket_id}/resolutions` | Assigned Support Team |
 | POST | `/tickets/{ticket_id}/resolutions/{resolution_id}/unsuccessful` | Assigned Support Team |
 | POST | `/tickets/{ticket_id}/resolutions/{resolution_id}/verify` | Assigned Support Team; submits for Supervisor review |
-| GET | `/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team; owning Client | Read historical recommendation decisions |
+| GET | `/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team | Read historical recommendation decisions |
 | POST | `/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team | Accept/Decline historical recommendation |
 | POST | `/tickets/{ticket_id}/client-resolution-feedback` | Owning Client |
 | GET | `/knowledge-candidates` | Supervisor |
