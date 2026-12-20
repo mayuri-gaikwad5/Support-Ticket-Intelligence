@@ -69,7 +69,7 @@ def list_resolutions(
                 LEFT JOIN users creator ON creator.id = r.created_by
                 LEFT JOIN users verifier ON verifier.id = r.verified_by
                 WHERE r.ticket_id = %s
-                  AND (%s = FALSE OR (r.status = 'verified' AND r.is_current = TRUE))
+                  AND (%s = FALSE OR (r.resolution_status = 'verified' AND r.is_current = TRUE))
                 ORDER BY r.attempt_number
                 """,
                 (ticket_id, client_only),
@@ -106,9 +106,9 @@ def add_resolution(
                 """
                 INSERT INTO ticket_resolutions
                     (ticket_id, attempt_number, root_cause, resolution_steps,
-                     status, created_by)
+                     resolution_status, created_by)
                 VALUES (%s, %s, %s, %s, 'attempted', %s)
-                RETURNING *
+                RETURNING *, resolution_status AS status
                 """,
                 (ticket_id, attempt, request.root_cause,
                  request.resolution_steps, user["id"]),
@@ -142,10 +142,10 @@ def mark_resolution_unsuccessful(
             cursor.execute(
                 """
                 UPDATE ticket_resolutions
-                SET status = 'unsuccessful', verification_notes = %s,
+                SET resolution_status = 'unsuccessful', verification_notes = %s,
                     is_current = FALSE
-                WHERE id = %s AND ticket_id = %s AND status = 'attempted'
-                RETURNING *
+                WHERE id = %s AND ticket_id = %s AND resolution_status = 'attempted'
+                RETURNING *, resolution_status AS status
                 """,
                 (request.notes, resolution_id, ticket_id),
             )
@@ -189,12 +189,12 @@ def verify_resolution(
             cursor.execute(
                 """
                 UPDATE ticket_resolutions
-                SET status = 'verified', verification_notes = %s,
+                SET resolution_status = 'verified', verification_notes = %s,
                     verified_by = %s, verified_at = CURRENT_TIMESTAMP,
                     is_current = TRUE
                 WHERE id = %s AND ticket_id = %s
-                  AND status = 'attempted'
-                RETURNING *
+                  AND resolution_status = 'attempted'
+                RETURNING *, resolution_status AS status
                 """,
                 (request.verification_notes, user["id"], resolution_id, ticket_id),
             )
