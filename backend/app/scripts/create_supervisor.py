@@ -22,6 +22,13 @@ def main():
         with get_connection() as conn:
             with conn.cursor() as cursor:
                 cursor.execute(
+                    "SELECT id FROM users WHERE role = 'supervisor' LIMIT 1"
+                )
+                if cursor.fetchone():
+                    raise SystemExit(
+                        "A Supervisor account already exists. No account was created."
+                    )
+                cursor.execute(
                     """
                     INSERT INTO users (name, email, password_hash, role)
                     VALUES (%s, %s, %s, 'supervisor')
