@@ -492,6 +492,22 @@ def decide_knowledge_candidate(
                 resolution = cursor.fetchone()
                 if not resolution:
                     raise HTTPException(status_code=409, detail="Resolution record is unavailable.")
+                cursor.execute(
+                    """
+                    SELECT 1
+                    FROM ticket_resolutions
+                    WHERE ticket_id = %s
+                      AND is_current = TRUE
+                      AND id <> %s
+                    LIMIT 1
+                    """,
+                    (resolution["ticket_id"], resolution["id"]),
+                )
+                if cursor.fetchone():
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Another approved resolution is already current for this ticket.",
+                    )
                 searchable_text = (
                     f"Ticket: {resolution['ticket_id']}\n"
                     f"Root cause: {resolution['root_cause']}\n"
