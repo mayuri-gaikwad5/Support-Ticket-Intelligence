@@ -1,5 +1,7 @@
+
 import getpass
 import re
+import sys
 
 from psycopg.errors import UniqueViolation
 
@@ -8,36 +10,81 @@ from backend.app.core.security import hash_password
 
 
 def main():
-    print("Create the initial SupportIQ Supervisor account")
-    name = input("Name: ").strip()
-    email = input("Email: ").strip().lower()
-    password = getpass.getpass("Password (minimum 8 characters): ")
+    print("\n=== SupportIQ: Initial Supervisor Setup ===\n")
 
-    if len(name) < 2 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        raise SystemExit("Please enter a valid name and email.")
-    if len(password) < 8:
-        raise SystemExit("Password must contain at least 8 characters.")
+    name = input("Supervisor name: ").strip()
+    email = input("Supervisor email: ").strip().lower()
+
+    if len(name) < 2 or len(name) > 150:
+        print("Error: Name must contain 2–150 characters.")
+        return
+
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        print("Error: Enter a valid email address.")
+        return
+
+    password = getpass.getpass("Supervisor password: ")
+    confirm_password = getpass.getpass("Confirm password: ")
+
+    if password != confirm_password:
+        print("Error: Passwords do not match.")
+        return
+
+    if len(password) < 8 or len(password) > 128:
+        print("Error: Password must contain 8–128 characters.")
+        return
+
+    password_hash = hash_password(password)
 
     try:
         with get_connection() as conn:
             with conn.cursor() as cursor:
+                # Prevent two bootstrap processes from creating
+                # the initial Supervisor simultaneously.
                 cursor.execute(
-                    "SELECT id FROM users WHERE role = 'supervisor' LIMIT 1"
+                    "SELECT pg_advisory_xact_lock(827361, 1)"
                 )
-                if cursor.fetchone():
-                    raise SystemExit(
-                        "A Supervisor account already exists. No account was created."
-                    )
+
                 cursor.execute(
                     """
-                    INSERT INTO users (name, email, password_hash, role)
-                    VALUES (%s, %s, %s, 'supervisor')
-                    """,
-                    (name, email, hash_password(password)),
+                    SELECT EXISTS (
+                        SELECT 1
+                        FROM public.users
+                        WHERE role = 'supervisor'
+                    )
+                    """
                 )
-        print("Supervisor account created successfully.")
+
+                if cursor.fetchone()[0]:
+                    print(
+                        "Setup stopped: A Supervisor account "
+                        "already exists."
+                    )
+                    return
+
+                cursor.execute(
+                    """
+                    INSERT INTO public.users
+                        (name, email, password_hash, role)
+                    VALUES (%s, %s, %s, 'supervisor')
+                    RETURNING id, name, email, role
+                    """,
+                    (name, email, password_hash),
+                )
+
+                user = cursor.fetchone()
+
+        print("\nSupervisor account created successfully.")
+        print(f"ID: {user[0]}")
+        print(f"Name: {user[1]}")
+        print(f"Email: {user[2]}")
+        print(f"Role: {user[3]}")
+
     except UniqueViolation:
-        raise SystemExit("An account with this email already exists.")
+        print("Error: An account with this email already exists.")
+    except Exception as error:
+        print(f"Supervisor setup failed: {error}")
+        sys.exit(1)
 
 
 if __name__ == "__main__":
