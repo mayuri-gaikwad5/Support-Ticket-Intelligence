@@ -27,21 +27,21 @@ CREATE TABLE IF NOT EXISTS ticket_resolutions (
     root_cause TEXT NOT NULL,
     resolution_steps TEXT NOT NULL,
     verification_notes TEXT,
-    status VARCHAR(20) NOT NULL DEFAULT 'attempted'
-        CHECK (status IN ('attempted', 'unsuccessful', 'verified')),
+    resolution_status VARCHAR(20) NOT NULL DEFAULT 'attempted'
+        CHECK (resolution_status IN ('attempted', 'unsuccessful', 'verified')),
     created_by BIGINT NOT NULL REFERENCES users(id),
     verified_by BIGINT REFERENCES users(id),
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     verified_at TIMESTAMPTZ,
     UNIQUE(ticket_id, attempt_number),
     CHECK (
-        (status = 'verified' AND verified_by IS NOT NULL AND verified_at IS NOT NULL)
-        OR status <> 'verified'
+        (resolution_status = 'verified' AND verified_by IS NOT NULL AND verified_at IS NOT NULL)
+        OR resolution_status <> 'verified'
     )
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_one_verified_resolution_per_ticket
-    ON ticket_resolutions(ticket_id) WHERE status = 'verified';
+    ON ticket_resolutions(ticket_id) WHERE resolution_status = 'verified';
 
 CREATE TABLE IF NOT EXISTS resolved_ticket_knowledge (
     id BIGSERIAL PRIMARY KEY,
