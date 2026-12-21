@@ -38,7 +38,7 @@ function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
 
-export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
+export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = "supervisor" }) {
   const [status, setStatus] = useState(ticket?.ticket_status || "Open");
   const [resolutionDecisions, setResolutionDecisions] = useState({});
 
@@ -79,6 +79,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   );
 
   const [savingStatus, setSavingStatus] = useState(false);
+  const [runningAnalysis, setRunningAnalysis] = useState(false);
   const [savingResolution, setSavingResolution] = useState(null);
   const [savingCategory, setSavingCategory] = useState(false);
   const [savingPriority, setSavingPriority] = useState(false);
@@ -210,6 +211,24 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   const similarIssues = Array.isArray(ticket.similar_tickets)
     ? ticket.similar_tickets
     : [];
+
+  const runAIAnalysis = async () => {
+    setRunningAnalysis(true);
+    setError("");
+    setMessage("");
+    try {
+      const response = await apiPost(
+        `/tickets/${encodeURIComponent(ticket.ticket_id)}/analyze`,
+        {}
+      );
+      setMessage(response.message || "AI analysis completed.");
+      if (onRefreshTicket) await onRefreshTicket(ticket.ticket_id);
+    } catch (err) {
+      setError(err.message || "Could not run AI analysis.");
+    } finally {
+      setRunningAnalysis(false);
+    }
+  };
 
   const updateStatus = async (newStatus) => {
     setSavingStatus(true);
@@ -445,6 +464,20 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
 
         {role !== "client" && <section className="content-panel">
           <span className="eyebrow">AI ANALYSIS</span>
+          {role === "support_team" && ticket.analysis_status === "pending" && (
+            <div className="review-actions">
+              <button className="primary-button" onClick={runAIAnalysis} disabled={runningAnalysis}>
+                {runningAnalysis ? "Running AI Analysis..." : "Run AI Analysis"}
+              </button>
+              <span>Analysis has not been run for this ticket yet.</span>
+            </div>
+          )}
+          {ticket.analysis_status && (
+            <div className="detail-row">
+              <span>Analysis status</span>
+              <strong>{ticket.analysis_status}</strong>
+            </div>
+          )}
           <h2>Analysis Overview</h2>
 
           <div className="detail-row">
