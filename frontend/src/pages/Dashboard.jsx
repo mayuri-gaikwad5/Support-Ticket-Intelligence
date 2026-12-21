@@ -366,7 +366,7 @@ export default function Dashboard({
                       <td className="ticket-id">{ticket.ticket_id}</td>
                       <td>{ticket.ticket_title || "Support request"}</td>
                       <td>
-                        <span className={`status-badge ${(ticket.ticket_status || "Open").toLowerCase().replace(/\\s+/g, "-")}`}>
+                        <span className={`status-badge ${(ticket.ticket_status || "Open").toLowerCase().replace(/\s+/g, "-")}`}>
                           {ticket.ticket_status || "Open"}
                         </span>
                       </td>

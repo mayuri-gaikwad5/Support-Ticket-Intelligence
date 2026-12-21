@@ -173,16 +173,16 @@ def list_tickets(
                 total = cursor.fetchone()["total"]
 
         if user["role"] == "client":
-            internal_fields = {
-                "analysis_status", "bart_category_score", "priority", "priority_signals",
-                "confirmed_priority_signals", "priority_status",
-                "sentiment", "sentiment_score", "bart_primary_category",
-                "gemini_primary_category", "gemini_secondary_categories",
-                "confirmed_primary_category", "confirmed_secondary_categories",
-                "classification_status", "confirmation_id", "team_recommendation",
-                "ticket_summary", "similar_tickets", "accepted_resolutions",
+            client_fields = {
+                "ticket_id", "ticket_title", "ticket_description",
+                "customer_name", "customer_email", "ticket_status",
+                "client_resolution_confirmed", "client_resolution_feedback",
+                "client_confirmed_at", "created_at", "updated_at",
             }
-            tickets = [{key: value for key, value in ticket.items() if key not in internal_fields} for ticket in tickets]
+            tickets = [
+                {key: value for key, value in ticket.items() if key in client_fields}
+                for ticket in tickets
+            ]
 
         return {
             "success": True,
@@ -236,16 +236,13 @@ def get_ticket(ticket_id: str, user: dict = Depends(get_current_user)):
             )
 
         if user["role"] == "client":
-            internal_fields = {
-                "analysis_status", "priority", "priority_signals",
-                "confirmed_priority_signals", "priority_status",
-                "sentiment", "sentiment_score", "bart_primary_category",
-                "gemini_primary_category", "gemini_secondary_categories",
-                "confirmed_primary_category", "confirmed_secondary_categories",
-                "classification_status", "confirmation_id", "team_recommendation",
-                "ticket_summary", "similar_tickets", "accepted_resolutions",
+            client_fields = {
+                "ticket_id", "ticket_title", "ticket_description",
+                "customer_name", "customer_email", "ticket_status",
+                "client_resolution_confirmed", "client_resolution_feedback",
+                "client_confirmed_at", "created_at", "updated_at",
             }
-            ticket = {key: value for key, value in ticket.items() if key not in internal_fields}
+            ticket = {key: value for key, value in ticket.items() if key in client_fields}
 
         return {
             "success": True,
