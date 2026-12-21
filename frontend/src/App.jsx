@@ -172,6 +172,7 @@ export default function App() {
             <TicketDetails
               ticket={ticketData.selectedTicket}
               onBack={returnFromTicketDetails}
+              onRefreshTicket={ticketData.fetchTicketDetails}
               role={user.role}
             />
           )}
