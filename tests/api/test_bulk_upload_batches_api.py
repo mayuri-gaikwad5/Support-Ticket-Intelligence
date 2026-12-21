@@ -67,7 +67,7 @@ def test_batch_listing_accepts_pagination(monkeypatch):
     assert cursor.execute.call_count == 2
 
     first_query_params = cursor.execute.call_args_list[0].args[1]
-    assert first_query_params == (10, 5)
+    assert first_query_params == ("supervisor", 1, 10, 5)
 
 
 def test_batch_listing_rejects_invalid_limit():
