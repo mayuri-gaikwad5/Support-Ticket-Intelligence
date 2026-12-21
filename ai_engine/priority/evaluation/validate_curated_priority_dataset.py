@@ -14,7 +14,7 @@ SIGNALS = ["security", "scope", "severity", "business_impact", "workaround"]
 
 
 def main():
-    df = pd.read_csv(DATASET).fillna("")
+    df = pd.read_csv(DATASET, keep_default_na=False)
     required = ["ticket_id", "description", "expected_priority", "expected_category"]
     required += [f"expected_{field}" for field in SIGNALS]
     missing = [column for column in required if column not in df.columns]
