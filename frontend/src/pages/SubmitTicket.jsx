@@ -1,7 +1,7 @@
 import React from "react";
 import TicketInput from "../components/TicketInput";
 
-export default function SubmitTicket({ analysis }) {
+export default function SubmitTicket({ analysis, role = "client" }) {
   return (
     <section className="page-content">
       <h1>Submit a Ticket</h1>
@@ -17,6 +17,7 @@ export default function SubmitTicket({ analysis }) {
         handleAnalyze={analysis.handleAnalyze}
         loading={analysis.loading}
         message={analysis.message}
+        role={role}
       />
     </section>
   );

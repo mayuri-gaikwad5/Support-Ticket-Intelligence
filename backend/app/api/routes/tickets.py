@@ -216,9 +216,14 @@ def get_ticket(ticket_id: str, user: dict = Depends(get_current_user)):
                     SELECT *
                     FROM submitted_tickets
                     WHERE ticket_id = %s
-                      AND (%s = 'supervisor' OR client_id = %s OR assigned_to = %s)
+                      AND (
+                        %s = 'supervisor'
+                        OR client_id = %s
+                        OR assigned_to = %s
+                        OR (%s = 'support_team' AND client_id IS NOT NULL)
+                      )
                     """,
-                    (ticket_id, user['role'], user['id'], user['id']),
+                    (ticket_id, user['role'], user['id'], user['id'], user['role']),
                 )
 
                 ticket = cursor.fetchone()

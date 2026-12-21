@@ -153,7 +153,7 @@ export default function App() {
           {activePage === "supervisor-tools" && user.role === "supervisor" && <SupervisorTools />}
 
           {activePage === "submit" && (
-            <SubmitTicket analysis={analysis} />
+            <SubmitTicket analysis={analysis} role={user.role} />
           )}
 
           {/* Keep BulkUpload mounted so its selected batch is preserved. */}

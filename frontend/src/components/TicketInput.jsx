@@ -12,6 +12,7 @@ function TicketInput({
   loading,
   handleAnalyze,
   message,
+  role = "client",
 }) {
   return (
     <section className="input-panel submit-ticket-panel">
@@ -37,7 +38,16 @@ function TicketInput({
         </div>
 
         <div className="form-field full-width">
-          <p className="field-hint">Your registered account name and email will be attached to this ticket automatically.</p>
+          {role === "client" ? (
+            <p className="field-hint">Your registered account name and email will be attached to this ticket automatically.</p>
+          ) : (
+            <div className="form-field full-width">
+              <label htmlFor="ticket-customer-name">Customer name</label>
+              <input id="ticket-customer-name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder="Enter customer name" disabled={loading} />
+              <label htmlFor="ticket-customer-email">Customer email</label>
+              <input id="ticket-customer-email" type="email" value={customerEmail} onChange={(e) => setCustomerEmail(e.target.value)} placeholder="Enter customer email" disabled={loading} />
+            </div>
+          )}
         </div>
 
         <div className="form-field full-width">
