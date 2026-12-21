@@ -61,6 +61,7 @@ def create_ticket(
         request.customer_name = user["name"]
         request.customer_email = user["email"]
         result = process_ticket(request, client_id=user["id"], run_analysis=False)
+        result.pop("analysis", None)
         result.pop("warnings", None)
         result["message"] = "Ticket submitted successfully. The support team will review it."
         return result
