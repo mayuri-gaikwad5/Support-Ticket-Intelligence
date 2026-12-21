@@ -246,8 +246,22 @@ def analyze_existing_ticket(ticket_id: str, support_user_id: int):
                 if not ticket:
                     raise HTTPException(status_code=404, detail="Ticket not found or not available to your account.")
 
-                if ticket.get("analysis_status") != "pending":
-                    raise HTTPException(status_code=409, detail="This ticket has already been analysed or is not pending analysis.")
+                analysis_status_before_run = ticket.get("analysis_status")
+
+                if analysis_status_before_run not in {"pending", "partial"}:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="This ticket is not eligible for AI analysis.",
+                    )
+
+                if (
+                    analysis_status_before_run == "partial"
+                    and ticket.get("assigned_to") != support_user_id
+                ):
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Only the Support Team member assigned to this partially analysed ticket can retry its analysis.",
+                    )
 
                 description = ticket["ticket_description"].strip()
                 warnings = []
