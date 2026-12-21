@@ -270,6 +270,6 @@ def test_applies_category_filter_to_approved_ticket_resolutions(monkeypatch):
 
     assert "approved_ticket_resolutions" in query
     assert "ANY(%s::text[])" in query
+    assert params[1] == ["Payment / Billing"]
     assert params[2] == ["Payment / Billing"]
-    assert params[3] == ["Payment / Billing"]
     assert params[4] == 4
