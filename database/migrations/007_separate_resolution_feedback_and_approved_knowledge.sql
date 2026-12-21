@@ -51,6 +51,16 @@ BEGIN
         RAISE EXCEPTION
             'Migration stopped: approved legacy resolution candidates contain NULL embeddings. Resolve these records before applying migration 007.';
     END IF;
+
+    IF EXISTS (
+        SELECT 1
+        FROM resolved_ticket_knowledge
+        WHERE approval_status = 'approved'
+          AND reviewed_by IS NULL
+    ) THEN
+        RAISE EXCEPTION
+            'Migration stopped: approved legacy resolution candidates contain no Supervisor reviewer. Repair the review audit data before applying migration 007.';
+    END IF;
 END
 $$;
 
