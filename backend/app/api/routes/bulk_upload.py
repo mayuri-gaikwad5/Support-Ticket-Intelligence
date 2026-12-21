@@ -307,7 +307,7 @@ def bulk_upload_tickets(
 def list_upload_batches(
     limit: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    user: dict = Depends(require_roles('supervisor')),
+    user: dict = Depends(require_roles('supervisor', 'support_team')),
 ):
     try:
         with get_connection() as conn:
@@ -361,7 +361,7 @@ def list_upload_batches(
 
 
 @router.get("/tickets/batches/{batch_id}")
-def get_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervisor'))):
+def get_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervisor', 'support_team'))):
 
     try:
         with get_connection() as conn:
@@ -439,7 +439,7 @@ def get_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervis
 
 
 @router.get("/tickets/batches/{batch_id}/export")
-def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervisor'))):
+def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervisor', 'support_team'))):
 
     fieldnames = [
         "ticket_id",

@@ -443,7 +443,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
           </div>
         </section>
 
-        <section className="content-panel">
+        {role !== "client" && <section className="content-panel">
           <span className="eyebrow">AI ANALYSIS</span>
           <h2>Analysis Overview</h2>
 
@@ -512,7 +512,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
               ))}
             </div>
           )}
-        </section>
+        </section>}
       </div>
 
       <section className="content-panel human-review-panel">
@@ -773,6 +773,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
 
       </>}
 
+      {role !== "client" && <>
       <section className="content-panel">
         <span className="eyebrow">AI-GENERATED SUMMARY</span>
         <h2>Ticket Summary</h2>
@@ -859,7 +860,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
           <p>No similar knowledge base issues found.</p>
         )}
       </section>
-
+      </>}
 
     </section>
   );

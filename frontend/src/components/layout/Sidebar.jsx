@@ -6,7 +6,7 @@ export default function Sidebar({ activePage, setActivePage, role = 'supervisor'
     ? [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'My Tickets', icon: '▤' }, { id: 'submit', label: 'Submit Ticket', icon: '+' }]
     : role === 'supervisor'
       ? [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'Tickets', icon: '▤' }, { id: 'bulk-upload', label: 'Bulk Upload', icon: '⇧' }, { id: 'supervisor-tools', label: 'Supervisor Tools', icon: '⚙' }]
-      : [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'Assigned Tickets', icon: '▤' }];
+      : [{ id: 'dashboard', label: 'Dashboard', icon: '⌂' }, { id: 'tickets', label: 'Assigned Tickets', icon: '▤' }, { id: 'submit', label: 'Submit Ticket', icon: '+' }, { id: 'bulk-upload', label: 'Bulk Upload', icon: '⇧' }];
   return (
     <aside className="sidebar">
       <div className="brand">
