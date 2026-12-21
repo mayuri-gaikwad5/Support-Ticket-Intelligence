@@ -1,4 +1,3 @@
-
 ALLOWED_VALUES = {
     "security": {"Yes", "Suspected", "No", "Unknown"},
     "scope": {
@@ -35,11 +34,12 @@ LOW_PRIORITY_CATEGORIES = {
 
 def determine_priority(signals: dict, category: str | None = None) -> dict:
     """
-    Determine ticket priority using deterministic business-impact rules.
+    Assign ticket priority from evidence extracted by Gemini.
 
-    Gemini extracts impact signals.
-    This function assigns priority.
-    Sentiment is intentionally excluded.
+    Gemini extracts the five impact signals. This deterministic Python
+    function assigns the priority. Sentiment is deliberately excluded.
+    Workaround availability is contextual evidence and is not a gate
+    for assigning High priority.
     """
 
     if not isinstance(signals, dict):
@@ -49,14 +49,14 @@ def determine_priority(signals: dict, category: str | None = None) -> dict:
         raise ValueError("Missing or unexpected signal fields.")
 
     for field, allowed_values in ALLOWED_VALUES.items():
-        if signals[field] not in allowed_values:
+        value = signals[field]
+        if not isinstance(value, str) or value not in allowed_values:
             raise ValueError(f"Invalid value for '{field}'.")
 
     security = signals["security"]
     scope = signals["scope"]
     severity = signals["severity"]
     impact = signals["business_impact"]
-    workaround = signals["workaround"]
 
     def assigned(priority, reason, rule):
         return {
@@ -74,130 +74,111 @@ def determine_priority(signals: dict, category: str | None = None) -> dict:
             "rule_fired": rule,
         }
 
-    # Rule 1: Confirmed security concern.
+    # 1. Security concerns are escalated for urgent investigation.
+    # "Suspected" remains unconfirmed; it is not converted to "Yes".
     if security == "Yes":
         return assigned(
             "Critical",
-            "An explicit security concern was reported.",
-            "confirmed_security_concern",
+            "A security incident is explicitly reported and requires "
+            "urgent response.",
+            "confirmed_security_incident",
         )
 
-    # A suspected security incident requires human verification.
     if security == "Suspected":
-        return review(
-            "A potential security incident requires verification.",
-            "suspected_security_incident",
+        return assigned(
+            "Critical",
+            "A potential security incident is reported. Critical priority "
+            "is assigned for urgent investigation; the incident is not "
+            "yet confirmed.",
+            "suspected_security_escalation",
         )
 
-    # Rule 2: Critical business impact.
+    # 2. Critical business operations require Critical priority when
+    # the ticket also provides evidence of a significant disruption.
     if impact == "Critical":
         if severity in {"Total outage", "Degraded"}:
             return assigned(
                 "Critical",
-                "Critical business operations are severely affected "
-                "by a significant functional disruption.",
+                "Critical business operations are severely affected by "
+                "a significant functional disruption.",
                 "critical_business_impact",
             )
-
         return review(
-            "Critical business impact lacks sufficient supporting "
-            "severity evidence.",
-            "critical_impact_without_severity",
+            "Critical business impact is stated, but the reported "
+            "severity does not establish a significant disruption.",
+            "critical_impact_without_significant_severity",
         )
 
-    # Rule 3: Organization-wide total outage.
+    # 3. A complete outage across the entire organization is a major
+    # service disruption and is Critical.
     if scope == "Organization-wide" and severity == "Total outage":
         return assigned(
             "Critical",
-            "The service is completely unavailable organization-wide.",
+            "The affected service is completely unavailable across "
+            "the organization.",
             "organization_wide_total_outage",
         )
 
-    # Rule 4: Important operations disrupted across multiple users.
-    if (
-        impact == "Important"
-        and scope in {"Multiple users", "Organization-wide"}
-        and severity in {"Total outage", "Degraded"}
-    ):
-        if workaround == "Unknown":
-            return review(
-                "Important operations are disrupted, but "
-                "workaround availability is unknown.",
-                "important_disruption_workaround_unknown",
-            )
-
-        reason = (
-            "Important business operations are significantly "
-            "disrupted across multiple users. An available "
-            "workaround does not eliminate the operational impact."
-            if workaround == "Available"
-            else "Important business operations are significantly "
-            "disrupted across multiple users without a workaround."
-        )
-
+    # 4. Important business operations affected by a significant
+    # malfunction are High, regardless of whether one or many users
+    # are affected. A known workaround does not cancel the impact.
+    if impact == "Important" and severity in {"Total outage", "Degraded"}:
         return assigned(
             "High",
-            reason,
-            "important_multi_user_disruption",
+            "Important business operations are significantly disrupted. "
+            "The issue warrants High priority regardless of workaround "
+            "availability.",
+            "important_business_operation_disrupted",
         )
 
-    # Rule 5: General inquiries and feature requests without malfunction.
+    # Important impact paired only with minor or unknown severity is
+    # conflicting or incomplete evidence and needs human review.
+    if impact == "Important":
+        return review(
+            "Important business impact is reported, but the available "
+            "severity evidence is insufficient to assign a safe priority.",
+            "important_impact_without_significant_severity",
+        )
+
+    # 5. Other clearly reported functional failures are Medium.
+    if severity in {"Total outage", "Degraded"}:
+        scope_text = {
+            "Individual": "one user",
+            "Multiple users": "multiple users",
+            "Organization-wide": "the organization",
+            "Unknown": "an unconfirmed number of users",
+        }[scope]
+        return assigned(
+            "Medium",
+            f"A functional failure affects {scope_text}, but the "
+            "evidence does not establish Critical or High business impact.",
+            "functional_failure_without_critical_or_important_impact",
+        )
+
+    # 6. Minor inconvenience without important or critical impact is Low.
+    if severity == "Minor" and impact in {"None", "Non-critical", "Unknown"}:
+        return assigned(
+            "Low",
+            "The reported issue is a minor inconvenience without "
+            "established important or critical business disruption.",
+            "minor_issue_low_impact",
+        )
+
+    # 7. Inquiries and feature requests with no reported malfunction
+    # are Low. A real malfunction is handled by the rules above.
     if (
         category in LOW_PRIORITY_CATEGORIES
         and severity == "Unknown"
-        and impact == "Unknown"
+        and impact in {"Unknown", "None"}
     ):
         return assigned(
             "Low",
-            "The ticket is an inquiry or feature request with "
-            "no reported functional malfunction.",
+            "The ticket is a general inquiry or feature request and "
+            "does not report an existing functional malfunction.",
             "general_inquiry_or_feature_request",
         )
 
-    # Rule 6: Actual individual functional failure.
-    # A workaround does not automatically reduce its priority.
-    if (
-    scope == "Individual"
-    and severity in {"Total outage", "Degraded"}
-):
-        return assigned(
-            "Medium",
-            "An actual functional failure affects one user. "
-            "The available workaround does not eliminate the issue."
-            if workaround == "Available"
-            else "An actual functional failure affects one user.",
-            "individual_functional_failure",
-        )
-
-    # Rule 7: Non-critical functionality is affected.
-    if (
-        impact == "Non-critical"
-        and severity in {"Degraded", "Minor"}
-    ):
-        return assigned(
-            "Medium",
-            "A non-critical function is affected. "
-            "The issue warrants attention even if a workaround exists."
-            if workaround == "Available"
-            else "A non-critical function is affected.",
-            "non_critical_function_affected",
-        )
-
-    # Rule 8: Minor individual inconvenience with no established
-    # meaningful business impact.
-    if (
-        scope == "Individual"
-        and severity == "Minor"
-        and impact in {"None", "Unknown"}
-    ):
-        return assigned(
-            "Low",
-            "A minor inconvenience affects one user without "
-            "established meaningful business disruption.",
-            "minor_individual_issue",
-        )
-
     return review(
-        "The available evidence does not safely establish "
-        "a priority level."
+        "The available evidence does not safely establish a priority. "
+        "Additional ticket information or human assessment is required."
     )
