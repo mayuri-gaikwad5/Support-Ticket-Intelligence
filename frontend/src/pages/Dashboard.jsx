@@ -328,6 +328,61 @@ export default function Dashboard({
     },
   ];
 
+  if (role === "client") {
+    return (
+      <section className="dashboard-page">
+        <div className="page-heading">
+          <div>
+            <span className="eyebrow">CLIENT WORKSPACE</span>
+            <h1>My Tickets</h1>
+            <p>Track the status of your submitted support requests.</p>
+          </div>
+          <button className="primary-button" onClick={() => window.dispatchEvent(new Event("open-submit-ticket"))}>
+            + Submit Ticket
+          </button>
+        </div>
+
+        <section className="content-panel">
+          <div className="panel-heading">
+            <h2>My Support Requests</h2>
+            <span className="muted-text">{tickets.length} tickets</span>
+          </div>
+          {loading ? (
+            <p className="empty-state">Loading your tickets...</p>
+          ) : tickets.length === 0 ? (
+            <div className="empty-state">
+              <h3>No tickets submitted yet</h3>
+              <p>Your support requests and their progress will appear here.</p>
+            </div>
+          ) : (
+            <div className="table-wrapper">
+              <table className="tickets-table">
+                <thead>
+                  <tr><th>Ticket ID</th><th>Title</th><th>Status</th><th>Submitted</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {tickets.map((ticket) => (
+                    <tr key={ticket.ticket_id}>
+                      <td className="ticket-id">{ticket.ticket_id}</td>
+                      <td>{ticket.ticket_title || "Support request"}</td>
+                      <td>
+                        <span className={`status-badge ${(ticket.ticket_status || "Open").toLowerCase().replace(/\\s+/g, "-")}`}>
+                          {ticket.ticket_status || "Open"}
+                        </span>
+                      </td>
+                      <td>{ticket.created_at ? new Date(ticket.created_at).toLocaleDateString() : "—"}</td>
+                      <td><button className="text-button" onClick={() => onOpenTicket(ticket.ticket_id)}>View →</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </section>
+    );
+  }
+
   return (
     <section className="dashboard-page bi-dashboard">
       <div className="page-heading">
