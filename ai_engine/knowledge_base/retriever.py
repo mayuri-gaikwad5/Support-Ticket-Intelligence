@@ -159,8 +159,8 @@ def retrieve_knowledge_base_issues(
                 ORDER BY k.embedding <=> %s::vector
                 LIMIT %s
                 """,
-                (vector, vector, list(categories) if categories else None,
-                 list(categories) if categories else None, top_k),
+                (vector, list(categories) if categories else None,
+                 list(categories) if categories else None, vector, top_k),
             )
             approved_rows = cur.fetchall()
 
