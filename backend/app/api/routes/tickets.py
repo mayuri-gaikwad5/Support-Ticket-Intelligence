@@ -55,11 +55,17 @@ class TicketPriorityConfirmationRequest(BaseModel):
 @router.post("/tickets", status_code=201)
 def create_ticket(
     request: TicketSubmissionRequest,
-    user: dict = Depends(require_roles('client')),
+    user: dict = Depends(require_roles('client', 'support_team')),
 ):
-    request.customer_name = user['name']
-    request.customer_email = user['email']
-    return process_ticket(request, client_id=user['id'])
+    if user["role"] == "client":
+        request.customer_name = user["name"]
+        request.customer_email = user["email"]
+        result = process_ticket(request, client_id=user["id"], run_analysis=False)
+        result.pop("analysis", None)
+        result["message"] = "Ticket submitted successfully. The support team will review it."
+        return result
+
+    return process_ticket(request, assigned_to=user["id"], run_analysis=True)
 
 
 # ============================================================
@@ -165,6 +171,18 @@ def list_tickets(
 
                 total = cursor.fetchone()["total"]
 
+        if user["role"] == "client":
+            internal_fields = {
+                "analysis_status", "priority", "priority_signals",
+                "confirmed_priority_signals", "priority_status",
+                "sentiment", "sentiment_score", "bart_primary_category",
+                "gemini_primary_category", "gemini_secondary_categories",
+                "confirmed_primary_category", "confirmed_secondary_categories",
+                "classification_status", "confirmation_id", "team_recommendation",
+                "ticket_summary", "similar_tickets", "accepted_resolutions",
+            }
+            tickets = [{key: value for key, value in ticket.items() if key not in internal_fields} for ticket in tickets]
+
         return {
             "success": True,
             "total": total,
@@ -210,6 +228,18 @@ def get_ticket(ticket_id: str, user: dict = Depends(get_current_user)):
                 status_code=404,
                 detail="Ticket not found.",
             )
+
+        if user["role"] == "client":
+            internal_fields = {
+                "analysis_status", "priority", "priority_signals",
+                "confirmed_priority_signals", "priority_status",
+                "sentiment", "sentiment_score", "bart_primary_category",
+                "gemini_primary_category", "gemini_secondary_categories",
+                "confirmed_primary_category", "confirmed_secondary_categories",
+                "classification_status", "confirmation_id", "team_recommendation",
+                "ticket_summary", "similar_tickets", "accepted_resolutions",
+            }
+            ticket = {key: value for key, value in ticket.items() if key not in internal_fields}
 
         return {
             "success": True,

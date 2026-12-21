@@ -23,6 +23,8 @@ def process_ticket(
     upload_batch_id: str | None = None,
     source_row_number: int | None = None,
     client_id: int | None = None,
+    assigned_to: int | None = None,
+    run_analysis: bool = True,
 ):
     ticket_id = f"TKT-{uuid4().hex.upper()}"
     description = request.description.strip()
@@ -37,64 +39,66 @@ def process_ticket(
     sentiment_result = {}
     summary_result = {}
 
-    # 1. Classification, knowledge-base results and team recommendation.
-    try:
-        kb_result = analyze_knowledge_base_ticket(
-            description=description,
-            top_k=5,
+    if run_analysis:
+        # 1. Classification, knowledge-base results and team recommendation.
+        try:
+            kb_result = analyze_knowledge_base_ticket(
+                description=description,
+                top_k=5,
+            )
+    
+            classification = kb_result.get("classification") or {}
+            bart = classification.get("bart") or {}
+            gemini = classification.get("gemini") or {}
+    
+        except Exception:
+            logger.exception("Ticket classification failed")
+            warnings.append(
+                "Classification and knowledge-base analysis unavailable."
+            )
+    
+        primary_category = (
+            gemini.get("primary_category")
+            if gemini.get("status") == "classified"
+            else bart.get("predicted_category")
         )
-
-        classification = kb_result.get("classification") or {}
-        bart = classification.get("bart") or {}
-        gemini = classification.get("gemini") or {}
-
-    except Exception:
-        logger.exception("Ticket classification failed")
-        warnings.append(
-            "Classification and knowledge-base analysis unavailable."
-        )
-
-    primary_category = (
-        gemini.get("primary_category")
-        if gemini.get("status") == "classified"
-        else bart.get("predicted_category")
-    )
-
-    secondary_categories = gemini.get("secondary_categories") or []
-    identified_issues = gemini.get("identified_issues") or []
-
-    # 2. Priority analysis.
-    try:
-        priority_signals = extract_impact_signals(description)
-        priority_result = determine_priority(
-            signals=priority_signals,
-            category=primary_category,
-        )
-    except Exception:
-        logger.exception("Ticket priority analysis failed")
-        warnings.append("Priority analysis unavailable.")
-
-    # 3. Sentiment analysis.
-    try:
-        sentiment_result = analyze_sentiment(description)
-    except Exception:
-        logger.exception("Ticket sentiment analysis failed")
-        warnings.append("Sentiment analysis unavailable.")
-
-    # 4. AI-generated summary.
-    try:
-        summary_result = summarize_ticket(
-            ticket_description=description,
-            primary_category=primary_category,
-            secondary_categories=secondary_categories,
-            identified_issues=identified_issues,
-        )
-    except Exception:
-        logger.exception("Ticket summarization failed")
-        warnings.append("Ticket summary unavailable.")
-
+    
+        secondary_categories = gemini.get("secondary_categories") or []
+        identified_issues = gemini.get("identified_issues") or []
+    
+        # 2. Priority analysis.
+        try:
+            priority_signals = extract_impact_signals(description)
+            priority_result = determine_priority(
+                signals=priority_signals,
+                category=primary_category,
+            )
+        except Exception:
+            logger.exception("Ticket priority analysis failed")
+            warnings.append("Priority analysis unavailable.")
+    
+        # 3. Sentiment analysis.
+        try:
+            sentiment_result = analyze_sentiment(description)
+        except Exception:
+            logger.exception("Ticket sentiment analysis failed")
+            warnings.append("Sentiment analysis unavailable.")
+    
+        # 4. AI-generated summary.
+        try:
+            summary_result = summarize_ticket(
+                ticket_description=description,
+                primary_category=primary_category,
+                secondary_categories=secondary_categories,
+                identified_issues=identified_issues,
+            )
+        except Exception:
+            logger.exception("Ticket summarization failed")
+            warnings.append("Ticket summary unavailable.")
+    
+    
     # 5. Prepare storage values.
-    analysis_status = "partial" if warnings else "analyzed"
+    analysis_status = ("partial" if warnings else "analyzed") if run_analysis else "pending"
 
     bart_category = bart.get("predicted_category")
     bart_score = bart.get("category_score")
@@ -144,7 +148,8 @@ def process_ticket(
                         submission_source,
                         upload_batch_id,
                         source_row_number,
-                        client_id
+                        client_id,
+                        assigned_to
                     )
                     VALUES (
                         %s, %s, %s, %s, %s, %s, %s, %s, %s,
@@ -178,6 +183,7 @@ def process_ticket(
                         upload_batch_id,
                         source_row_number,
                         client_id,
+                        assigned_to,
                     ),
                 )
                 saved_ticket = cursor.fetchone()
@@ -196,18 +202,15 @@ def process_ticket(
                 "created_at": saved_ticket["created_at"],
                 "updated_at": saved_ticket["updated_at"],
             },
-            "analysis": {
+            **({"analysis": {
                 "status": analysis_status,
                 "classification": classification,
-                "priority": {
-                    **priority_result,
-                    "signals": priority_signals,
-                },
+                "priority": {**priority_result, "signals": priority_signals},
                 "sentiment": sentiment_result,
                 "summary": summary_result,
                 "team_recommendation": team_recommendation,
                 "similar_tickets": similar_tickets,
-            },
+            }} if run_analysis else {}),
             "warnings": warnings,
         }
 
