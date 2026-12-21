@@ -66,3 +66,29 @@ def test_client_cannot_call_standalone_ai_analysis_endpoints(monkeypatch):
         assert response.status_code == 403, path
 
     app.dependency_overrides.pop(get_current_user, None)
+
+
+
+def test_client_cannot_trigger_manual_ticket_analysis(monkeypatch):
+    user = {"id": 13, "name": "Client", "email": "client@example.com", "role": "client", "is_active": True}
+    response = request_as(
+        monkeypatch,
+        user,
+        "post",
+        "/api/tickets/TKT-CLIENT/analyze",
+        json={},
+    )
+    assert response.status_code == 403
+
+
+def test_supervisor_cannot_trigger_manual_ticket_analysis(monkeypatch):
+    user = {"id": 14, "name": "Supervisor", "email": "supervisor@example.com", "role": "supervisor", "is_active": True}
+    response = request_as(
+        monkeypatch,
+        user,
+        "post",
+        "/api/tickets/TKT-CLIENT/analyze",
+        json={},
+    )
+    assert response.status_code == 403
+    app.dependency_overrides.pop(get_current_user, None)
