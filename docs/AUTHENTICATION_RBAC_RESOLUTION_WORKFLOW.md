@@ -79,28 +79,29 @@ An assigned Support Team member can add a resolution attempt with:
 
 Every attempt receives an incrementing attempt number and is retained in `ticket_resolutions`. An attempt can be marked unsuccessful with notes, or verified with verification notes. Historical attempts are not overwritten when a later attempt is created.
 
-### 5.2 Verification and client feedback
+### 5.2 Supervisor approval and Client feedback
 
-When Support Team verifies an attempt:
-1. The attempt is marked `verified`, with verifier identity and timestamp.
-2. It becomes the ticket's single current verified resolution.
-3. The ticket status becomes `Resolved`.
-4. A pending record is created in `resolved_ticket_knowledge` for Supervisor review.
+Support Team verification submits an actual current-ticket resolution for Supervisor review; it does not itself mark the resolution verified or the ticket Resolved.
 
-The Client can then confirm whether the issue is resolved. If the Client reports that it is not resolved, the ticket returns to `In Progress` and the current resolution is deactivated. The Support Team can then record another attempt. The previous attempt remains in the history.
+1. Support Team records root cause and resolution steps in `ticket_resolutions`.
+2. The Support Team submits verification notes. A pending candidate is created in `resolved_ticket_knowledge`; the ticket remains Open/In Progress and no embedding is generated.
+3. A Supervisor reviews the actual resolution. Rejection requires a reason, marks the attempt unsuccessful, and leaves the ticket unresolved so another attempt can be recorded.
+4. Approval generates or reuses the 384-dimensional embedding, copies the approved content and approval metadata into `approved_ticket_resolutions`, marks the resolution verified/current, and changes the ticket status to `Resolved`.
+5. The Client may confirm the resolution. If the Client reports that it is not resolved, the ticket returns to `In Progress` and the current resolution is deactivated. The historical attempt and approved record remain auditable, but the inactive resolution is excluded from retrieval.
 
 A database partial unique index enforces at most one current verified resolution per ticket. A check constraint prevents an unverified attempt from being marked current.
 
-### 5.3 Knowledge candidate review
+### 5.3 Separate historical recommendations and resolution knowledge
 
-A verified resolution is only a *candidate* for reusable knowledge:
-- New candidates start as `pending`.
-- A Supervisor may approve or reject a candidate.
-- A rejection requires a reason.
-- The reviewer and review timestamp are recorded.
-- An approved candidate remains in `resolved_ticket_knowledge` and is retrieved separately; it is not silently inserted into the curated `knowledge_base` table.
+Ticket Details displays Accept and Decline for each historical recommendation:
+- A curated Knowledge Base result is identified by its issue ID.
+- An approved ticket-resolution result includes its source ticket and source resolution identifiers.
+- The decision is saved to `ticket_resolution_feedback`, together with the current ticket, source, acting user and timestamps.
+- Repeated decisions upsert the same current-ticket/source pair, preventing duplicate feedback rows.
+- Accept means the historical solution is guidance only; it does not resolve the current ticket or create a knowledge candidate.
+- Decline records that the recommendation was not used; it does not modify the current ticket.
 
-The existing curated Knowledge Base was preserved during this feature implementation (864 existing records were checked after the local migration/test workflow).
+The two retrieval corpora are `knowledge_base` (the existing curated corpus) and `approved_ticket_resolutions` (Supervisor-approved actual resolutions). Retrieval queries them independently and combines/ranks their results. `resolved_ticket_knowledge` remains the Supervisor review queue, and `ticket_resolution_feedback` is an audit/feedback table, not a retrieval corpus. The curated `knowledge_base` is not modified by this workflow.
 
 ## 6. API route reference
 
@@ -120,10 +121,12 @@ All routes below are mounted under `/api`.
 
 | Method | Route | Access |
 |---|---|---|
-| GET | `/tickets/{ticket_id}/resolutions` | Supervisor; assigned Support Team; owning Client (Client sees current verified resolution only) |
+| GET | `/tickets/{ticket_id}/resolutions` | Supervisor; assigned Support Team; owning Client (Client sees current approved resolution only) |
 | POST | `/tickets/{ticket_id}/resolutions` | Assigned Support Team |
 | POST | `/tickets/{ticket_id}/resolutions/{resolution_id}/unsuccessful` | Assigned Support Team |
-| POST | `/tickets/{ticket_id}/resolutions/{resolution_id}/verify` | Assigned Support Team |
+| POST | `/tickets/{ticket_id}/resolutions/{resolution_id}/verify` | Assigned Support Team; submits for Supervisor review |
+| GET | `/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team | Read historical recommendation decisions |
+| POST | `/tickets/{ticket_id}/resolution-feedback` | Supervisor; assigned Support Team | Accept/Decline historical recommendation |
 | POST | `/tickets/{ticket_id}/client-resolution-feedback` | Owning Client |
 | GET | `/knowledge-candidates` | Supervisor |
 | POST | `/knowledge-candidates/{candidate_id}/decision` | Supervisor |
@@ -139,7 +142,9 @@ The feature adds or extends the following schema:
 | `users` | User identity, password hash, role, active flag and creation time |
 | `submitted_tickets` | Client ownership, Support Team assignment and Client resolution-feedback fields |
 | `ticket_resolutions` | Append-only resolution attempt history, verification metadata and current-resolution flag |
-| `resolved_ticket_knowledge` | Pending/approved/rejected knowledge candidates created from verified resolutions |
+| `resolved_ticket_knowledge` | Supervisor review queue for actual current-ticket resolutions |
+| `approved_ticket_resolutions` | Separate retrieval corpus containing only Supervisor-approved actual resolutions and embeddings |
+| `ticket_resolution_feedback` | Accept/Decline audit for historical recommendations; never queried for retrieval |
 | `recommendation_feedback` | Adds ticket linkage, rejection reason and acting user metadata |
 
 ### Migration sequence
@@ -150,6 +155,7 @@ The feature adds or extends the following schema:
 | `004_current_verified_resolution.sql` | Adds `is_current`, backfills the latest verified resolution on first introduction, and adds the unique partial index/check constraint |
 | `005_resolution_workflow_compatibility.sql` | Adds compatibility columns idempotently for partially migrated databases |
 | `006_existing_schema_alignment.sql` | Aligns an existing schema, validates non-null root causes, and preserves existing foreign-key deletion behaviour |
+| `007_separate_resolution_feedback_and_approved_knowledge.sql` | Adds historical recommendation feedback and the separate approved retrieval corpus; backfills only previously approved records and resets unapproved legacy attempts that were prematurely marked verified |
 
 **Deployment caution:** back up the target database and review the migration scripts before applying them. Apply the required migrations in order for the target schema; migration 006 is explicitly marked for review and approval. Do not assume that merging the GitHub PR applies migrations to another database. The migrations intentionally do not clear or replace the curated `knowledge_base` table.
 

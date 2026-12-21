@@ -40,9 +40,7 @@ function asArray(value) {
 
 export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
   const [status, setStatus] = useState(ticket?.ticket_status || "Open");
-  const [acceptedResolutions, setAcceptedResolutions] = useState(
-    ticket?.accepted_resolutions || []
-  );
+  const [resolutionDecisions, setResolutionDecisions] = useState({});
 
   const [confirmedCategory, setConfirmedCategory] = useState(
     ticket?.confirmed_primary_category ||
@@ -107,7 +105,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
 
   useEffect(() => {
     setStatus(ticket?.ticket_status || "Open");
-    setAcceptedResolutions(ticket?.accepted_resolutions || []);
+    setResolutionDecisions({});
     setClientResolutionConfirmed(ticket?.client_resolution_confirmed ?? null);
     setClientResolutionFeedback(ticket?.client_resolution_feedback || "");
 
@@ -164,6 +162,21 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
       .catch((err) => {
         if (active) setResolutionError(err.message || "Could not load resolution history.");
       });
+
+    if (role !== "client") {
+      apiGet(`/tickets/${encodeURIComponent(ticket.ticket_id)}/resolution-feedback`)
+        .then((response) => {
+          if (!active) return;
+          const decisions = {};
+          (response.feedback || []).forEach((item) => {
+            decisions[item.source_issue_id] = item;
+          });
+          setResolutionDecisions(decisions);
+        })
+        .catch((err) => {
+          if (active) setResolutionError(err.message || "Could not load recommendation decisions.");
+        });
+    }
 
     if (role === "supervisor") {
       apiGet("/auth/support-users")
@@ -319,45 +332,39 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
     }
   };
 
-  const acceptResolution = async (item) => {
+  const recordResolutionDecision = async (item, decision) => {
     setSavingResolution(item.issue_id);
     setError("");
     setMessage("");
 
-    const resolution = {
-      issue_id: item.issue_id,
-      issue_title: item.issue_title,
-      category: item.category,
-      resolution_steps: item.resolution_steps,
-      similarity_score: item.similarity_score,
-      application: item.application,
-    };
-
     try {
       const response = await apiPost(
-        `/tickets/${ticket.ticket_id}/accepted-resolutions`,
-        { resolution }
+        `/tickets/${ticket.ticket_id}/resolution-feedback`,
+        {
+          source_issue_id: item.issue_id,
+          source_ticket_id: item.source_ticket_id || null,
+          source_resolution_id: item.source_resolution_id || null,
+          decision,
+        }
       );
-
-      setAcceptedResolutions(
-        response.accepted_resolutions || [
-          ...acceptedResolutions,
-          resolution,
-        ]
+      setResolutionDecisions((previous) => ({
+        ...previous,
+        [item.issue_id]: response.feedback,
+      }));
+      setMessage(
+        decision === "accepted"
+          ? "Historical resolution accepted as guidance. The current ticket remains open."
+          : "Historical resolution declined. The current ticket remains unchanged."
       );
-
-      setMessage("Resolution accepted and saved successfully.");
     } catch (err) {
-      setError(err.message || "Could not save accepted resolution.");
+      setError(err.message || "Could not save the recommendation decision.");
     } finally {
       setSavingResolution(null);
     }
   };
 
-  const isAccepted = (item) =>
-    acceptedResolutions.some(
-      (accepted) => accepted.issue_id === item.issue_id
-    );
+  const resolutionDecisionFor = (item) =>
+    resolutionDecisions[item.issue_id]?.decision || null;
 
   return (
     <section className="ticket-details-page">
@@ -533,23 +540,33 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
         <h2>Resolution Attempts</h2>
         {resolutionAttempts.length === 0 ? <p>No resolution attempts recorded yet.</p> : resolutionAttempts.map((attempt) => (
           <article className="kb-card" key={attempt.id}>
-            <strong>Attempt {attempt.attempt_number} · {attempt.status}</strong>
+            <strong>
+              Attempt {attempt.attempt_number} · {
+                attempt.knowledge_approval_status === "pending"
+                  ? "Pending Supervisor approval"
+                  : attempt.knowledge_approval_status === "approved"
+                    ? "Supervisor approved"
+                    : attempt.knowledge_approval_status === "rejected"
+                      ? "Supervisor rejected"
+                      : attempt.status
+              }
+            </strong>
             <p><strong>Root cause:</strong> {attempt.root_cause}</p>
             <p><strong>Resolution steps:</strong> {attempt.resolution_steps}</p>
             {attempt.verification_notes && <p><strong>Verification:</strong> {attempt.verification_notes}</p>}
-            {role === "support_team" && attempt.status === "attempted" && (
+            {attempt.supervisor_review_notes && <p><strong>Supervisor review:</strong> {attempt.supervisor_review_notes}</p>}
+            {role === "support_team" && attempt.status === "attempted" && !attempt.knowledge_candidate_id && (
               <div className="review-field">
                 <label>Verification notes<textarea value={verificationNotes} onChange={(e) => setVerificationNotes(e.target.value)} /></label>
                 <button className="primary-button" disabled={verificationNotes.trim().length < 3} onClick={async () => {
                   try {
                     await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/verify`, { verification_notes: verificationNotes });
-                    setStatus("Resolved");
                     const refreshed = await apiGet(`/tickets/${ticket.ticket_id}/resolutions`);
                     setResolutionAttempts(refreshed.resolutions || []);
-                    setResolutionFeedback("Resolution verified and sent for Supervisor knowledge review.");
+                    setResolutionFeedback("Resolution submitted for Supervisor approval. The ticket will be marked Resolved only after approval.");
                     setVerificationNotes("");
                   } catch (err) { setResolutionError(err.message); }
-                }}>Verify resolution</button>
+                }}>Submit for Supervisor review</button>
                 <button className="button button-reject" disabled={verificationNotes.trim().length < 3} onClick={async () => {
                   try {
                     await apiPost(`/tickets/${ticket.ticket_id}/resolutions/${attempt.id}/unsuccessful`, { notes: verificationNotes });
@@ -764,7 +781,8 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
 
       <section className="content-panel">
         <span className="eyebrow">KNOWLEDGE BASE</span>
-        <h2>Similar Knowledge Base Issues</h2>
+        <h2>Similar Issues & Historical Resolutions</h2>
+        <p>Recommendations can come from the curated Knowledge Base or previously Supervisor-approved ticket resolutions. Accepting or declining a recommendation does not resolve this ticket.</p>
 
         {similarIssues.length > 0 ? (
           <div className="similar-tickets-list">
@@ -785,6 +803,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                 </div>
 
                 <div className="similar-ticket-meta">
+                  {item.source_ticket_id && <span>Historical ticket: {item.source_ticket_id}</span>}
                   {item.issue_id && <span>{item.issue_id}</span>}
                   {item.category && <span>{item.category}</span>}
                   {item.application && <span>{item.application}</span>}
@@ -808,25 +827,29 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
                   {item.resolution_steps || "Not available"}
                 </p>
 
+                {resolutionDecisionFor(item) && (
+                  <p className="resolution-decision-status">
+                    Your team decision: <strong>{resolutionDecisionFor(item) === "accepted" ? "Accepted as guidance" : "Declined"}</strong>
+                  </p>
+                )}
                 <div className="resolution-action">
                   {role !== "client" && (
-                  <button
-                    className={
-                      isAccepted(item)
-                        ? "accepted-button"
-                        : "primary-button"
-                    }
-                    onClick={() => acceptResolution(item)}
-                    disabled={
-                      isAccepted(item) || savingResolution !== null
-                    }
-                  >
-                    {savingResolution === item.issue_id
-                      ? "Saving..."
-                      : isAccepted(item)
-                        ? "Resolution Accepted"
-                        : "Accept Resolution"}
-                  </button>
+                    <>
+                      <button
+                        className={resolutionDecisionFor(item) === "accepted" ? "accepted-button" : "primary-button"}
+                        onClick={() => recordResolutionDecision(item, "accepted")}
+                        disabled={savingResolution !== null}
+                      >
+                        {savingResolution === item.issue_id ? "Saving..." : resolutionDecisionFor(item) === "accepted" ? "Accepted" : "Accept"}
+                      </button>
+                      <button
+                        className="button button-reject"
+                        onClick={() => recordResolutionDecision(item, "declined")}
+                        disabled={savingResolution !== null}
+                      >
+                        {resolutionDecisionFor(item) === "declined" ? "Declined" : "Decline"}
+                      </button>
+                    </>
                   )}
                 </div>
               </article>
@@ -837,21 +860,7 @@ export default function TicketDetails({ ticket, onBack, role = "supervisor" }) {
         )}
       </section>
 
-      {acceptedResolutions.length > 0 && (
-        <section className="content-panel">
-          <span className="eyebrow">SAVED BY SUPPORT TEAM</span>
-          <h2>Accepted Resolutions</h2>
 
-          {acceptedResolutions.map((item, index) => (
-            <div className="detail-row" key={item.issue_id || index}>
-              <span>
-                {item.issue_title || item.issue_id || "Accepted resolution"}
-              </span>
-              <strong>{item.category || "Resolution saved"}</strong>
-            </div>
-          ))}
-        </section>
-      )}
     </section>
   );
 }

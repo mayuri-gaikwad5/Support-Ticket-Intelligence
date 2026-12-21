@@ -42,7 +42,7 @@ export default function SupervisorTools() {
     try {
       await apiPost(`/knowledge-candidates/${candidateId}/decision`, { decision, rejection_reason });
       await refresh();
-      setFeedback(decision === "approved" ? "Knowledge candidate approved." : "Knowledge candidate rejected.");
+      setFeedback(decision === "approved" ? "Resolution approved. The ticket is now marked Resolved and its embedding is available for retrieval." : "Resolution rejected. The ticket remains unresolved and Support Team can submit another attempt.");
     } catch (err) { setFeedback(err.message); }
   };
 
@@ -64,11 +64,13 @@ export default function SupervisorTools() {
       <section className="content-panel human-review-panel">
         <span className="eyebrow">HUMAN KNOWLEDGE APPROVAL</span>
         <h2>Pending Resolution Knowledge</h2>
-        <p>Only verified operator resolutions appear here. Approval does not modify the existing curated Knowledge Base.</p>
+        <p>Support Team resolution submissions require your approval before the ticket is marked Resolved or the resolution becomes searchable. Approved resolutions are stored separately from the curated Knowledge Base.</p>
         {candidates.length === 0 ? <p>No pending knowledge candidates.</p> : candidates.map((candidate) => (
           <article className="kb-card" key={candidate.id}>
-            <strong>{candidate.ticket_id} · Candidate #{candidate.id}</strong>
-            <p>{candidate.searchable_text}</p>
+            <strong>{candidate.ticket_id} · Resolution candidate #{candidate.id}</strong>
+            <p><strong>Root cause:</strong> {candidate.root_cause}</p>
+            <p><strong>Actual resolution:</strong> {candidate.resolution_steps}</p>
+            {candidate.searchable_text && <details><summary>Review submitted context</summary><p>{candidate.searchable_text}</p></details>}
             <div className="review-actions">
               <button className="primary-button" onClick={() => decide(candidate.id, "approved")}>Approve</button>
               <button className="button button-reject" onClick={() => decide(candidate.id, "rejected")}>Reject</button>

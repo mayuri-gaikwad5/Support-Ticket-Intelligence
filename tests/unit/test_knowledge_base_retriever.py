@@ -120,6 +120,44 @@ def test_retrieves_knowledge_base_results(monkeypatch):
     assert "FROM knowledge_base" in connection.fake_cursor.query
 
 
+def approved_sample_row(score=0.91):
+    return (
+        "RES-21",
+        "Approved ticket resolution",
+        "Technical Issue",
+        "SupportIQ Resolved Ticket",
+        "Ticket: TKT-SOURCE\\nRoot cause: Timeout\\nResolution: Restart service",
+        "verified_resolution",
+        "API request timeout",
+        "Database connection timeout",
+        "Connection pool verified",
+        "Restarted service and validated recovery",
+        "",
+        "verified",
+        score,
+        "TKT-SOURCE",
+        21,
+    )
+
+
+def test_retrieves_only_approved_ticket_resolution_corpus(monkeypatch):
+    _, _, approved_connection = setup_retrieval(
+        monkeypatch,
+        [],
+        [approved_sample_row()],
+    )
+
+    results = retriever.retrieve_knowledge_base_issues("API timeout", top_k=5)
+
+    assert len(results) == 1
+    assert results[0]["issue_id"] == "RES-21"
+    assert results[0]["source_ticket_id"] == "TKT-SOURCE"
+    assert results[0]["source_resolution_id"] == 21
+    assert "FROM approved_ticket_resolutions" in approved_connection.fake_cursor.query
+    assert "approval_status = 'approved'" not in approved_connection.fake_cursor.query
+    assert "r.is_current = TRUE" in approved_connection.fake_cursor.query
+
+
 def test_applies_category_filter(monkeypatch):
     _, connection, _ = setup_retrieval(monkeypatch)
 
@@ -207,3 +245,23 @@ def test_rejects_invalid_top_k(top_k):
             "Application issue",
             top_k=top_k,
         )
+
+
+
+def test_applies_category_filter_to_approved_ticket_resolutions(monkeypatch):
+    _, _, approved_connection = setup_retrieval(monkeypatch)
+
+    retriever.retrieve_knowledge_base_issues(
+        "Payment failed",
+        top_k=4,
+        categories=["Payment / Billing"],
+    )
+
+    query = approved_connection.fake_cursor.query
+    params = approved_connection.fake_cursor.params
+
+    assert "approved_ticket_resolutions" in query
+    assert "ANY(%s::text[])" in query
+    assert params[2] == ["Payment / Billing"]
+    assert params[3] == ["Payment / Billing"]
+    assert params[4] == 4
