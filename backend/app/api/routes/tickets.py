@@ -62,6 +62,7 @@ def create_ticket(
         request.customer_email = user["email"]
         result = process_ticket(request, client_id=user["id"], run_analysis=True)
         result.pop("analysis", None)
+        result.pop("warnings", None)
         result["message"] = "Ticket submitted successfully. The support team will review it."
         return result
 
@@ -173,7 +174,7 @@ def list_tickets(
 
         if user["role"] == "client":
             internal_fields = {
-                "analysis_status", "priority", "priority_signals",
+                "analysis_status", "bart_category_score", "priority", "priority_signals",
                 "confirmed_priority_signals", "priority_status",
                 "sentiment", "sentiment_score", "bart_primary_category",
                 "gemini_primary_category", "gemini_secondary_categories",

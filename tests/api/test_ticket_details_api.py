@@ -86,6 +86,7 @@ def test_client_ticket_details_hide_internal_analysis(monkeypatch):
         "ticket_status": "Open",
         "client_id": user["id"],
         "analysis_status": "analyzed",
+        "bart_category_score": 0.98,
         "bart_primary_category": "Technical Issue",
         "gemini_primary_category": "Technical Issue",
         "priority": "High",
@@ -100,6 +101,7 @@ def test_client_ticket_details_hide_internal_analysis(monkeypatch):
     ticket = response.json()["ticket"]
     assert ticket["ticket_id"] == "TKT-CLIENT"
     assert "analysis_status" not in ticket
+    assert "bart_category_score" not in ticket
     assert "bart_primary_category" not in ticket
     assert "gemini_primary_category" not in ticket
     assert "priority" not in ticket

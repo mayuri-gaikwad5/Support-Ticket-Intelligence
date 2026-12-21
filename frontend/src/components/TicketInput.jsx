@@ -20,7 +20,7 @@ function TicketInput({
 
       <div className="submit-heading">
         <h2>Submit a support ticket</h2>
-        <p>Provide the customer and issue details to begin AI analysis.</p>
+        <p>{role === "client" ? "Describe your issue so the support team can help." : "Provide the customer and issue details to begin AI analysis."}</p>
       </div>
 
       <div className="ticket-form-grid">
@@ -81,7 +81,7 @@ function TicketInput({
             !ticket.trim()
           }
         >
-          {loading ? "Submitting and analyzing..." : "Submit Ticket"}
+          {loading ? (role === "client" ? "Submitting..." : "Submitting and analyzing...") : "Submit Ticket"}
         </button>
       </div>
 
