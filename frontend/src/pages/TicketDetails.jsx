@@ -464,7 +464,7 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
 
         {role !== "client" && <section className="content-panel">
           <span className="eyebrow">AI ANALYSIS</span>
-          {role === "support_team" && ticket.analysis_status === "pending" && (
+          {role === "support_team" && ["pending", "partial"].includes(ticket.analysis_status) && (
             <div className="review-actions">
               <button className="primary-button" onClick={runAIAnalysis} disabled={runningAnalysis}>
                 {runningAnalysis ? "Running AI Analysis..." : "Run AI Analysis"}
