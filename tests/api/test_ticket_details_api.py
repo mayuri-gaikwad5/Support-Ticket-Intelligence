@@ -71,3 +71,38 @@ def test_ticket_details_handles_database_error(monkeypatch):
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Could not retrieve ticket."
+
+
+
+def test_client_ticket_details_hide_internal_analysis(monkeypatch):
+    from backend.app.core.security import get_current_user
+
+    user = {"id": 15, "name": "Client", "email": "client@example.com", "role": "client", "is_active": True}
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+    mock_ticket = {
+        "ticket_id": "TKT-CLIENT",
+        "ticket_title": "Login issue",
+        "ticket_description": "Cannot log in.",
+        "ticket_status": "Open",
+        "client_id": user["id"],
+        "analysis_status": "analyzed",
+        "bart_primary_category": "Technical Issue",
+        "gemini_primary_category": "Technical Issue",
+        "priority": "High",
+        "sentiment": "Negative",
+        "ticket_summary": "Internal summary",
+        "similar_tickets": [],
+    }
+    setup_mock_database(monkeypatch, fetchone_result=mock_ticket)
+
+    response = client.get("/api/tickets/TKT-CLIENT")
+    assert response.status_code == 200
+    ticket = response.json()["ticket"]
+    assert ticket["ticket_id"] == "TKT-CLIENT"
+    assert "analysis_status" not in ticket
+    assert "bart_primary_category" not in ticket
+    assert "gemini_primary_category" not in ticket
+    assert "priority" not in ticket
+    assert "sentiment" not in ticket
+    assert "ticket_summary" not in ticket
+    app.dependency_overrides.pop(get_current_user, None)

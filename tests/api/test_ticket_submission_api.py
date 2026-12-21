@@ -44,7 +44,10 @@ def test_ticket_submission_success(monkeypatch):
     )
 
     assert response.status_code == 201
-    assert response.json() == mock_response
+    expected = {**mock_response}
+    expected.pop("analysis")
+    expected["message"] = "Ticket submitted successfully. The support team will review it."
+    assert response.json() == expected
 
 
 def test_ticket_submission_rejects_short_title():

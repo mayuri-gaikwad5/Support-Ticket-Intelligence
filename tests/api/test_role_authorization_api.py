@@ -46,3 +46,23 @@ def test_supervisor_cannot_record_operator_resolution_attempt(monkeypatch):
     )
 
     assert response.status_code == 403
+
+
+
+def test_client_cannot_call_standalone_ai_analysis_endpoints(monkeypatch):
+    user = {"id": 13, "name": "Client", "email": "client@example.com", "role": "client", "is_active": True}
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: user)
+
+    requests = [
+        ("post", "/api/classify-category", {"description": "Unable to log in to my account."}),
+        ("post", "/api/analyze-priority", {"description": "Unable to log in to my account."}),
+        ("post", "/api/analyze-sentiment", {"description": "Unable to log in to my account."}),
+        ("post", "/api/knowledge-base/recommend", {"description": "Unable to log in to my account."}),
+        ("post", "/api/summarize-ticket", {"description": "Unable to log in to my account."}),
+    ]
+
+    for method, path, payload in requests:
+        response = getattr(client, method)(path, json=payload)
+        assert response.status_code == 403, path
+
+    app.dependency_overrides.pop(get_current_user, None)
