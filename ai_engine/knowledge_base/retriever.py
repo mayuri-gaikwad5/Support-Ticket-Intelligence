@@ -1,5 +1,7 @@
-﻿from functools import lru_cache
+from functools import lru_cache
 
+from pgvector import Vector
+from pgvector.psycopg import register_vector
 from sentence_transformers import SentenceTransformer
 
 from ai_engine.database.connection import get_connection
@@ -32,10 +34,7 @@ def retrieve_knowledge_base_issues(
         convert_to_numpy=True,
         normalize_embeddings=True,
     )[0]
-
-    vector = "[" + ",".join(
-        map(str, query_embedding.tolist())
-    ) + "]"
+    vector = Vector(query_embedding.tolist())
 
     category_filter = ""
     params = [vector, vector]
@@ -92,6 +91,7 @@ def retrieve_knowledge_base_issues(
     """
 
     with get_connection() as conn:
+        register_vector(conn)
         with conn.cursor() as cur:
             cur.execute(sql_query, tuple(params))
             rows = cur.fetchall()
@@ -122,6 +122,7 @@ def retrieve_knowledge_base_issues(
     # Include only Supervisor-approved resolved-ticket knowledge. These records
     # remain separate from the curated knowledge_base table.
     with get_connection() as conn:
+        register_vector(conn)
         with conn.cursor() as cur:
             cur.execute(
                 """
