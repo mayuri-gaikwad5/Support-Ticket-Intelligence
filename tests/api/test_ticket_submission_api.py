@@ -28,8 +28,8 @@ def test_ticket_submission_success(monkeypatch):
         assert request.title == "Login issue"
         assert request.customer_name == "Test User"
         assert client_id == 1
-        assert run_analysis is True
-        return mock_response
+        assert run_analysis is False
+        return {**mock_response}
 
     monkeypatch.setattr(tickets, "process_ticket", mock_process_ticket)
 
@@ -44,10 +44,12 @@ def test_ticket_submission_success(monkeypatch):
     )
 
     assert response.status_code == 201
-    expected = {**mock_response}
+    expected = {
+        **mock_response,
+        "message": "Ticket submitted successfully. The support team will review it.",
+    }
     expected.pop("analysis")
     expected.pop("warnings")
-    expected["message"] = "Ticket submitted successfully. The support team will review it."
     assert response.json() == expected
     assert "analysis" not in response.json()
     assert "warnings" not in response.json()
