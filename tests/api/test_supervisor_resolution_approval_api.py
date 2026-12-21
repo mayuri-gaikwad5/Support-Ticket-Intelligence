@@ -20,16 +20,6 @@ def supervisor_user():
     }
 
 
-def support_user():
-    return {
-        "id": 7,
-        "name": "Support Operator",
-        "email": "support@example.com",
-        "role": "support_team",
-        "is_active": True,
-    }
-
-
 def client_user():
     return {
         "id": 21,
@@ -179,3 +169,35 @@ def test_client_reporting_unresolved_reopens_ticket_and_deactivates_resolution(m
     assert "WHERE ticket_id = %s AND client_id = %s" in ticket_update
     assert "SET is_current = FALSE" in resolution_update
     assert "WHERE ticket_id = %s AND is_current = TRUE" in resolution_update
+
+
+
+def test_embedding_failure_keeps_candidate_pending_for_retry(monkeypatch):
+    pending = {
+        "id": 33,
+        "searchable_text": "Root cause: service unavailable",
+        "embedding": None,
+    }
+    cursor = setup_database(monkeypatch, [pending])
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, supervisor_user)
+
+    class BrokenEmbeddingModel:
+        def encode(self, texts, **kwargs):
+            raise RuntimeError("Embedding model unavailable")
+
+    monkeypatch.setattr(
+        resolutions,
+        "load_model",
+        lambda: BrokenEmbeddingModel(),
+    )
+
+    response = client.post(
+        "/api/knowledge-candidates/33/decision",
+        json={"decision": "approved"},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == (
+        "Knowledge embedding is unavailable. Please retry approval later."
+    )
+    assert cursor.execute.call_count == 1
