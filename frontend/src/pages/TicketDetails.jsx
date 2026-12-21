@@ -656,7 +656,7 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
         {resolutionError && <p className="message">{resolutionError}</p>}
       </section>
 
-      {role !== "client" && <>
+      {role !== "client" && ticket.analysis_status !== "pending" && <>
       {/* CATEGORY HUMAN REVIEW */}
       <section className="content-panel human-review-panel">
         <span className="eyebrow">HUMAN REVIEW</span>
@@ -806,7 +806,7 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
 
       </>}
 
-      {role !== "client" && <>
+      {role !== "client" && ticket.analysis_status !== "pending" && <>
       <section className="content-panel">
         <span className="eyebrow">AI-GENERATED SUMMARY</span>
         <h2>Ticket Summary</h2>
