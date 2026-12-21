@@ -91,6 +91,15 @@ def setup_retrieval(monkeypatch, rows=None, approved_rows=None):
         lambda: next(connections),
     )
 
+    # pgvector registration is an integration with a real Psycopg connection.
+    # These unit tests use lightweight fake connections, so isolate that
+    # database-specific setup while still testing retrieval queries and results.
+    monkeypatch.setattr(
+        retriever,
+        "register_vector",
+        lambda connection: None,
+    )
+
     return model, curated_connection, approved_connection
 
 
@@ -245,7 +254,6 @@ def test_rejects_invalid_top_k(top_k):
             "Application issue",
             top_k=top_k,
         )
-
 
 
 def test_applies_category_filter_to_approved_ticket_resolutions(monkeypatch):
