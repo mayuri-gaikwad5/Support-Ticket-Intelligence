@@ -38,6 +38,8 @@ def process_ticket(
     priority_signals = None
     sentiment_result = {}
     summary_result = {}
+    secondary_categories = []
+    identified_issues = []
 
     if run_analysis:
         # 1. Classification, knowledge-base results and team recommendation.
