@@ -168,9 +168,17 @@ def _ticket_scope(ticket_id: str, user: dict):
                        client_id, assigned_to
                 FROM submitted_tickets
                 WHERE ticket_id = %s
-                  AND (%s = 'supervisor' OR assigned_to = %s)
+                  AND (
+                      %s = 'supervisor'
+                      OR assigned_to = %s
+                      OR (
+                          %s = 'support_team'
+                          AND client_id IS NOT NULL
+                          AND assigned_to IS NULL
+                      )
+                  )
                 """,
-                (ticket_id, user["role"], user["id"]),
+                (ticket_id, user["role"], user["id"], user["role"]),
             )
             ticket = cursor.fetchone()
     if not ticket:
