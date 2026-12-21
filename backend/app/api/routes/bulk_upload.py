@@ -34,7 +34,7 @@ REQUIRED_CSV_COLUMNS = {
 @router.post("/tickets/bulk-upload")
 def bulk_upload_tickets(
     file: UploadFile = File(...),
-    user: dict = Depends(require_roles('supervisor', 'support_team')),
+    user: dict = Depends(require_roles('support_team')),
 ):
 
     if not file.filename or not file.filename.lower().endswith(".csv"):
