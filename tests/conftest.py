@@ -11,7 +11,12 @@ from backend.app.core.security import get_current_user
 
 
 def test_authenticated_user(request: Request):
-    role = "client" if request.url.path == "/api/tickets" and request.method == "POST" else "supervisor"
+    if request.url.path == "/api/tickets" and request.method == "POST":
+        role = "client"
+    elif request.url.path == "/api/tickets/bulk-upload" and request.method == "POST":
+        role = "support_team"
+    else:
+        role = "supervisor"
     return {
         "id": 1,
         "name": "Test User",
