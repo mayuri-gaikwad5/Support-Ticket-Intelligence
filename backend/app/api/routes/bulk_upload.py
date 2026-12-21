@@ -34,7 +34,7 @@ REQUIRED_CSV_COLUMNS = {
 @router.post("/tickets/bulk-upload")
 def bulk_upload_tickets(
     file: UploadFile = File(...),
-    user: dict = Depends(require_roles('supervisor')),
+    user: dict = Depends(require_roles('supervisor', 'support_team')),
 ):
 
     if not file.filename or not file.filename.lower().endswith(".csv"):
@@ -210,6 +210,8 @@ def bulk_upload_tickets(
                 submission_source="csv",
                 upload_batch_id=batch_id,
                 source_row_number=row_number,
+                assigned_to=user["id"],
+                run_analysis=True,
             )
 
             ticket_id = response["ticket"]["ticket_id"]
@@ -312,18 +314,34 @@ def list_upload_batches(
             with conn.cursor(row_factory=dict_row) as cursor:
                 cursor.execute(
                     """
-                    SELECT *
-                    FROM upload_batches
-                    ORDER BY uploaded_at DESC
+                    SELECT batch.*
+                    FROM upload_batches AS batch
+                    WHERE %s = 'supervisor'
+                       OR EXISTS (
+                            SELECT 1 FROM submitted_tickets AS ticket
+                            WHERE ticket.upload_batch_id = batch.batch_id
+                              AND ticket.assigned_to = %s
+                       )
+                    ORDER BY batch.uploaded_at DESC
                     LIMIT %s OFFSET %s
                     """,
-                    (limit, offset),
+                    (user["role"], user["id"], limit, offset),
                 )
 
                 batches = cursor.fetchall()
 
                 cursor.execute(
-                    "SELECT COUNT(*) AS total FROM upload_batches"
+                    """
+                    SELECT COUNT(*) AS total
+                    FROM upload_batches AS batch
+                    WHERE %s = 'supervisor'
+                       OR EXISTS (
+                            SELECT 1 FROM submitted_tickets AS ticket
+                            WHERE ticket.upload_batch_id = batch.batch_id
+                              AND ticket.assigned_to = %s
+                       )
+                    """,
+                    (user["role"], user["id"]),
                 )
 
                 total = cursor.fetchone()["total"]
@@ -351,11 +369,18 @@ def get_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervis
 
                 cursor.execute(
                     """
-                    SELECT *
-                    FROM upload_batches
-                    WHERE batch_id = %s
+                    SELECT batch.*
+                    FROM upload_batches AS batch
+                    WHERE batch.batch_id = %s
+                      AND (
+                        %s = 'supervisor' OR EXISTS (
+                            SELECT 1 FROM submitted_tickets AS ticket
+                            WHERE ticket.upload_batch_id = batch.batch_id
+                              AND ticket.assigned_to = %s
+                        )
+                      )
                     """,
-                    (batch_id,),
+                    (batch_id, user["role"], user["id"]),
                 )
 
                 batch = cursor.fetchone()
@@ -388,9 +413,10 @@ def get_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervis
                         created_at
                     FROM submitted_tickets
                     WHERE upload_batch_id = %s
+                      AND (%s = 'supervisor' OR assigned_to = %s)
                     ORDER BY source_row_number
                     """,
-                    (batch_id,),
+                    (batch_id, user["role"], user["id"]),
                 )
 
                 tickets = cursor.fetchall()
@@ -486,6 +512,7 @@ def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('super
             analysis_status
         FROM submitted_tickets
         WHERE upload_batch_id = %s
+          AND (%s = 'supervisor' OR assigned_to = %s)
         ORDER BY source_row_number
     """
 
@@ -498,8 +525,15 @@ def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('super
                     SELECT 1
                     FROM upload_batches
                     WHERE batch_id = %s
+                      AND (
+                        %s = 'supervisor' OR EXISTS (
+                            SELECT 1 FROM submitted_tickets AS ticket
+                            WHERE ticket.upload_batch_id = upload_batches.batch_id
+                              AND ticket.assigned_to = %s
+                        )
+                      )
                     """,
-                    (batch_id,),
+                    (batch_id, user["role"], user["id"]),
                 )
 
                 batch = cursor.fetchone()
@@ -510,7 +544,7 @@ def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('super
                         detail="Upload batch not found.",
                     )
 
-                cursor.execute(query, (batch_id,))
+                cursor.execute(query, (batch_id, user["role"], user["id"]))
                 tickets = cursor.fetchall()
 
         if not tickets:

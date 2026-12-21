@@ -1,6 +1,6 @@
 
 from fastapi import APIRouter, HTTPException, Depends
-from backend.app.core.security import get_current_user
+from backend.app.core.security import require_roles
 from pydantic import BaseModel, Field
 
 from ai_engine.sentiment.sentiment_analyzer import analyze_sentiment
@@ -13,7 +13,7 @@ class SentimentAnalysisRequest(BaseModel):
 
 
 @router.post("/analyze-sentiment")
-def analyze_ticket_sentiment(request: SentimentAnalysisRequest, user: dict = Depends(get_current_user)):
+def analyze_ticket_sentiment(request: SentimentAnalysisRequest, user: dict = Depends(require_roles('supervisor', 'support_team'))):
     try:
         result = analyze_sentiment(request.description)
 
