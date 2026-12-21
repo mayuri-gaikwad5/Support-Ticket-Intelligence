@@ -9,6 +9,7 @@ from backend.app.api.routes.classification_confirmation import router as classif
 from backend.app.api.routes.summarization import router as summarization_router
 from backend.app.api.routes.bulk_upload import router as bulk_upload_router
 from backend.app.api.routes.tickets import router as tickets_router
+from backend.app.api.routes.manual_analysis import router as manual_analysis_router
 from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.resolutions import router as resolutions_router
 
@@ -28,3 +29,4 @@ api_router.include_router(knowledge_base_router, prefix="/api", tags=["Knowledge
 # Keep static batch routes before dynamic ticket routes.
 api_router.include_router(bulk_upload_router, prefix="/api", tags=["Bulk Upload"])
 api_router.include_router(tickets_router, prefix="/api", tags=["Ticket Management"])
+api_router.include_router(manual_analysis_router, prefix="/api", tags=["Manual Ticket Analysis"])
