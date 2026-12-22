@@ -6,13 +6,11 @@ from backend.app.core.security import require_roles
 from pydantic import BaseModel, Field
 
 from ai_engine.database.connection import get_connection
-from ai_engine.classification.prompt_library import CATEGORIES
+from ai_engine.classification.category_store import get_categories
 from ai_engine.team_recommendation.team_recommender import recommend_teams
 
 
 router = APIRouter()
-
-ALLOWED_CATEGORIES = set(CATEGORIES)
 
 
 class ClassificationConfirmationRequest(BaseModel):
@@ -28,6 +26,11 @@ class ClassificationConfirmationRequest(BaseModel):
 @router.post("/classification/confirm")
 def confirm_classification(request: ClassificationConfirmationRequest, user: dict = Depends(require_roles('supervisor', 'support_team'))):
 
+    try:
+        allowed_categories = set(get_categories())
+    except Exception:
+        raise HTTPException(status_code=503, detail='Classification categories are unavailable.')
+
     categories = [
         request.bart_primary_category,
         request.gemini_primary_category,
@@ -36,7 +39,7 @@ def confirm_classification(request: ClassificationConfirmationRequest, user: dic
         *request.confirmed_secondary_categories,
     ]
 
-    if any(category not in ALLOWED_CATEGORIES for category in categories):
+    if any(category not in allowed_categories for category in categories):
         raise HTTPException(status_code=400, detail="Invalid category.")
 
     if len(request.confirmed_secondary_categories) != len(
