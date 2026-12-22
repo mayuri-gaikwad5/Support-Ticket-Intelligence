@@ -5,14 +5,14 @@ Diagnostic only: production sentiment analysis is not changed and no accuracy
 metrics are calculated. spaCy identifies grammatical clauses; Horizon predicts
 sentiment for the complete ticket and each extracted clause.
 
-The overall ticket label remains Horizon's prediction for the complete text.
-A potential mixed-sentiment candidate is identified only when extracted clauses
-include both Positive and Negative predictions. This is a model-generated
-candidate, not a human-confirmed result. Review is recommended for mixed
-candidates, clause/overall disagreement, or failed clause extraction.
+The final ticket sentiment is derived from clause predictions:
+- If every extracted clause has the same label, return that label.
+- If extracted clauses contain two or more distinct labels, return Mixed.
+- If no clauses are extracted, fall back to the whole-ticket Horizon prediction.
 
-No confidence threshold is applied until it has been calibrated against
-human-reviewed data.
+Mixed is a final model output, not a human-confirmed label. Human review is not
+required by this aggregation rule. Scores are retained as model outputs and
+are not treated as calibrated probabilities.
 """
 
 from __future__ import annotations
