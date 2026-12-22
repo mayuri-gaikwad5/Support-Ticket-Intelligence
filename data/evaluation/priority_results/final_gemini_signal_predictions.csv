@@ -1,0 +1,26 @@
+ticket_id,model_status,latency_seconds,error,expected_security,predicted_security,correct_security,expected_scope,predicted_scope,correct_scope,expected_severity,predicted_severity,correct_severity,expected_business_impact,predicted_business_impact,correct_business_impact,expected_workaround,predicted_workaround,correct_workaround,signal_exact_match
+EVAL-001,classified,1.9966,,Yes,Yes,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,True
+EVAL-002,classified,1.5477,,Suspected,Suspected,True,Multiple users,Multiple users,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,True
+EVAL-003,classified,1.5777,,Unknown,Unknown,True,Organization-wide,Organization-wide,True,Total outage,Total outage,True,Unknown,Unknown,True,Unknown,Unknown,True,True
+EVAL-004,classified,3.8295,,Unknown,Unknown,True,Unknown,Unknown,True,Total outage,Total outage,True,Critical,Critical,True,Unknown,Unknown,True,True
+EVAL-005,classified,5.4646,,Unknown,Unknown,True,Unknown,Unknown,True,Total outage,Total outage,True,Critical,Critical,True,Unknown,Unknown,True,True
+EVAL-006,classified,1.5769,,Unknown,No,False,Multiple users,Multiple users,True,Total outage,Total outage,True,Important,Critical,False,Unavailable,Unavailable,True,False
+EVAL-007,classified,5.4885,,Unknown,Unknown,True,Multiple users,Multiple users,True,Total outage,Total outage,True,Important,Critical,False,Unknown,Unknown,True,False
+EVAL-008,classified,10.3649,,Unknown,Unknown,True,Multiple users,Multiple users,True,Total outage,Total outage,True,Important,Critical,False,Unknown,Unknown,True,False
+EVAL-009,classified,9.525,,Unknown,Unknown,True,Individual,Individual,True,Total outage,Total outage,True,Important,Critical,False,Unavailable,Unavailable,True,False
+EVAL-010,classified,6.119,,Unknown,No,False,Individual,Individual,True,Degraded,Degraded,True,Important,Important,True,Available,Available,True,False
+EVAL-011,classified,1.9808,,Unknown,No,False,Individual,Individual,True,Total outage,Degraded,False,Non-critical,Unknown,False,Unknown,Unknown,True,False
+EVAL-012,classified,6.0896,,Unknown,No,False,Multiple users,Multiple users,True,Degraded,Degraded,True,Unknown,Unknown,True,Unknown,Unknown,True,False
+EVAL-013,classified,4.8672,,Unknown,No,False,Individual,Individual,True,Total outage,Total outage,True,Non-critical,Unknown,False,Unknown,Unknown,True,False
+EVAL-014,classified,5.5617,,Unknown,Unknown,True,Multiple users,Multiple users,True,Total outage,Total outage,True,Non-critical,Non-critical,True,Unknown,Unknown,True,True
+EVAL-015,classified,5.2599,,Unknown,No,False,Individual,Individual,True,Total outage,Total outage,True,Unknown,Unknown,True,Unknown,Unknown,True,False
+EVAL-016,classified,5.1535,,Unknown,Unknown,True,Unknown,Unknown,True,Minor,Minor,True,Non-critical,Unknown,False,Unknown,Unknown,True,False
+EVAL-017,classified,1.2169,,Unknown,No,False,Individual,Individual,True,Minor,Minor,True,None,Non-critical,False,Unknown,Unknown,True,False
+EVAL-018,classified,1.2957,,Unknown,No,False,Individual,Unknown,False,Minor,Minor,True,None,None,True,Unknown,Unknown,True,False
+EVAL-019,classified,9.6286,,Unknown,Unknown,True,Unknown,Unknown,True,Minor,Minor,True,Non-critical,Non-critical,True,Unknown,Unknown,True,True
+EVAL-020,classified,1.4885,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,None,Unknown,False,Unknown,Unknown,True,False
+EVAL-021,classified,5.492,,Unknown,Unknown,True,Unknown,Unknown,True,Minor,Minor,True,Important,Important,True,Unknown,Unknown,True,True
+EVAL-022,classified,5.4707,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Critical,Critical,True,Unknown,Unknown,True,True
+EVAL-023,classified,7.6871,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Important,Important,True,Unknown,Unknown,True,True
+EVAL-024,classified,1.0321,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Degraded,False,Unknown,Unknown,True,Unknown,Unknown,True,False
+EVAL-025,classified,1.6162,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,True
