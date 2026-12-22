@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.main import app
 from backend.app.api.routes import bulk_upload
+from backend.app.core.security import get_current_user
 
 
 client = TestClient(app)
@@ -92,3 +93,61 @@ def test_batch_details_handles_database_error(monkeypatch):
 
     assert response.status_code == 500
     assert response.json()["detail"] == "Could not retrieve upload batch."
+
+
+def test_support_user_can_access_owned_empty_batch(monkeypatch):
+    from backend.app.main import app
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user,
+        lambda: {
+            "id": 7,
+            "name": "Uploader",
+            "email": "uploader@example.com",
+            "role": "support_team",
+            "is_active": True,
+        },
+    )
+    cursor = setup_mock_database(
+        monkeypatch,
+        fetchone_results=[{"batch_id": "BATCH-OWNED", "uploaded_by": 7}],
+        fetchall_result=[],
+    )
+
+    response = client.get("/api/tickets/batches/BATCH-OWNED")
+
+    assert response.status_code == 200
+    assert response.json()["tickets"] == []
+    assert "batch.uploaded_by = %s" in cursor.execute.call_args_list[0].args[0]
+    assert cursor.execute.call_args_list[0].args[1] == (
+        "BATCH-OWNED", "support_team", 7, 7
+    )
+
+
+def test_support_user_cannot_access_another_users_batch(monkeypatch):
+    from backend.app.main import app
+
+    monkeypatch.setitem(
+        app.dependency_overrides,
+        get_current_user,
+        lambda: {
+            "id": 7,
+            "name": "Uploader",
+            "email": "uploader@example.com",
+            "role": "support_team",
+            "is_active": True,
+        },
+    )
+    cursor = setup_mock_database(
+        monkeypatch,
+        fetchone_results=[None],
+    )
+
+    response = client.get("/api/tickets/batches/BATCH-OTHER")
+
+    assert response.status_code == 404
+    assert "batch.uploaded_by = %s" in cursor.execute.call_args.args[0]
+    assert cursor.execute.call_args.args[1] == (
+        "BATCH-OTHER", "support_team", 7, 7
+    )
