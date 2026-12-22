@@ -1,0 +1,5 @@
+expected,No,Suspected,Unknown,Yes
+No,2,0,2,0
+Suspected,0,1,0,0
+Unknown,5,0,10,0
+Yes,0,0,0,0

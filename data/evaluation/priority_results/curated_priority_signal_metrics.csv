@@ -1,0 +1,6 @@
+signal,accuracy,macro_precision,macro_recall,macro_f1,correct,evaluated
+security,0.65,0.5298,0.5417,0.5261,13,20
+scope,0.7,0.85,0.6917,0.697,14,20
+severity,0.7,0.8111,0.8125,0.7261,14,20
+business_impact,0.65,0.6429,0.5524,0.5405,13,20
+workaround,0.65,0.8627,0.5397,0.5617,13,20

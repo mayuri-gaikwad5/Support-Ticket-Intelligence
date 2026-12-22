@@ -1,0 +1,4 @@
+expected,Available,Unavailable,Unknown
+Available,1,0,2
+Unavailable,0,2,5
+Unknown,0,0,10

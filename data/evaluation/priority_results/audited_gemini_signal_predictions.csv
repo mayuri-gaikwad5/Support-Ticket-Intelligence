@@ -1,0 +1,26 @@
+ticket_id,model_status,latency_seconds,error,expected_security,predicted_security,correct_security,expected_scope,predicted_scope,correct_scope,expected_severity,predicted_severity,correct_severity,expected_business_impact,predicted_business_impact,correct_business_impact,expected_workaround,predicted_workaround,correct_workaround,signal_exact_match
+EVAL-001,classified,2.0048,,Yes,Yes,True,Unknown,Unknown,True,Unknown,Unknown,True,Critical,Unknown,False,Unknown,Unknown,True,False
+EVAL-002,classified,1.1663,,Suspected,Suspected,True,Multiple users,Multiple users,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,True
+EVAL-003,classified,2.524,,Unknown,Unknown,True,Organization-wide,Organization-wide,True,Total outage,Total outage,True,Unknown,Unknown,True,Unknown,Unknown,True,True
+EVAL-004,error,5.4444,"503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",Unknown,,,Unknown,,,Total outage,,,Critical,,,Unknown,,,
+EVAL-005,classified,3.6666,,Unknown,Unknown,True,Unknown,Unknown,True,Degraded,Total outage,False,Critical,Critical,True,Unknown,Unknown,True,False
+EVAL-006,classified,11.9814,,Unknown,Unknown,True,Multiple users,Unknown,False,Degraded,Total outage,False,Important,Critical,False,Unavailable,Unavailable,True,False
+EVAL-007,error,6.696,"503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",Unknown,,,Multiple users,,,Degraded,,,Important,,,Unknown,,,
+EVAL-008,classified,7.3117,,Unknown,Unknown,True,Multiple users,Multiple users,True,Total outage,Total outage,True,Important,Critical,False,Unknown,Unknown,True,False
+EVAL-009,classified,3.2031,,Unknown,Unknown,True,Individual,Individual,True,Degraded,Total outage,False,Important,Critical,False,Unavailable,Unavailable,True,False
+EVAL-010,classified,1.2831,,Unknown,No,False,Individual,Individual,True,Degraded,Degraded,True,Important,Important,True,Available,Available,True,False
+EVAL-011,error,1.2629,"503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.', 'status': 'UNAVAILABLE'}}",Unknown,,,Individual,,,Degraded,,,Non-critical,,,Unknown,,,
+EVAL-012,classified,1.4783,,Unknown,Unknown,True,Multiple users,Multiple users,True,Degraded,Degraded,True,Unknown,Unknown,True,Unknown,Unknown,True,True
+EVAL-013,classified,8.0717,,Unknown,No,False,Individual,Individual,True,Total outage,Total outage,True,Non-critical,Unknown,False,Unknown,Unknown,True,False
+EVAL-014,classified,5.7786,,Unknown,Unknown,True,Multiple users,Multiple users,True,Total outage,Total outage,True,Non-critical,Non-critical,True,Unknown,Unknown,True,True
+EVAL-015,classified,6.7367,,Unknown,No,False,Individual,Individual,True,Degraded,Total outage,False,Unknown,Unknown,True,Unknown,Unknown,True,False
+EVAL-016,classified,1.6801,,Unknown,Unknown,True,Unknown,Unknown,True,Minor,Minor,True,Non-critical,Unknown,False,Unknown,Unknown,True,False
+EVAL-017,classified,2.0247,,Unknown,No,False,Individual,Individual,True,Minor,Minor,True,None,Non-critical,False,Unknown,Unknown,True,False
+EVAL-018,classified,2.0402,,Unknown,No,False,Individual,Unknown,False,Minor,Minor,True,None,None,True,Unknown,Unknown,True,False
+EVAL-019,classified,10.3833,,Unknown,Unknown,True,Unknown,Unknown,True,Minor,Minor,True,Non-critical,Non-critical,True,Unknown,Unknown,True,True
+EVAL-020,classified,1.6068,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,True
+EVAL-021,classified,1.7208,,Unknown,Unknown,True,Multiple users,Unknown,False,Minor,Minor,True,Important,Important,True,Unknown,Unknown,True,False
+EVAL-022,classified,2.1077,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Critical,Critical,True,Unknown,Unknown,True,True
+EVAL-023,classified,2.1866,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Important,Important,True,Unknown,Unknown,True,True
+EVAL-024,classified,1.6893,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Degraded,False,Unknown,Unknown,True,Unknown,Unknown,True,False
+EVAL-025,classified,2.4886,,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,Unknown,Unknown,True,True

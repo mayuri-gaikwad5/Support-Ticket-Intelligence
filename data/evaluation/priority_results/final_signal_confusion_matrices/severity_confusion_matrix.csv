@@ -1,0 +1,5 @@
+expected,Degraded,Minor,Total outage,Unknown
+Degraded,2,0,0,0
+Minor,0,5,0,0
+Total outage,1,0,10,0
+Unknown,1,0,0,6

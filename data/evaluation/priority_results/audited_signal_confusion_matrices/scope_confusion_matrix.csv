@@ -1,0 +1,5 @@
+expected,Individual,Multiple users,Organization-wide,Unknown
+Individual,5,0,0,1
+Multiple users,0,4,0,2
+Organization-wide,0,0,1,0
+Unknown,0,0,0,9

@@ -1,0 +1,6 @@
+expected,Critical,Important,Non-critical,None,Unknown
+Critical,2,0,0,0,1
+Important,3,3,0,0,0
+Non-critical,0,0,2,0,2
+None,0,0,1,1,0
+Unknown,0,0,0,0,7
