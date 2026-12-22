@@ -150,14 +150,23 @@ def analyze_knowledge_base_ticket(description, top_k=5):
             "results": []
         }
 
-    top_score = results[0]["similarity_score"]
+    top_score = float(results[0]["similarity_score"])
 
-    if top_score >= SIMILARITY_THRESHOLD:
+    # Keep only individually relevant candidates in the recommendation payload.
+    # Lower-scoring retrievals may be useful for diagnostics, but must not be
+    # presented to users as actionable resolution guidance.
+    relevant_results = [
+        item
+        for item in results
+        if float(item["similarity_score"]) >= SIMILARITY_THRESHOLD
+    ]
+
+    if relevant_results:
         status = "candidate_match"
-        message = "A likely matching issue was found. Human verification is required."
+        message = "Relevant guidance was found. Verify the source and applicability before using it."
     else:
         status = "manual_review"
-        message = "No sufficiently strong match was found. Manual review is required."
+        message = "No sufficiently relevant resolution guidance was found. Manual investigation is required."
 
     return {
         "status": status,
@@ -167,5 +176,5 @@ def analyze_knowledge_base_ticket(description, top_k=5):
         "team_recommendation_status": team_recommendation_status,
         "top_similarity_score": top_score,
         "similarity_threshold": SIMILARITY_THRESHOLD,
-        "results": results
+        "results": relevant_results
     }
