@@ -1,3 +1,7 @@
-﻿from ai_engine.sentiment.models.horizon_sentiment import analyze_sentiment
+"""Public sentiment-analysis interface used by the backend."""
 
-__all__ = ["analyze_sentiment"]
+from ai_engine.sentiment.clause_sentiment import analyze_ticket_sentiment
+
+analyze_sentiment = analyze_ticket_sentiment
+
+__all__ = ["analyze_sentiment", "analyze_ticket_sentiment"]
