@@ -7,7 +7,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from ai_engine.database.connection import get_connection
-from ai_engine.classification.prompt_library import CATEGORIES
+from ai_engine.classification.category_store import get_categories
 from ai_engine.priority.priority_engine import determine_priority
 from ai_engine.team_recommendation.team_recommender import recommend_teams
 
@@ -24,8 +24,6 @@ from backend.app.core.security import get_current_user, require_roles
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
-
-ALLOWED_CATEGORIES = set(CATEGORIES.keys())
 
 TEMPORARY_GEMINI_ERROR_CODES = {429, 500, 502, 503, 504}
 
@@ -442,14 +440,20 @@ def confirm_ticket_classification(
     primary = request.confirmed_primary_category
     secondary = request.confirmed_secondary_categories
 
-    # Validate categories.
-    if primary not in ALLOWED_CATEGORIES:
+    # Validate against the active database-managed category configuration.
+    try:
+        allowed_categories = set(get_categories())
+    except Exception:
+        logger.exception('Could not load classification categories.')
+        raise HTTPException(status_code=503, detail='Classification categories are unavailable.')
+
+    if primary not in allowed_categories:
         raise HTTPException(
             status_code=400,
             detail="Invalid primary category.",
         )
 
-    if any(category not in ALLOWED_CATEGORIES for category in secondary):
+    if any(category not in allowed_categories for category in secondary):
         raise HTTPException(
             status_code=400,
             detail="Invalid secondary category.",
