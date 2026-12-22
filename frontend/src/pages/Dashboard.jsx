@@ -142,6 +142,8 @@ export default function Dashboard({
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [sentimentFilter, setSentimentFilter] = useState("All");
+  const [teamFilter, setTeamFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
 
   const categories = useMemo(
     () => [...new Set(tickets.map(getCategory))].sort(),
@@ -155,6 +157,16 @@ export default function Dashboard({
 
   const sentiments = useMemo(
     () => [...new Set(tickets.map(getSentiment))].sort(),
+    [tickets]
+  );
+
+  const teams = useMemo(
+    () => [...new Set(tickets.map(getTeam))].sort(),
+    [tickets]
+  );
+
+  const statuses = useMemo(
+    () => [...new Set(tickets.map((ticket) => ticket.ticket_status || "Open"))].sort(),
     [tickets]
   );
 
@@ -185,12 +197,19 @@ export default function Dashboard({
       const matchesSentiment =
         sentimentFilter === "All" ||
         getSentiment(ticket) === sentimentFilter;
+      const matchesTeam =
+        teamFilter === "All" || getTeam(ticket) === teamFilter;
+      const matchesStatus =
+        statusFilter === "All" ||
+        (ticket.ticket_status || "Open") === statusFilter;
 
       return (
         matchesSearch &&
         matchesCategory &&
         matchesPriority &&
-        matchesSentiment
+        matchesSentiment &&
+        matchesTeam &&
+        matchesStatus
       );
     });
   }, [
@@ -199,19 +218,25 @@ export default function Dashboard({
     categoryFilter,
     priorityFilter,
     sentimentFilter,
+    teamFilter,
+    statusFilter,
   ]);
 
   const hasActiveFilters =
     search.trim() !== "" ||
     categoryFilter !== "All" ||
     priorityFilter !== "All" ||
-    sentimentFilter !== "All";
+    sentimentFilter !== "All" ||
+    teamFilter !== "All" ||
+    statusFilter !== "All";
 
   const clearFilters = () => {
     setSearch("");
     setCategoryFilter("All");
     setPriorityFilter("All");
     setSentimentFilter("All");
+    setTeamFilter("All");
+    setStatusFilter("All");
   };
 
   const data = useMemo(() => {
@@ -475,6 +500,36 @@ export default function Dashboard({
               ))}
             </select>
           </label>
+
+          <label>
+            <span>Team</span>
+            <select
+              value={teamFilter}
+              onChange={(event) => setTeamFilter(event.target.value)}
+            >
+              <option value="All">All Teams</option>
+              {teams.map((team) => (
+                <option key={team} value={team}>
+                  {team}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            <span>Status</span>
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+            >
+              <option value="All">All Statuses</option>
+              {statuses.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <p className="muted-text">
@@ -606,8 +661,8 @@ export default function Dashboard({
             </ChartCard>
 
             <ChartCard
-              title="Recurring Issues"
-              subtitle="Repeated ticket titles"
+              title="Repeated Ticket Titles"
+              subtitle="Exact title matches (not semantic issue grouping)"
               className="bi-wide-card"
             >
               {data.recurring.length ? (
