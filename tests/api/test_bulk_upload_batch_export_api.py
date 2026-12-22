@@ -73,6 +73,8 @@ def test_batch_export_success(monkeypatch):
     assert "Individual" in response.text
     assert "Backend Development" in response.text
     assert cursor.execute.call_count == 2
+    assert cursor.execute.call_args_list[0].args[1] == ("BATCH-001", "supervisor", 1, 1)
+    assert cursor.execute.call_args_list[1].args[1] == ("BATCH-001", "supervisor", 1)
 
 
 def test_batch_export_returns_404_when_batch_not_found(monkeypatch):
@@ -89,7 +91,7 @@ def test_batch_export_returns_404_when_batch_not_found(monkeypatch):
     assert response.json()["detail"] == "Upload batch not found."
 
 
-def test_batch_export_returns_404_when_no_tickets(monkeypatch):
+def test_batch_export_returns_header_only_csv_when_no_tickets(monkeypatch):
     setup_mock_database(
         monkeypatch,
         batch={"batch_id": "BATCH-001"},
@@ -100,10 +102,11 @@ def test_batch_export_returns_404_when_no_tickets(monkeypatch):
         "/api/tickets/batches/BATCH-001/export"
     )
 
-    assert response.status_code == 404
-    assert response.json()["detail"] == (
-        "No tickets found for this upload batch."
-    )
+    assert response.status_code == 200
+    assert "text/csv" in response.headers["content-type"]
+    assert "ticket_id" in response.text
+    assert "ticket_title" in response.text
+    assert "TKT-" not in response.text
 
 
 def test_batch_export_handles_database_error(monkeypatch):
