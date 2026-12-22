@@ -8,7 +8,7 @@ class FakeParser:
         self.clauses = clauses
 
     def __call__(self, text):
-        return text
+        return self
 
 
 def test_analyze_ticket_sentiment_returns_positive_when_all_clauses_agree(monkeypatch):
