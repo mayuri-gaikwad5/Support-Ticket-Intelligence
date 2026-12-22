@@ -79,6 +79,7 @@ def test_bart_classifies_in_scope_ticket(monkeypatch):
 
 
 def test_bart_marks_out_of_scope_ticket(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
     fake_pipeline = FakeBartPipeline(
         scope_result={
             "labels": [bart.SCOPE_LABELS[1], bart.SCOPE_LABELS[0]],
@@ -119,6 +120,7 @@ def make_fake_gemini_client(response_text):
 
 
 def run_gemini_with_mock(monkeypatch, response_text):
+    mock_dynamic_categories(monkeypatch)
     fake_client = make_fake_gemini_client(response_text)
 
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
