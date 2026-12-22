@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { apiGet } from "../services/api";
 
+const TICKET_PAGE_SIZE = 100;
+
 export default function useTickets(enabled = true) {
   const [tickets, setTickets] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState(null);
@@ -13,8 +15,31 @@ export default function useTickets(enabled = true) {
     setError("");
 
     try {
-      const response = await apiGet("/tickets");
-      setTickets(response.tickets || []);
+      const allTickets = [];
+      let offset = 0;
+      let total = Number.POSITIVE_INFINITY;
+
+      while (offset < total) {
+        const response = await apiGet(
+          `/tickets?limit=${TICKET_PAGE_SIZE}&offset=${offset}`
+        );
+        const page = response.tickets || [];
+
+        allTickets.push(...page);
+
+        const reportedTotal = Number(response.total);
+        total = Number.isFinite(reportedTotal)
+          ? reportedTotal
+          : offset + page.length;
+
+        if (page.length === 0) {
+          break;
+        }
+
+        offset += page.length;
+      }
+
+      setTickets(allTickets);
     } catch (err) {
       setError(err.message || "Unable to load tickets.");
     } finally {
