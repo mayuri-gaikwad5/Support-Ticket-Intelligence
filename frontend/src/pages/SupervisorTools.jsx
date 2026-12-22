@@ -4,33 +4,67 @@ import { apiGet, apiPost } from "../services/api";
 export default function SupervisorTools() {
   const [users, setUsers] = useState([]);
   const [candidates, setCandidates] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryDescription, setCategoryDescription] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
+  const [categoryBusy, setCategoryBusy] = useState(false);
 
   const refresh = async () => {
-    const [team, knowledge] = await Promise.all([
+    const [team, knowledge, categoryResponse] = await Promise.all([
       apiGet("/auth/support-users"),
       apiGet("/knowledge-candidates"),
+      apiGet("/classification-categories"),
     ]);
     setUsers(team.users || []);
     setCandidates(knowledge.candidates || []);
+    setCategories(categoryResponse.categories || []);
   };
 
-  useEffect(() => { refresh().catch((err) => setFeedback(err.message)); }, []);
+  useEffect(() => {
+    refresh().catch((err) => setFeedback(err.message));
+  }, []);
 
   const createUser = async (event) => {
     event.preventDefault();
-    setBusy(true); setFeedback("");
+    setBusy(true);
+    setFeedback("");
     try {
       await apiPost("/auth/support-users", { name, email, password });
-      setName(""); setEmail(""); setPassword("");
+      setName("");
+      setEmail("");
+      setPassword("");
       await refresh();
       setFeedback("Support Team account created.");
-    } catch (err) { setFeedback(err.message); }
-    finally { setBusy(false); }
+    } catch (err) {
+      setFeedback(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createCategory = async (event) => {
+    event.preventDefault();
+    setCategoryBusy(true);
+    setFeedback("");
+    try {
+      await apiPost("/classification-categories", {
+        name: categoryName,
+        description: categoryDescription,
+      });
+      setCategoryName("");
+      setCategoryDescription("");
+      await refresh();
+      setFeedback("Classification category created. It is now available to BART, Gemini, and ticket review.");
+    } catch (err) {
+      setFeedback(err.message);
+    } finally {
+      setCategoryBusy(false);
+    }
   };
 
   const decide = async (candidateId, decision) => {
@@ -42,8 +76,12 @@ export default function SupervisorTools() {
     try {
       await apiPost(`/knowledge-candidates/${candidateId}/decision`, { decision, rejection_reason });
       await refresh();
-      setFeedback(decision === "approved" ? "Resolution approved. The ticket is now marked Resolved and its embedding is available for retrieval." : "Resolution rejected. The ticket remains unresolved and Support Team can submit another attempt.");
-    } catch (err) { setFeedback(err.message); }
+      setFeedback(decision === "approved"
+        ? "Resolution approved. The ticket is now marked Resolved and its embedding is available for retrieval."
+        : "Resolution rejected. The ticket remains unresolved and Support Team can submit another attempt.");
+    } catch (err) {
+      setFeedback(err.message);
+    }
   };
 
   return (
@@ -59,6 +97,23 @@ export default function SupervisorTools() {
         </form>
         <h3>Support Team Accounts</h3>
         {users.map((member) => <div className="detail-row" key={member.id}><span>{member.name} · {member.email}</span><strong>{member.is_active ? "Active" : "Inactive"}</strong></div>)}
+      </section>
+
+      <section className="content-panel human-review-panel">
+        <span className="eyebrow">CLASSIFICATION CONFIGURATION</span>
+        <h2>Manage Ticket Categories</h2>
+        <p>Categories added here become available to both classification models and ticket confirmation. The original categories remain in place.</p>
+        <form onSubmit={createCategory} className="review-field">
+          <label>Category name<input value={categoryName} onChange={(e) => setCategoryName(e.target.value)} required minLength={2} maxLength={100} /></label>
+          <label>Category description<textarea value={categoryDescription} onChange={(e) => setCategoryDescription(e.target.value)} required minLength={10} maxLength={1000} rows={3} /></label>
+          <button className="primary-button" disabled={categoryBusy}>{categoryBusy ? "Adding..." : "Add Category"}</button>
+        </form>
+        <h3>Active Categories ({categories.length})</h3>
+        {categories.map((category) => (
+          <div className="detail-row" key={category.name}>
+            <div><strong>{category.name}</strong><p>{category.description}</p></div>
+          </div>
+        ))}
       </section>
 
       <section className="content-panel human-review-panel">
