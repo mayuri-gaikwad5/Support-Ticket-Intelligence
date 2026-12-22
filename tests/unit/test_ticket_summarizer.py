@@ -21,11 +21,12 @@ class FakeClient:
 
 
 def test_summary_uses_original_ticket_as_only_factual_source(monkeypatch):
-    fake_client = FakeClient(
+    expected_summary = (
         "The user cannot sign in to the application because the login page "
         "shows error AUTH-401. The ticket does not state whether other users "
         "are affected or identify a cause."
     )
+    fake_client = FakeClient(expected_summary)
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
     monkeypatch.setattr(
         ticket_summarizer.genai,
@@ -43,11 +44,7 @@ def test_summary_uses_original_ticket_as_only_factual_source(monkeypatch):
         identified_issues=[{"issue": "Possible authentication service failure"}],
     )
 
-    assert result["summary"] == fake_client.models.calls[0]["contents"][:0] + (
-        "The user cannot sign in to the application because the login page "
-        "shows error AUTH-401. The ticket does not state whether other users "
-        "are affected or identify a cause."
-    )
+    assert result["summary"] == expected_summary
     prompt = fake_client.models.calls[0]["contents"]
     assert "sole factual source" in prompt
     assert "must never add facts to the summary" in prompt
