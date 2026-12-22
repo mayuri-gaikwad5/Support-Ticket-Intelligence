@@ -5,6 +5,19 @@ import pytest
 
 from ai_engine.classification import category_classifier as bart
 from ai_engine.classification import gemini_classifier as gemini
+from ai_engine.classification import prompt_library
+
+
+TEST_CATEGORIES = {
+    "Account / Authentication": "Account access and login problems.",
+    "New Dynamic Category": "A category added by a supervisor at runtime.",
+}
+
+
+def mock_dynamic_categories(monkeypatch):
+    monkeypatch.setattr(bart, "get_categories", lambda: TEST_CATEGORIES)
+    monkeypatch.setattr(gemini, "get_categories", lambda: TEST_CATEGORIES)
+    monkeypatch.setattr(prompt_library, "get_categories", lambda: TEST_CATEGORIES)
 
 
 def valid_signals_response():
@@ -39,7 +52,8 @@ class FakeBartPipeline:
 
 def test_bart_classifies_in_scope_ticket(monkeypatch):
     category_name = "Account / Authentication"
-    category_description = bart.CATEGORY_DESCRIPTIONS[category_name]
+    mock_dynamic_categories(monkeypatch)
+    category_description = TEST_CATEGORIES[category_name]
 
     fake_pipeline = FakeBartPipeline(
         scope_result={
@@ -120,6 +134,7 @@ def run_gemini_with_mock(monkeypatch, response_text):
 
 
 def test_gemini_accepts_valid_classification(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
     response = valid_signals_response()
 
     result = run_gemini_with_mock(
@@ -146,6 +161,7 @@ def test_gemini_rejects_invalid_response_structure(monkeypatch):
 
 
 def test_gemini_rejects_unknown_category(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
     response = valid_signals_response()
     response["primary_category"] = "Unknown Category"
 
@@ -154,9 +170,10 @@ def test_gemini_rejects_unknown_category(monkeypatch):
 
 
 def test_gemini_rejects_duplicate_secondary_categories(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
     response = valid_signals_response()
     response["secondary_categories"] = [
-        "Technical Issue",
+        "New Dynamic Category",
         "Technical Issue",
     ]
 
@@ -165,6 +182,7 @@ def test_gemini_rejects_duplicate_secondary_categories(monkeypatch):
 
 
 def test_gemini_rejects_primary_category_in_secondary_list(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
     response = valid_signals_response()
     response["secondary_categories"] = [
         "Account / Authentication"
@@ -175,6 +193,7 @@ def test_gemini_rejects_primary_category_in_secondary_list(monkeypatch):
 
 
 def test_gemini_rejects_classified_response_without_primary(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
     response = valid_signals_response()
     response["primary_category"] = None
 
@@ -183,6 +202,7 @@ def test_gemini_rejects_classified_response_without_primary(monkeypatch):
 
 
 def test_gemini_rejects_categories_for_out_of_scope_ticket(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
     response = valid_signals_response()
     response["status"] = "out_of_scope"
 
