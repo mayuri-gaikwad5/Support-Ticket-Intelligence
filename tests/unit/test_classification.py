@@ -76,6 +76,7 @@ def test_bart_classifies_in_scope_ticket(monkeypatch):
     assert result["category_score"] == 0.91
     assert result["category_scores"][category_name] == 0.91
     assert len(fake_pipeline.calls) == 2
+    assert fake_pipeline.calls[1] == list(TEST_CATEGORIES.values())
 
 
 def test_bart_marks_out_of_scope_ticket(monkeypatch):
@@ -236,3 +237,14 @@ def test_gemini_rejects_short_descriptions(
 def test_gemini_rejects_non_string_description():
     with pytest.raises(ValueError, match="must be a string"):
         gemini.classify_ticket_with_gemini(None)
+
+
+def test_gemini_prompt_uses_database_managed_categories(monkeypatch):
+    mock_dynamic_categories(monkeypatch)
+
+    prompt = prompt_library.build_classification_prompt(
+        "A ticket describing a newly supported issue."
+    )
+
+    assert "New Dynamic Category" in prompt
+    assert TEST_CATEGORIES["New Dynamic Category"] in prompt
