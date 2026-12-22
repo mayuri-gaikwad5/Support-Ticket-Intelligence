@@ -1,12 +1,17 @@
 """
-Inspect mixed sentiment using spaCy's pretrained dependency parser.
+Inspect and aggregate mixed sentiment using Horizon and spaCy.
 
-Diagnostic only: this does not alter production sentiment analysis or
-calculate accuracy. Sentence boundaries and clause boundaries are derived
-from spaCy's pretrained dependency parser; no conjunction word list is used.
+Diagnostic only: production sentiment analysis is not changed and no accuracy
+metrics are calculated. spaCy identifies grammatical clauses; Horizon predicts
+sentiment for the complete ticket and each extracted clause.
 
-Run:
-    python -m ai_engine.sentiment.evaluation.inspect_spacy_clause_sentiment
+The overall ticket label remains Horizon's prediction for the complete text.
+Mixed sentiment is identified only when extracted clauses include both
+Positive and Negative predictions. Review is recommended for mixed tickets,
+clause/overall disagreement, or failed clause extraction.
+
+No confidence threshold is applied until it has been calibrated against
+human-reviewed data.
 """
 
 from __future__ import annotations
@@ -15,12 +20,7 @@ import spacy
 from spacy.tokens import Doc, Token
 
 from ai_engine.sentiment.evaluation.inspect_mixed_sentiment import MIXED_TICKETS
-from ai_engine.sentiment.evaluation.cardiff_sentiment import (
-    analyze_sentiment as analyze_cardiff,
-)
-from ai_engine.sentiment.models.horizon_sentiment import (
-    analyze_sentiment as analyze_horizon,
-)
+from ai_engine.sentiment.models.horizon_sentiment import analyze_sentiment
 
 
 SPACY_MODEL = "en_core_web_sm"
@@ -33,6 +33,7 @@ SUBJECT_DEPENDENCIES = {
     "csubjpass",
     "expl",
 }
+POLARITY_LABELS = {"Positive", "Negative"}
 
 
 def load_parser():
@@ -106,8 +107,6 @@ def _tokens_for_clause(
         for token in nested_head.subtree
     }
 
-    # Coordinating markers are reassigned by dependency attachment and token
-    # order, not by inspecting their spelling.
     markers_for_children = set()
     for nested_head in nested_heads:
         markers_for_children.update(
@@ -178,41 +177,95 @@ def extract_clauses(doc: Doc) -> list[dict]:
     return extracted
 
 
-def print_model_results(model_name: str, analyzer, clauses: list[dict]) -> None:
-    print(f"  {model_name}")
+def _normalize_label(value: str) -> str:
+    return value.strip().capitalize()
+
+
+def aggregate_ticket_sentiment(ticket_text: str, clauses: list[dict]) -> dict:
+    """Keep the whole-ticket prediction and expose clause-level evidence."""
+    overall_result = analyze_sentiment(ticket_text)
+    clause_results = []
+
     for index, clause in enumerate(clauses, start=1):
-        result = analyzer(clause["text"])
-        print(
-            f"    Clause {index} "
-            f"(sentence={clause['sentence']}, dep={clause['dependency']}): "
-            f"{clause['text']}\n"
-            f"      Prediction: {result['sentiment']} "
-            f"(score={result['score']:.4f})"
+        prediction = analyze_sentiment(clause["text"])
+        clause_results.append(
+            {
+                "clause_number": index,
+                "sentence": clause["sentence"],
+                "dependency": clause["dependency"],
+                "text": clause["text"],
+                "sentiment": _normalize_label(prediction["sentiment"]),
+                "score": prediction["score"],
+                "model": prediction.get("model"),
+            }
         )
+
+    overall_label = _normalize_label(overall_result["sentiment"])
+    clause_labels = {item["sentiment"] for item in clause_results}
+    has_positive = "Positive" in clause_labels
+    has_negative = "Negative" in clause_labels
+    is_mixed = has_positive and has_negative
+
+    review_reasons = []
+    if is_mixed:
+        review_reasons.append("conflicting_positive_and_negative_clauses")
+
+    differing_clauses = [
+        item for item in clause_results
+        if item["sentiment"] != overall_label
+    ]
+    if differing_clauses:
+        review_reasons.append("clause_predictions_differ_from_overall_prediction")
+
+    if not clause_results:
+        review_reasons.append("no_clauses_extracted")
+
+    return {
+        "overall_sentiment": overall_label,
+        "overall_score": overall_result["score"],
+        "model": overall_result.get("model"),
+        "is_mixed_sentiment": is_mixed,
+        "needs_human_review": bool(review_reasons),
+        "review_reasons": review_reasons,
+        "clause_sentiments": clause_results,
+        "confidence_threshold_applied": False,
+        "confidence_threshold_note": (
+            "No threshold is applied; confidence thresholds require calibration "
+            "against human-reviewed IT tickets."
+        ),
+    }
 
 
 def main() -> None:
     nlp = load_parser()
-    print("SPACY DEPENDENCY-BASED MIXED-SENTIMENT INSPECTION")
-    print("Diagnostic only: no ground-truth metrics are calculated.")
+    print("HORIZON + SPACY MIXED-SENTIMENT AGGREGATION INSPECTION")
+    print("Diagnostic only: production code and accuracy metrics are unchanged.")
     print(f"spaCy model: {SPACY_MODEL}")
+    print("Sentiment model: Horizon only")
     print("=" * 96)
 
     for ticket in MIXED_TICKETS:
-        doc = nlp(ticket["text"])
-        clauses = extract_clauses(doc)
+        clauses = extract_clauses(nlp(ticket["text"]))
+        result = aggregate_ticket_sentiment(ticket["text"], clauses)
+
         print(f"\nTicket {ticket['id']}: {ticket['text']}")
-        print(f"Extracted clauses: {len(clauses)}")
-
-        for index, clause in enumerate(clauses, start=1):
+        print(
+            f"Overall: {result['overall_sentiment']} "
+            f"(score={result['overall_score']:.4f})"
+        )
+        print(f"Mixed sentiment: {result['is_mixed_sentiment']}")
+        print(f"Needs human review: {result['needs_human_review']}")
+        print(f"Review reasons: {result['review_reasons'] or 'None'}")
+        print("Clause predictions:")
+        for clause in result["clause_sentiments"]:
             print(
-                f"  Extracted {index} "
-                f"(sentence={clause['sentence']}, dep={clause['dependency']}): "
-                f"{clause['text']}"
+                f"  {clause['clause_number']}. {clause['text']} -> "
+                f"{clause['sentiment']} (score={clause['score']:.4f})"
             )
-
-        print_model_results("Horizon Labs", analyze_horizon, clauses)
-        print_model_results("CardiffNLP", analyze_cardiff, clauses)
+        print(
+            "Confidence threshold: not applied "
+            "(requires human-reviewed calibration data)"
+        )
         print("-" * 96)
 
 
