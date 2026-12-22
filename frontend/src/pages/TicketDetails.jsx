@@ -898,7 +898,7 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
             ))}
           </div>
         ) : (
-          <p>No similar knowledge base issues found.</p>
+          <p>No sufficiently relevant resolution guidance was found. Please investigate the issue manually rather than relying on an unrelated recommendation.</p>
         )}
       </section>
       </>}
