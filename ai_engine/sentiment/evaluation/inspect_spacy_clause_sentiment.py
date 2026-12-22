@@ -6,9 +6,10 @@ metrics are calculated. spaCy identifies grammatical clauses; Horizon predicts
 sentiment for the complete ticket and each extracted clause.
 
 The overall ticket label remains Horizon's prediction for the complete text.
-Mixed sentiment is identified only when extracted clauses include both
-Positive and Negative predictions. Review is recommended for mixed tickets,
-clause/overall disagreement, or failed clause extraction.
+A potential mixed-sentiment candidate is identified only when extracted clauses
+include both Positive and Negative predictions. This is a model-generated
+candidate, not a human-confirmed result. Review is recommended for mixed
+candidates, clause/overall disagreement, or failed clause extraction.
 
 No confidence threshold is applied until it has been calibrated against
 human-reviewed data.
@@ -204,11 +205,11 @@ def aggregate_ticket_sentiment(ticket_text: str, clauses: list[dict]) -> dict:
     clause_labels = {item["sentiment"] for item in clause_results}
     has_positive = "Positive" in clause_labels
     has_negative = "Negative" in clause_labels
-    is_mixed = has_positive and has_negative
+    mixed_candidate = has_positive and has_negative
 
     review_reasons = []
-    if is_mixed:
-        review_reasons.append("conflicting_positive_and_negative_clauses")
+    if mixed_candidate:
+        review_reasons.append("potential_mixed_sentiment_requires_confirmation")
 
     differing_clauses = [
         item for item in clause_results
@@ -224,7 +225,8 @@ def aggregate_ticket_sentiment(ticket_text: str, clauses: list[dict]) -> dict:
         "overall_sentiment": overall_label,
         "overall_score": overall_result["score"],
         "model": overall_result.get("model"),
-        "is_mixed_sentiment": is_mixed,
+        "potential_mixed_sentiment": mixed_candidate,
+        "mixed_sentiment_status": "pending_human_review" if mixed_candidate else "not_detected",
         "needs_human_review": bool(review_reasons),
         "review_reasons": review_reasons,
         "clause_sentiments": clause_results,
@@ -253,7 +255,8 @@ def main() -> None:
             f"Overall: {result['overall_sentiment']} "
             f"(score={result['overall_score']:.4f})"
         )
-        print(f"Mixed sentiment: {result['is_mixed_sentiment']}")
+        print(f"Potential mixed-sentiment candidate: {result['potential_mixed_sentiment']}")
+        print(f"Mixed-sentiment status: {result['mixed_sentiment_status']}")
         print(f"Needs human review: {result['needs_human_review']}")
         print(f"Review reasons: {result['review_reasons'] or 'None'}")
         print("Clause predictions:")
