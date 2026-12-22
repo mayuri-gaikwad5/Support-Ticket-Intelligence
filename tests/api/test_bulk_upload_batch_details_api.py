@@ -66,6 +66,8 @@ def test_batch_details_success(monkeypatch):
     assert response.json()["batch"] == mock_batch
     assert response.json()["tickets"] == mock_tickets
     assert cursor.execute.call_count == 2
+    assert cursor.execute.call_args_list[0].args[1] == ("BATCH-001", "supervisor", 1, 1)
+    assert cursor.execute.call_args_list[1].args[1] == ("BATCH-001", "supervisor", 1)
 
 
 def test_batch_details_returns_404_when_not_found(monkeypatch):
