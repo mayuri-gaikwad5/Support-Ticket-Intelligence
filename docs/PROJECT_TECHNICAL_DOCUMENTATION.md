@@ -541,7 +541,79 @@ The evaluation script and retry script are `ai_engine/classification/evaluation/
 
 The 120-ticket dataset is synthetic and balanced, with only 15 examples per category. These results demonstrate performance on this evaluation set, not guaranteed performance on real customer traffic. The category-identification measure includes secondary-category matches and must be reported separately from primary-category accuracy. Gemini's external API can experience temporary availability failures; retrying recovered all five failures in this run, but this does not guarantee future availability.
 
-### 11.4 Evaluation gaps and recommended metrics
+### 11.4 Curated priority signal and end-to-end evaluation
+
+**Evaluation dataset:** `data/evaluation/priority_results/curated_priority_evaluation_final.csv`  
+**Prediction file:** `data/evaluation/priority_results/final_gemini_signal_predictions.csv`  
+**Signal metrics:** `data/evaluation/priority_results/final_priority_signal_metrics.csv`  
+**Sample size:** 25 manually curated synthetic ticket scenarios, with five expected examples for each final priority (Critical, High, Medium, Low, and Review).
+
+The final annotations were reviewed and corrected for evidence that was not explicitly stated in ticket descriptions. The final review applied nine signal-label corrections across the dataset; no expected priority labels were changed. The earlier source and audited annotation files were retained separately. The labels were prepared with AI assistance and have not been independently validated by support-domain experts. They are therefore an evaluation reference set, not independent ground truth.
+
+#### Gemini signal extraction
+
+The evaluation called the same production signal-extraction function used by the application. The production prompt and priority engine were not modified for this evaluation. All 25 model calls completed successfully in the final run.
+
+| Signal | Correct fields | Accuracy | Macro precision | Macro recall | Macro F1 |
+|---|---:|---:|---:|---:|---:|
+| Security | 17 / 25 | 68.00% | 0.7500 | 0.6630 | 0.6974 |
+| Scope | 24 / 25 | 96.00% | 0.9792 | 0.9643 | 0.9699 |
+| Severity | 23 / 25 | 92.00% | 0.8750 | 0.9416 | 0.8855 |
+| Business impact | 16 / 25 | 64.00% | 0.7463 | 0.6324 | 0.5956 |
+| Workaround | 25 / 25 | 100.00% | 1.0000 | 1.0000 | 1.0000 |
+
+Across all five signals, 105 of 125 individual fields agreed with the expected annotations (84.00%). All five signals matched exactly for 11 of 25 tickets (44.00%). Average extraction latency was 4.453 seconds per ticket. There were zero failed or pending extractions in the final run.
+
+These are field-level and exact-record agreement measures against the curated AI-assisted annotations. The 84.00% figure is **not** an independently measured real-world model accuracy.
+
+The main observed disagreements were:
+- **Security:** the model sometimes returned `No` where the expected annotation was `Unknown`. An absence of security evidence in a ticket does not establish that the issue is unrelated to security.
+- **Business impact:** the model sometimes interpreted an `Important` impact as `Critical`, and sometimes returned `Unknown` instead of `Non-critical` or `None`.
+- **Severity:** two records differed, including one `Total outage` annotated as `Degraded` and one unclear complaint for which the model returned `Degraded`.
+- Scope and workaround had the strongest agreement in this sample.
+
+#### Deterministic rule validation
+
+The separate rule-validation script, `ai_engine/priority/evaluation/validate_curated_priority_dataset.py`, supplied the expected signal values to the deterministic priority engine. It reported 25 correct outcomes out of 25 (100.00%), with five examples in each priority class.
+
+This validates that the implemented rules produce the expected result for these curated signal combinations. It does not validate Gemini's ability to extract those signals, nor does it establish real-world priority accuracy.
+
+#### End-to-end priority outcomes using Gemini-extracted signals
+
+For a second evaluation, the actual predicted signal values from the final Gemini prediction CSV were passed through the current deterministic priority rules, using the ticket category where the rule engine requires it. The resulting priority was compared with the expected priority label.
+
+| Expected priority | Correct outcomes | Agreement |
+|---|---:|---:|
+| Critical | 5 / 5 | 100.00% |
+| High | 1 / 5 | 20.00% |
+| Medium | 5 / 5 | 100.00% |
+| Low | 5 / 5 | 100.00% |
+| Review | 4 / 5 | 80.00% |
+| **Overall** | **20 / 25** | **80.00%** |
+
+The resulting confusion matrix uses the class order Low, Medium, High, Critical, Review. Rows are expected outcomes and columns are outcomes produced using Gemini-extracted signals.
+
+```text
+             Predicted
+Expected       Low  Medium  High  Critical  Review
+Low              5       0     0         0       0
+Medium           0       5     0         0       0
+High             0       0     1         4       0
+Critical         0       0     0         5       0
+Review           0       1     0         0       4
+```
+
+Four High-priority scenarios were assigned Critical because Gemini extracted `Critical` business impact where the curated expected signal was `Important`. One Review scenario was assigned Medium because an unclear complaint was extracted as a `Degraded` functional failure. The deterministic engine applied its configured rules to those extracted values; these five differences arose before or at the signal interpretation stage, rather than from a mismatch in the rule-validation test.
+
+#### Interpretation and limitations
+
+The results separate two stages: the rule engine matched all 25 curated expected signal combinations, while the complete Gemini-signal-to-priority path matched 20 of 25 expected priority labels. This indicates that signal extraction, particularly business-impact interpretation, is the main source of disagreement in this sample.
+
+The 25 scenarios are small, curated, synthetic, and AI-assisted. The results are useful for checking implementation behavior and identifying error patterns, but they are not statistically representative of live support traffic and are not independent expert-labelled ground truth. Independent annotation by qualified support-domain reviewers would be needed for a stronger real-world accuracy claim.
+
+No prompt or priority-engine code change was made as a result of this evaluation. The existing implementation was retained; the observed disagreements are documented as evaluation findings rather than used to tune the prompt or alter expected labels.
+
+### 11.5 Evaluation gaps and recommended metrics
 
 The classification benchmark above is now available, but the other components still require separate, reproducible labelled evaluations. In particular, the priority label consistency check is not a measurement of Gemini's signal-extraction accuracy, and historical retrieval experiments are not measurements of the current Knowledge Base pipeline.
 
