@@ -163,7 +163,7 @@ def test_classification_confirmation_handles_database_error(monkeypatch):
         side_effect=Exception("Database connection failed"),
     )
 
-    category = next(iter(tickets.ALLOWED_CATEGORIES))
+    category = "Account / Authentication"
 
     response = client.post(
         "/api/tickets/TKT-TEST123/confirm-classification",
