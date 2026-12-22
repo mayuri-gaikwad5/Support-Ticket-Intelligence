@@ -40,9 +40,7 @@ def test_batch_listing_success(monkeypatch):
         monkeypatch,
         fetchall_result=batches,
     )
-    cursor.fetchone.side_effect = [
-        {"total": 2},
-    ]
+    cursor.fetchone.side_effect = [{"total": 2}]
 
     response = client.get("/api/tickets/batches")
 
@@ -51,6 +49,13 @@ def test_batch_listing_success(monkeypatch):
     assert response.json()["total"] == 2
     assert response.json()["batches"] == batches
     assert cursor.execute.call_count == 2
+
+    assert cursor.execute.call_args_list[0].args[1] == (
+        "supervisor", 1, 1, 20, 0
+    )
+    assert cursor.execute.call_args_list[1].args[1] == (
+        "supervisor", 1, 1
+    )
 
 
 def test_batch_listing_accepts_pagination(monkeypatch):
@@ -67,18 +72,16 @@ def test_batch_listing_accepts_pagination(monkeypatch):
     assert cursor.execute.call_count == 2
 
     first_query_params = cursor.execute.call_args_list[0].args[1]
-    assert first_query_params == ("supervisor", 1, 10, 5)
+    assert first_query_params == ("supervisor", 1, 1, 10, 5)
 
 
 def test_batch_listing_rejects_invalid_limit():
     response = client.get("/api/tickets/batches?limit=0")
-
     assert response.status_code == 422
 
 
 def test_batch_listing_rejects_negative_offset():
     response = client.get("/api/tickets/batches?offset=-1")
-
     assert response.status_code == 422
 
 
