@@ -693,8 +693,8 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
           >
             <option value="">Select primary category</option>
             {categoryOptions.map((item) => (
-              <option key={item} value={item}>
-                {item}
+              <option key={item.name} value={item.name}>
+                {item.name}
               </option>
             ))}
           </select>
@@ -706,14 +706,14 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
             {categoryOptions.filter(
               (item) => item.name !== confirmedCategory
             ).map((item) => (
-              <label key={item} className="review-checkbox">
+              <label key={item.name} className="review-checkbox">
                 <input
                   type="checkbox"
                   checked={secondaryCategories.includes(item.name)}
                   onChange={() => toggleSecondaryCategory(item.name)}
                   disabled={savingCategory}
                 />
-                <span>{item}</span>
+                <span>{item.name}</span>
               </label>
             ))}
           </div>
