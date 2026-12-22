@@ -8,6 +8,15 @@ from backend.app.api.routes import tickets
 
 client = TestClient(app)
 
+TEST_CATEGORIES = {
+    "Account / Authentication": "Account access and login problems.",
+    "General Inquiry": "Questions about existing software functionality.",
+}
+
+
+def mock_categories(monkeypatch):
+    monkeypatch.setattr(tickets, "get_categories", lambda: TEST_CATEGORIES)
+
 
 def setup_mock_database(monkeypatch, fetchone_results=None, side_effect=None):
     connection = MagicMock()
@@ -32,7 +41,8 @@ def setup_mock_database(monkeypatch, fetchone_results=None, side_effect=None):
 
 
 def test_classification_confirmation_success(monkeypatch):
-    primary = next(iter(tickets.ALLOWED_CATEGORIES))
+    mock_categories(monkeypatch)
+    primary = "Account / Authentication"
 
     mock_ticket = {
         "ticket_id": "TKT-TEST123",
@@ -74,7 +84,8 @@ def test_classification_confirmation_success(monkeypatch):
     assert cursor.execute.call_count == 3
 
 
-def test_classification_confirmation_rejects_invalid_primary_category():
+def test_classification_confirmation_rejects_invalid_primary_category(monkeypatch):
+    mock_categories(monkeypatch)
     response = client.post(
         "/api/tickets/TKT-TEST123/confirm-classification",
         json={
@@ -87,8 +98,9 @@ def test_classification_confirmation_rejects_invalid_primary_category():
     assert response.json()["detail"] == "Invalid primary category."
 
 
-def test_classification_confirmation_rejects_duplicate_secondary_categories():
-    category = next(iter(tickets.ALLOWED_CATEGORIES))
+def test_classification_confirmation_rejects_duplicate_secondary_categories(monkeypatch):
+    mock_categories(monkeypatch)
+    category = "Account / Authentication"
 
     response = client.post(
         "/api/tickets/TKT-TEST123/confirm-classification",
@@ -105,8 +117,9 @@ def test_classification_confirmation_rejects_duplicate_secondary_categories():
     assert response.json()["detail"] == "Duplicate secondary categories."
 
 
-def test_classification_confirmation_rejects_primary_as_secondary():
-    category = next(iter(tickets.ALLOWED_CATEGORIES))
+def test_classification_confirmation_rejects_primary_as_secondary(monkeypatch):
+    mock_categories(monkeypatch)
+    category = "Account / Authentication"
 
     response = client.post(
         "/api/tickets/TKT-TEST123/confirm-classification",
@@ -123,12 +136,13 @@ def test_classification_confirmation_rejects_primary_as_secondary():
 
 
 def test_classification_confirmation_returns_404_when_ticket_not_found(monkeypatch):
+    mock_categories(monkeypatch)
     setup_mock_database(
         monkeypatch,
         fetchone_results=[None],
     )
 
-    category = next(iter(tickets.ALLOWED_CATEGORIES))
+    category = "Account / Authentication"
 
     response = client.post(
         "/api/tickets/TKT-MISSING/confirm-classification",
@@ -143,6 +157,7 @@ def test_classification_confirmation_returns_404_when_ticket_not_found(monkeypat
 
 
 def test_classification_confirmation_handles_database_error(monkeypatch):
+    mock_categories(monkeypatch)
     setup_mock_database(
         monkeypatch,
         side_effect=Exception("Database connection failed"),
