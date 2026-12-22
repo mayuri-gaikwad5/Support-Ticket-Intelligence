@@ -16,8 +16,6 @@ Run:
 
 from __future__ import annotations
 
-import re
-
 import spacy
 from spacy.tokens import Doc, Token
 
@@ -42,7 +40,6 @@ SUBJECT_DEPENDENCIES = {
     "csubjpass",
     "expl",
 }
-NON_CONTENT_DEPENDENCIES = {"cc", "punct"}
 
 
 def load_parser():
@@ -93,22 +90,38 @@ def _tokens_for_clause(
     for nested_head in nested_heads:
         excluded_indices.update(token.i for token in nested_head.subtree)
 
+    # Keep conjunction and punctuation tokens. Their syntactic attachment
+    # determines which clause receives them; no word-specific rules are used.
     tokens = [
         token
         for token in clause_head.subtree
-        if token.i not in excluded_indices
-        and token.dep_ not in NON_CONTENT_DEPENDENCIES
-        and not token.is_space
+        if token.i not in excluded_indices and not token.is_space
     ]
 
     return sorted(tokens, key=lambda token: token.i)
 
 
 def _tokens_to_text(tokens: list[Token]) -> str:
-    # text_with_ws preserves the source punctuation and spacing. Collapsing
-    # whitespace repairs gaps left when another clause subtree is excluded.
-    raw_text = "".join(token.text_with_ws for token in tokens)
-    return re.sub(r"\s+", " ", raw_text).strip(" \t\r\n,;:")
+    """Rebuild text from original character offsets without losing spacing."""
+    if not tokens:
+        return ""
+
+    # A clause can become discontinuous after a nested clause is excluded.
+    # Preserve exact source text within each contiguous token run, then place
+    # a separator between runs so removed material cannot concatenate words.
+    runs: list[list[Token]] = []
+    for token in tokens:
+        if not runs or token.i != runs[-1][-1].i + 1:
+            runs.append([token])
+        else:
+            runs[-1].append(token)
+
+    doc = tokens[0].doc
+    segments = [
+        doc.text[run[0].idx : run[-1].idx + len(run[-1])]
+        for run in runs
+    ]
+    return " ".join(segment.strip() for segment in segments if segment.strip()).strip()
 
 
 def extract_clauses(doc: Doc) -> list[dict]:
