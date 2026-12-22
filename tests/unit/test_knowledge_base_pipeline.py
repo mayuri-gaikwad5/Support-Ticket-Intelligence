@@ -169,6 +169,26 @@ def test_returns_manual_review_below_threshold(monkeypatch):
 
     assert result["status"] == "manual_review"
     assert result["top_similarity_score"] == 0.65
+    assert result["results"] == []
+
+
+def test_filters_each_below_threshold_candidate(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[
+            {"issue_id": "KB-1", "similarity_score": 0.85},
+            {"issue_id": "KB-2", "similarity_score": 0.69},
+            {"issue_id": "KB-3", "similarity_score": 0.70},
+            {"issue_id": "KB-4", "similarity_score": 0.42},
+        ],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket(
+        "Application login failure"
+    )
+
+    assert result["status"] == "candidate_match"
+    assert [item["issue_id"] for item in result["results"]] == ["KB-1", "KB-3"]
 
 
 def test_returns_no_candidates_when_retrieval_is_empty(monkeypatch):
