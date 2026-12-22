@@ -182,8 +182,22 @@ def _normalize_label(value: str) -> str:
     return value.strip().capitalize()
 
 
+def aggregate_clause_sentiment(clause_labels: list[str], fallback_label: str) -> str:
+    """Return one label when clauses agree, otherwise return Mixed.
+
+    If clause extraction yields no predictions, preserve the whole-ticket
+    Horizon prediction as a safe fallback.
+    """
+    normalized_labels = {_normalize_label(label) for label in clause_labels}
+    if not normalized_labels:
+        return _normalize_label(fallback_label)
+    if len(normalized_labels) == 1:
+        return next(iter(normalized_labels))
+    return "Mixed"
+
+
 def aggregate_ticket_sentiment(ticket_text: str, clauses: list[dict]) -> dict:
-    """Keep the whole-ticket prediction and expose clause-level evidence."""
+    """Combine clause predictions into a final sentiment without human review."""
     overall_result = analyze_sentiment(ticket_text)
     clause_results = []
 
@@ -202,38 +216,20 @@ def aggregate_ticket_sentiment(ticket_text: str, clauses: list[dict]) -> dict:
         )
 
     overall_label = _normalize_label(overall_result["sentiment"])
-    clause_labels = {item["sentiment"] for item in clause_results}
-    has_positive = "Positive" in clause_labels
-    has_negative = "Negative" in clause_labels
-    mixed_candidate = has_positive and has_negative
-
-    review_reasons = []
-    if mixed_candidate:
-        review_reasons.append("potential_mixed_sentiment_requires_confirmation")
-
-    differing_clauses = [
-        item for item in clause_results
-        if item["sentiment"] != overall_label
-    ]
-    if differing_clauses:
-        review_reasons.append("clause_predictions_differ_from_overall_prediction")
-
-    if not clause_results:
-        review_reasons.append("no_clauses_extracted")
+    clause_labels = [item["sentiment"] for item in clause_results]
+    final_sentiment = aggregate_clause_sentiment(clause_labels, overall_label)
 
     return {
         "overall_sentiment": overall_label,
         "overall_score": overall_result["score"],
+        "final_sentiment": final_sentiment,
+        "is_mixed_sentiment": final_sentiment == "Mixed",
         "model": overall_result.get("model"),
-        "potential_mixed_sentiment": mixed_candidate,
-        "mixed_sentiment_status": "pending_human_review" if mixed_candidate else "not_detected",
-        "needs_human_review": bool(review_reasons),
-        "review_reasons": review_reasons,
         "clause_sentiments": clause_results,
-        "confidence_threshold_applied": False,
-        "confidence_threshold_note": (
-            "No threshold is applied; confidence thresholds require calibration "
-            "against human-reviewed IT tickets."
+        "aggregation_method": (
+            "Mixed when clause predictions contain more than one distinct label; "
+            "otherwise the shared clause label. Whole-ticket Horizon prediction "
+            "is used only when no clauses are extracted."
         ),
     }
 
@@ -242,6 +238,7 @@ def main() -> None:
     nlp = load_parser()
     print("HORIZON + SPACY MIXED-SENTIMENT AGGREGATION INSPECTION")
     print("Diagnostic only: production code and accuracy metrics are unchanged.")
+    print("Rule: same clause labels = that label; different clause labels = Mixed.")
     print(f"spaCy model: {SPACY_MODEL}")
     print("Sentiment model: Horizon only")
     print("=" * 96)
@@ -255,20 +252,16 @@ def main() -> None:
             f"Overall: {result['overall_sentiment']} "
             f"(score={result['overall_score']:.4f})"
         )
-        print(f"Potential mixed-sentiment candidate: {result['potential_mixed_sentiment']}")
-        print(f"Mixed-sentiment status: {result['mixed_sentiment_status']}")
-        print(f"Needs human review: {result['needs_human_review']}")
-        print(f"Review reasons: {result['review_reasons'] or 'None'}")
+        print(f"Final sentiment: {result['final_sentiment']}")
+        print(f"Mixed sentiment: {result['is_mixed_sentiment']}")
+        print(f"Aggregation method: {result['aggregation_method']}")
         print("Clause predictions:")
         for clause in result["clause_sentiments"]:
             print(
                 f"  {clause['clause_number']}. {clause['text']} -> "
                 f"{clause['sentiment']} (score={clause['score']:.4f})"
             )
-        print(
-            "Confidence threshold: not applied "
-            "(requires human-reviewed calibration data)"
-        )
+        print("Human review: not required by this aggregation rule.")
         print("-" * 96)
 
 
