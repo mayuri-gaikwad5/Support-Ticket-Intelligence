@@ -1,4 +1,3 @@
-
 import os
 
 from dotenv import load_dotenv
@@ -17,7 +16,7 @@ def summarize_ticket(
     secondary_categories=None,
     identified_issues=None,
 ):
-    """Generate a concise, evidence-based support ticket summary."""
+    """Generate a concise summary grounded in the original ticket."""
 
     if (
         not isinstance(ticket_description, str)
@@ -29,38 +28,54 @@ def summarize_ticket(
     identified_issues = identified_issues or []
 
     api_key = os.getenv("GEMINI_API_KEY")
-
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
 
     client = genai.Client(api_key=api_key)
 
     prompt = f"""
-You are an experienced IT support ticket analyst.
+You are an IT support ticket summarizer. Produce a faithful, concise
+summary of the ORIGINAL TICKET.
 
-Generate a concise and accurate summary of the support ticket.
+<original_ticket>
+{ticket_description.strip()}
+</original_ticket>
 
-ORIGINAL TICKET:
-{ticket_description}
+The following fields are auxiliary classification context only. They may
+be model-generated, incomplete, or incorrect. They are NOT evidence and
+must never add facts to the summary:
+- Primary category: {primary_category or "Not confirmed"}
+- Secondary categories: {secondary_categories}
+- Identified issues: {identified_issues}
 
-SUPPORTING CONTEXT:
-Primary category: {primary_category or "Not confirmed"}
-Secondary categories: {secondary_categories}
-Identified issues: {identified_issues}
+SUMMARY REQUIREMENTS:
 
-INSTRUCTIONS:
+Write 2–3 concise sentences. Consider these four aspects, but include
+only information explicitly stated in the original ticket:
 
-1. Summarize the main problem in 2–3 sentences.
-2. Preserve important technical details and reported symptoms.
-3. Include the user or business impact only when explicitly stated.
-4. Use the confirmed category as supporting context, not as a replacement
-   for the original ticket.
-5. Do not invent root causes, technical details, severity, or impact.
-6. Do not treat assumptions or AI predictions as established facts.
-7. If supporting context conflicts with the original ticket,
-   prioritize the original ticket.
-8. Use clear, professional language.
-9. Return only the summary, without headings or introductory phrases.
+1. Primary issue: what the user reports is wrong.
+2. Affected functionality or service: the named application, feature,
+   component, or service, if provided.
+3. Reported impact: the effect on the user or business, if described.
+4. Resolution-relevant details: supplied symptoms, error messages,
+   actions already tried, timing, or other technical context.
+
+GROUNDING RULES (MANDATORY):
+
+- Treat the original ticket as the sole factual source.
+- Do not infer or invent a root cause, diagnosis, severity, urgency,
+  business impact, affected users, technical detail, or attempted fix.
+- Do not convert a category or identified issue from auxiliary context
+  into a factual statement unless the original ticket independently says it.
+- Preserve the user's meaning, uncertainty, and important technical wording.
+  Do not exaggerate or make the issue sound more certain or severe.
+- If an aspect is not mentioned, omit it. Do not guess and do not fill gaps
+  with generic assumptions.
+- Do not add recommendations, troubleshooting steps, or a proposed solution.
+- If the original ticket is unclear, preserve that uncertainty rather than
+  resolving it through assumptions.
+
+Return only the summary. Do not add headings, labels, or introductory text.
 """
 
     response = client.models.generate_content(
@@ -71,10 +86,11 @@ INSTRUCTIONS:
         ),
     )
 
-    if not response.text or not response.text.strip():
+    summary = response.text.strip() if response.text else ""
+    if not summary:
         raise RuntimeError("Gemini returned an empty ticket summary.")
 
     return {
-        "summary": response.text.strip(),
+        "summary": summary,
         "model": MODEL_NAME,
     }
