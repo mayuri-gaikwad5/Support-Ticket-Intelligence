@@ -1,14 +1,9 @@
 """
 Inspect mixed sentiment using spaCy's pretrained dependency parser.
 
-This is a diagnostic experiment only. It does not alter production sentiment
-analysis or calculate accuracy. Sentence boundaries come from spaCy. Clause
-splitting uses dependency structure and explicit subjects rather than a list
-of conjunction words.
-
-Setup:
-    python -m pip install -r requirements.txt
-    python -m spacy download en_core_web_sm
+Diagnostic only: this does not alter production sentiment analysis or
+calculate accuracy. Sentence boundaries and clause boundaries are derived
+from spaCy's pretrained dependency parser; no conjunction word list is used.
 
 Run:
     python -m ai_engine.sentiment.evaluation.inspect_spacy_clause_sentiment
@@ -30,8 +25,6 @@ from ai_engine.sentiment.models.horizon_sentiment import (
 
 SPACY_MODEL = "en_core_web_sm"
 
-# These are syntactic dependency relations, not lexical conjunction lists.
-# A coordinated/adverbial clause is split only when it has its own subject.
 SPLITTABLE_DEPENDENCIES = {"conj", "advcl", "parataxis"}
 SUBJECT_DEPENDENCIES = {
     "nsubj",
@@ -55,7 +48,6 @@ def load_parser():
         raise RuntimeError(
             f"spaCy model '{SPACY_MODEL}' does not include a dependency parser."
         )
-
     return nlp
 
 
@@ -75,40 +67,70 @@ def _is_descendant_of(token: Token, ancestor: Token) -> bool:
     return token.i != ancestor.i and ancestor in token.ancestors
 
 
+def _coordination_marker_indices(
+    clause_head: Token,
+    ordered_heads: list[Token],
+) -> set[int]:
+    """Assign parser-identified coordinating markers to their conjunct clause."""
+    if clause_head.dep_ != "conj":
+        return set()
+
+    preceding_heads = [
+        head for head in ordered_heads
+        if head.i < clause_head.i and head.head.i == clause_head.head.i
+    ]
+    previous_head = max(preceding_heads, key=lambda head: head.i, default=None)
+    lower_bound = previous_head.i if previous_head is not None else clause_head.head.i
+
+    return {
+        token.i
+        for token in clause_head.doc
+        if token.dep_ == "cc"
+        and token.head.i == clause_head.head.i
+        and lower_bound < token.i < clause_head.i
+    }
+
+
 def _tokens_for_clause(
     clause_head: Token,
-    selected_clause_heads: list[Token],
+    ordered_heads: list[Token],
 ) -> list[Token]:
-    """Collect a clause while keeping nested complements with their parent."""
     nested_heads = [
-        candidate
-        for candidate in selected_clause_heads
+        candidate for candidate in ordered_heads
         if _is_descendant_of(candidate, clause_head)
     ]
 
-    excluded_indices = set()
+    excluded_indices = {
+        token.i
+        for nested_head in nested_heads
+        for token in nested_head.subtree
+    }
+
+    # Coordinating markers are reassigned by dependency attachment and token
+    # order, not by inspecting their spelling.
+    markers_for_children = set()
     for nested_head in nested_heads:
-        excluded_indices.update(token.i for token in nested_head.subtree)
+        markers_for_children.update(
+            _coordination_marker_indices(nested_head, ordered_heads)
+        )
+    excluded_indices.update(markers_for_children)
 
-    # Keep conjunction and punctuation tokens. Their syntactic attachment
-    # determines which clause receives them; no word-specific rules are used.
-    tokens = [
-        token
-        for token in clause_head.subtree
-        if token.i not in excluded_indices and not token.is_space
-    ]
+    selected_indices = {
+        token.i for token in clause_head.subtree
+        if token.i not in excluded_indices
+        and not token.is_space
+        and not token.is_punct
+    }
+    selected_indices.update(_coordination_marker_indices(clause_head, ordered_heads))
 
-    return sorted(tokens, key=lambda token: token.i)
+    return [clause_head.doc[index] for index in sorted(selected_indices)]
 
 
 def _tokens_to_text(tokens: list[Token]) -> str:
-    """Rebuild text from original character offsets without losing spacing."""
+    """Rebuild selected source spans without concatenating separated words."""
     if not tokens:
         return ""
 
-    # A clause can become discontinuous after a nested clause is excluded.
-    # Preserve exact source text within each contiguous token run, then place
-    # a separator between runs so removed material cannot concatenate words.
     runs: list[list[Token]] = []
     for token in tokens:
         if not runs or token.i != runs[-1][-1].i + 1:
@@ -121,7 +143,7 @@ def _tokens_to_text(tokens: list[Token]) -> str:
         doc.text[run[0].idx : run[-1].idx + len(run[-1])]
         for run in runs
     ]
-    return " ".join(segment.strip() for segment in segments if segment.strip()).strip()
+    return " ".join(segment.strip() for segment in segments if segment.strip())
 
 
 def extract_clauses(doc: Doc) -> list[dict]:
@@ -131,18 +153,17 @@ def extract_clauses(doc: Doc) -> list[dict]:
         root = sentence.root
         clause_heads = [root]
         clause_heads.extend(
-            token
-            for token in sentence
+            token for token in sentence
             if token.i != root.i and _is_independent_clause_candidate(token)
         )
-
-        unique_heads = {head.i: head for head in clause_heads}
-        ordered_heads = sorted(unique_heads.values(), key=lambda token: token.i)
+        ordered_heads = sorted(
+            {head.i: head for head in clause_heads}.values(),
+            key=lambda token: token.i,
+        )
 
         for head in ordered_heads:
             tokens = _tokens_for_clause(head, ordered_heads)
             clause_text = _tokens_to_text(tokens)
-
             if not clause_text or not any(token.is_alpha for token in tokens):
                 continue
 
@@ -159,7 +180,6 @@ def extract_clauses(doc: Doc) -> list[dict]:
 
 def print_model_results(model_name: str, analyzer, clauses: list[dict]) -> None:
     print(f"  {model_name}")
-
     for index, clause in enumerate(clauses, start=1):
         result = analyzer(clause["text"])
         print(
@@ -173,7 +193,6 @@ def print_model_results(model_name: str, analyzer, clauses: list[dict]) -> None:
 
 def main() -> None:
     nlp = load_parser()
-
     print("SPACY DEPENDENCY-BASED MIXED-SENTIMENT INSPECTION")
     print("Diagnostic only: no ground-truth metrics are calculated.")
     print(f"spaCy model: {SPACY_MODEL}")
@@ -182,7 +201,6 @@ def main() -> None:
     for ticket in MIXED_TICKETS:
         doc = nlp(ticket["text"])
         clauses = extract_clauses(doc)
-
         print(f"\nTicket {ticket['id']}: {ticket['text']}")
         print(f"Extracted clauses: {len(clauses)}")
 
