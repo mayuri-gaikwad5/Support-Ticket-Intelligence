@@ -21,8 +21,8 @@ BEGIN
             REFERENCES public.users(id)
             ON DELETE SET NULL;
     END IF;
-END
-$$;
+END;
+$;
 
 CREATE INDEX IF NOT EXISTS idx_upload_batches_uploaded_by
     ON public.upload_batches(uploaded_by);
