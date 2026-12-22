@@ -2,8 +2,9 @@
 Inspect mixed sentiment using spaCy's pretrained dependency parser.
 
 This is a diagnostic experiment only. It does not alter production sentiment
-analysis or calculate accuracy. Clause boundaries come from grammatical
-dependency labels, not a manually maintained conjunction list.
+analysis or calculate accuracy. Sentence boundaries come from spaCy. Clause
+splitting uses dependency structure and explicit subjects rather than a list
+of conjunction words.
 
 Setup:
     python -m pip install -r requirements.txt
@@ -15,8 +16,10 @@ Run:
 
 from __future__ import annotations
 
+import re
+
 import spacy
-from spacy.tokens import Doc, Span, Token
+from spacy.tokens import Doc, Token
 
 from ai_engine.sentiment.evaluation.inspect_mixed_sentiment import MIXED_TICKETS
 from ai_engine.sentiment.evaluation.cardiff_sentiment import (
@@ -29,20 +32,16 @@ from ai_engine.sentiment.models.horizon_sentiment import (
 
 SPACY_MODEL = "en_core_web_sm"
 
-# These are grammatical dependency relations, not lexical boundary words.
-# They identify clause heads in the parser's dependency tree.
-CLAUSE_DEPENDENCIES = {
-    "conj",
-    "advcl",
-    "ccomp",
-    "xcomp",
-    "acl",
-    "relcl",
-    "parataxis",
+# These are syntactic dependency relations, not lexical conjunction lists.
+# A coordinated/adverbial clause is split only when it has its own subject.
+SPLITTABLE_DEPENDENCIES = {"conj", "advcl", "parataxis"}
+SUBJECT_DEPENDENCIES = {
+    "nsubj",
+    "nsubjpass",
     "csubj",
     "csubjpass",
+    "expl",
 }
-
 NON_CONTENT_DEPENDENCIES = {"cc", "punct"}
 
 
@@ -63,10 +62,15 @@ def load_parser():
     return nlp
 
 
-def _is_clause_head(token: Token) -> bool:
+def _has_own_subject(clause_head: Token) -> bool:
+    return any(child.dep_ in SUBJECT_DEPENDENCIES for child in clause_head.children)
+
+
+def _is_independent_clause_candidate(token: Token) -> bool:
     return (
-        token.dep_ in CLAUSE_DEPENDENCIES
+        token.dep_ in SPLITTABLE_DEPENDENCIES
         and token.pos_ in {"VERB", "AUX"}
+        and _has_own_subject(token)
     )
 
 
@@ -74,14 +78,14 @@ def _is_descendant_of(token: Token, ancestor: Token) -> bool:
     return token.i != ancestor.i and ancestor in token.ancestors
 
 
-def _clause_tokens(
+def _tokens_for_clause(
     clause_head: Token,
-    all_clause_heads: list[Token],
+    selected_clause_heads: list[Token],
 ) -> list[Token]:
-    """Return this clause's tokens, excluding nested clause subtrees."""
+    """Collect a clause while keeping nested complements with their parent."""
     nested_heads = [
         candidate
-        for candidate in all_clause_heads
+        for candidate in selected_clause_heads
         if _is_descendant_of(candidate, clause_head)
     ]
 
@@ -97,29 +101,14 @@ def _clause_tokens(
         and not token.is_space
     ]
 
-    # A parser may attach a shared subject to the parent clause rather than
-    # repeating it under a coordinated clause. We intentionally do not invent
-    # or copy missing words; the original ticket remains available as context.
     return sorted(tokens, key=lambda token: token.i)
 
 
 def _tokens_to_text(tokens: list[Token]) -> str:
-    if not tokens:
-        return ""
-
-    words = []
-    previous = None
-
-    for token in tokens:
-        if previous is not None and token.i == previous.i + 1:
-            words.append(token.text_with_ws)
-        else:
-            if words:
-                words[-1] = words[-1].rstrip()
-            words.append(token.text_with_ws)
-        previous = token
-
-    return "".join(words).strip()
+    # text_with_ws preserves the source punctuation and spacing. Collapsing
+    # whitespace repairs gaps left when another clause subtree is excluded.
+    raw_text = "".join(token.text_with_ws for token in tokens)
+    return re.sub(r"\s+", " ", raw_text).strip(" \t\r\n,;:")
 
 
 def extract_clauses(doc: Doc) -> list[dict]:
@@ -131,18 +120,16 @@ def extract_clauses(doc: Doc) -> list[dict]:
         clause_heads.extend(
             token
             for token in sentence
-            if token.i != root.i and _is_clause_head(token)
+            if token.i != root.i and _is_independent_clause_candidate(token)
         )
 
-        # Keep deterministic token order and remove duplicate token indices.
         unique_heads = {head.i: head for head in clause_heads}
         ordered_heads = sorted(unique_heads.values(), key=lambda token: token.i)
 
         for head in ordered_heads:
-            tokens = _clause_tokens(head, ordered_heads)
+            tokens = _tokens_for_clause(head, ordered_heads)
             clause_text = _tokens_to_text(tokens)
 
-            # Avoid returning punctuation-only or very short parser fragments.
             if not clause_text or not any(token.is_alpha for token in tokens):
                 continue
 
