@@ -2,16 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { apiPatch, apiPost, apiGet } from "../services/api";
 
-const CATEGORIES = [
-  "Technical Issue",
-  "Payment / Billing",
-  "Account / Authentication",
-  "Application Performance",
-  "Data / Reporting Issue",
-  "General Inquiry",
-  "Feature Request",
-  "Other",
-];
+
 
 const SIGNAL_OPTIONS = {
   security: ["Yes", "Suspected", "No", "Unknown"],
@@ -40,6 +31,7 @@ function asArray(value) {
 
 export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = "supervisor" }) {
   const [status, setStatus] = useState(ticket?.ticket_status || "Open");
+  const [categoryOptions, setCategoryOptions] = useState([]);
   const [resolutionDecisions, setResolutionDecisions] = useState({});
 
   const [confirmedCategory, setConfirmedCategory] = useState(
@@ -143,6 +135,22 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
     setMessage("");
     setError("");
   }, [ticket]);
+
+  useEffect(() => {
+    let active = true;
+    if (role !== "client") {
+      apiGet("/classification-categories")
+        .then((response) => {
+          if (active) setCategoryOptions(response.categories || []);
+        })
+        .catch((err) => {
+          if (active) setError(err.message || "Could not load classification categories.");
+        });
+    } else {
+      setCategoryOptions([]);
+    }
+    return () => { active = false; };
+  }, [role]);
 
   useEffect(() => {
     if (!ticket?.ticket_id) {
@@ -684,7 +692,7 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
             disabled={savingCategory}
           >
             <option value="">Select primary category</option>
-            {CATEGORIES.map((item) => (
+            {categoryOptions.map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
@@ -695,14 +703,14 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
         <div className="review-field">
           <strong>Secondary categories</strong>
           <div className="review-checkbox-list">
-            {CATEGORIES.filter(
-              (item) => item !== confirmedCategory
+            {categoryOptions.filter(
+              (item) => item.name !== confirmedCategory
             ).map((item) => (
               <label key={item} className="review-checkbox">
                 <input
                   type="checkbox"
-                  checked={secondaryCategories.includes(item)}
-                  onChange={() => toggleSecondaryCategory(item)}
+                  checked={secondaryCategories.includes(item.name)}
+                  onChange={() => toggleSecondaryCategory(item.name)}
                   disabled={savingCategory}
                 />
                 <span>{item}</span>
