@@ -804,14 +804,14 @@ select {
 }
 
 .category-accordion-item summary::after {
-  content: "+";
+  content: "View description  ▾";
   position: absolute;
-  right: 15px;
+  right: 14px;
   top: 50%;
   transform: translateY(-50%);
   color: #496be0;
-  font-size: 19px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .category-accordion-item[open] summary {
@@ -820,7 +820,7 @@ select {
 }
 
 .category-accordion-item[open] summary::after {
-  content: "−";
+  content: "Hide description  ▴";
 }
 
 .category-accordion-item p {
