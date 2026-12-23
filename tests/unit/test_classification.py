@@ -177,7 +177,8 @@ def test_gemini_rejects_duplicate_secondary_categories(monkeypatch):
     response = valid_signals_response()
     response["secondary_categories"] = [
         "New Dynamic Category",
-        "Technical Issue",
+        "Account / Authentication",
+        "New Dynamic Category",
     ]
 
     with pytest.raises(ValueError, match="Duplicate secondary categories"):
