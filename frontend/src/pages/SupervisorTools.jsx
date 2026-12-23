@@ -109,11 +109,14 @@ export default function SupervisorTools() {
           <button className="primary-button" disabled={categoryBusy}>{categoryBusy ? "Adding..." : "Add Category"}</button>
         </form>
         <h3>Active Categories ({categories.length})</h3>
-        {categories.map((category) => (
-          <div className="detail-row" key={category.name}>
-            <div><strong>{category.name}</strong><p>{category.description}</p></div>
-          </div>
-        ))}
+        <div className="category-accordion-list">
+          {categories.map((category) => (
+            <details className="category-accordion-item" key={category.name}>
+              <summary>{category.name}</summary>
+              <p>{category.description}</p>
+            </details>
+          ))}
+        </div>
       </section>
 
       <section className="content-panel human-review-panel">
