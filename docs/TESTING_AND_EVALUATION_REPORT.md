@@ -20,7 +20,7 @@ The report distinguishes model-quality evaluation from software/API tests. A pas
 
 ## 2. Test environment and method
 
-SupportIQ uses a FastAPI backend, Python AI modules, PostgreSQL with pgvector, Hugging Face Transformers, Sentence Transformers, and the Google Gen AI SDK. The frontend is React/Vite. Manual frontend/dashboard checks are recorded in Section 2.3 and are kept separate from AI/ML model-quality measurements.
+SupportIQ uses a FastAPI backend, Python AI modules, PostgreSQL with pgvector, Hugging Face Transformers, Sentence Transformers, and the Google Gen AI SDK. The frontend is React/Vite. UI/dashboard checks are outside the AI/ML evaluation scope of this report.
 
 The evaluation evidence consists of:
 - Saved synthetic ticket evaluation datasets and model prediction outputs.
@@ -55,23 +55,6 @@ The following table summarizes representative scenario groups from the component
 **Interpretation of status:** The tables report observed performance rather than a universal pass/fail certification. A component can complete its test execution while still failing a quality expectation, as seen in priority extraction, priority assignment, and summarization format compliance. The detailed sections provide the metrics, error analysis, and limitations.
 
 
-
-### 2.3 Manual frontend end-to-end verification
-
-The following dashboard and ticket-management workflows were manually exercised in the running SupportIQ application and confirmed by the tester on 23 December 2026. These manual UI checks are separate from AI/ML model-quality measurements and automated test-suite results.
-
-| Test area | Verification performed | Result |
-|---|---|---|
-| Dashboard metrics and charts | Dashboard loaded and displayed metrics and charts for the 16-ticket test dataset | **PASS** |
-| Status filters | All Statuses, Open, In Progress, and Resolved returned 16, 10, 5, and 1 tickets respectively | **PASS** |
-| Priority filters | All Priorities, Medium, and Needs Review were exercised; Medium returned 1 ticket and Needs Review returned 0. Tester confirmed expected filtering behavior | **PASS** |
-| Other dashboard filters | Remaining available dashboard filters were exercised by the tester | **PASS** |
-| Exact Ticket ID search | Searching by an exact ticket ID returned the corresponding ticket | **PASS** |
-| Combined filters | Status = Open and Priority = Medium together returned only tickets matching both conditions | **PASS** |
-| Ticket details | Ticket title, description, customer details, status, category/classification, priority, sentiment, and primary team were inspected and matched the selected test ticket | **PASS** |
-| Supervisor actions | Supervisor action workflow and controls were exercised and confirmed by the tester | **PASS** |
-
-**Manual UI verification summary:** All listed dashboard, filtering, search, combined-filter, ticket-detail, and supervisor-action checks were confirmed by the tester. This records the tested application state; it is not a claim of exhaustive browser, accessibility, or cross-device coverage.
 
 ## 3. Ticket category classification — BART and Gemini
 
