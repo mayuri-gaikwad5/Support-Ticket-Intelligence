@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { apiGet, apiPost } from "../services/api";
+import { apiGet, apiPatch, apiPost } from "../services/api";
 
 export default function SupervisorTools() {
   const [users, setUsers] = useState([]);
@@ -8,11 +8,14 @@ export default function SupervisorTools() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [reactivationPasswords, setReactivationPasswords] = useState({});
   const [categoryName, setCategoryName] = useState("");
   const [categoryDescription, setCategoryDescription] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState(false);
   const [categoryBusy, setCategoryBusy] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(null);
 
   const refresh = async () => {
     const [team, knowledge, categoryResponse] = await Promise.all([
@@ -44,6 +47,31 @@ export default function SupervisorTools() {
       setFeedback(err.message);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const updateSupportUser = async (member, isActive) => {
+    const newPassword = reactivationPasswords[member.id] || "";
+    if (isActive && newPassword.length < 8) {
+      setFeedback("Enter a new password with at least 8 characters to reactivate this account.");
+      return;
+    }
+    setAccountBusy(member.id);
+    setFeedback("");
+    try {
+      await apiPatch("/auth/support-users/" + member.id + "/status", {
+        is_active: isActive,
+        new_password: isActive ? newPassword : null,
+      });
+      setReactivationPasswords((current) => ({ ...current, [member.id]: "" }));
+      await refresh();
+      setFeedback(isActive
+        ? "Support Team account reactivated and password updated."
+        : "Support Team account deactivated.");
+    } catch (err) {
+      setFeedback(err.message);
+    } finally {
+      setAccountBusy(null);
     }
   };
 
@@ -92,11 +120,42 @@ export default function SupervisorTools() {
         <form onSubmit={createUser} className="review-field">
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required minLength={2} /></label>
           <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
-          <label>Temporary password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} /></label>
+          <label>Temporary password
+            <span className="password-input-wrap">
+              <input type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} />
+              <button type="button" className="password-visibility-button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? "Hide password" : "Show password"} title={showPassword ? "Hide password" : "Show password"}>{showPassword ? "◉" : "◎"}</button>
+            </span>
+          </label>
           <button className="primary-button" disabled={busy}>{busy ? "Creating..." : "Create Support Team Account"}</button>
         </form>
         <h3>Support Team Accounts</h3>
-        {users.map((member) => <div className="detail-row" key={member.id}><span>{member.name} · {member.email}</span><strong>{member.is_active ? "Active" : "Inactive"}</strong></div>)}
+        {users.map((member) => (
+          <div className="detail-row support-user-row" key={member.id}>
+            <div className="support-user-info">
+              <span>{member.name} · {member.email}</span>
+              <strong>{member.is_active ? "Active" : "Inactive"}</strong>
+            </div>
+            {member.is_active ? (
+              <button type="button" className="button button-reject" disabled={accountBusy === member.id} onClick={() => updateSupportUser(member, false)}>
+                {accountBusy === member.id ? "Updating..." : "Deactivate"}
+              </button>
+            ) : (
+              <div className="support-user-reactivate">
+                <input
+                  type="password"
+                  value={reactivationPasswords[member.id] || ""}
+                  onChange={(event) => setReactivationPasswords((current) => ({ ...current, [member.id]: event.target.value }))}
+                  placeholder="New password (8+ characters)"
+                  minLength={8}
+                  aria-label={"New password for " + member.name}
+                />
+                <button type="button" className="primary-button" disabled={accountBusy === member.id} onClick={() => updateSupportUser(member, true)}>
+                  {accountBusy === member.id ? "Updating..." : "Reactivate & set password"}
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
       </section>
 
       <section className="content-panel human-review-panel">
