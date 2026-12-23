@@ -830,3 +830,88 @@ select {
   font-size: 12px;
   line-height: 1.6;
 }
+
+
+/* Supervisor support-account controls */
+.password-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrap input {
+  width: 100%;
+  padding-right: 44px;
+}
+
+.password-visibility-button {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #667085;
+  font-size: 17px;
+}
+
+.password-visibility-button:hover {
+  background: #f2f4f7;
+}
+
+.support-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.support-user-info {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.support-user-info strong {
+  width: fit-content;
+  color: var(--success);
+  font-size: 11px;
+}
+
+.support-user-row:has(.support-user-reactivate) .support-user-info strong {
+  color: var(--danger);
+}
+
+.support-user-reactivate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.support-user-reactivate input {
+  min-width: 190px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #dce2ec;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+@media (max-width: 640px) {
+  .support-user-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .support-user-reactivate {
+    width: 100%;
+  }
+
+  .support-user-reactivate input {
+    width: 100%;
+  }
+}
