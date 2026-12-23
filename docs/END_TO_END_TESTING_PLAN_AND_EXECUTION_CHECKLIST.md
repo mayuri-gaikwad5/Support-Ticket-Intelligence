@@ -49,14 +49,14 @@ Do not mark a case PASS without recording the observed evidence.
 
 | ID | Check | Expected result | Status |
 |---|---|---|---|
-| PRE-01 | Confirm current branch | `feat/dynamic-classification-categories` | NOT RUN |
-| PRE-02 | Confirm working tree and preserve untracked evaluation artifacts | No unintended loss or overwrite | NOT RUN |
-| PRE-03 | Confirm Python virtual environment | Project `.venv` active | NOT RUN |
-| PRE-04 | Confirm backend dependencies | Installed without import errors | NOT RUN |
-| PRE-05 | Confirm frontend dependencies | Available; no missing package errors | NOT RUN |
-| PRE-06 | Confirm PostgreSQL connection | Intended local database is reachable | NOT RUN |
-| PRE-07 | Confirm backend health endpoint | Healthy response from local API | NOT RUN |
-| PRE-08 | Confirm frontend starts | Vite development server loads | NOT RUN |
+| PRE-01 | Confirm current branch | `feat/dynamic-classification-categories` | PASS |
+| PRE-02 | Confirm working tree and preserve untracked evaluation artifacts | No unintended loss or overwrite; five untracked evaluation CSVs preserved | PASS |
+| PRE-03 | Confirm Python virtual environment | Project `.venv` active | PASS |
+| PRE-04 | Confirm backend dependencies | Installed; backend started successfully | PASS |
+| PRE-05 | Confirm frontend dependencies | Available; `frontend/node_modules` present and npm version verified | PASS |
+| PRE-06 | Confirm PostgreSQL connection | Local `support_ticket_intelligence` database reachable in pgAdmin | PASS |
+| PRE-07 | Confirm backend health endpoint | Local API returned `{"status":"healthy"}` | PASS |
+| PRE-08 | Confirm frontend starts | Vite loaded at `http://localhost:5173/`; app opened without blank screen or red error | PASS |
 | PRE-09 | Confirm environment variables are configured | Required settings present; secret values not displayed | NOT RUN |
 | PRE-10 | Confirm AI provider availability | Gemini/model dependencies respond or limitations are recorded | NOT RUN |
 
