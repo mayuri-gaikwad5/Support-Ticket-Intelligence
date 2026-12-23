@@ -1,9 +1,11 @@
 """Shared authenticated test identity for API tests.
 
 Legacy endpoint tests use TestClient without bearer tokens. Override only the
-current-user dependency so those tests exercise their route/database behavior;
-the dedicated authentication tests can clear this override when testing JWTs.
+current-user dependency so those tests exercise their route/database behavior.
+The override is reinstalled before every test because some role-specific tests
+temporarily remove or replace it.
 """
+import pytest
 from fastapi import Request
 
 from backend.app.main import app
@@ -26,4 +28,7 @@ def test_authenticated_user(request: Request):
     }
 
 
-app.dependency_overrides[get_current_user] = test_authenticated_user
+@pytest.fixture(autouse=True)
+def install_authenticated_test_user():
+    """Restore the default authenticated identity before each API/unit test."""
+    app.dependency_overrides[get_current_user] = test_authenticated_user
