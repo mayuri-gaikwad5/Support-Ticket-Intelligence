@@ -127,7 +127,7 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-08 | Team recommendation | Valid structured output, invalid model output, provider failure | NOT RUN |
 | BE-09 | Similar-ticket retrieval | Ranking, threshold, source metadata, historical ticket fields | NOT RUN |
 | BE-10 | Resolution feedback | Focused API tests for accepted resolutions, accept/decline feedback, resolution workflow, and supervisor approval/rejection | PASS |
-| BE-11 | Summarization | Supported facts, uncertainty, empty/ambiguous input, API failure | NOT RUN |
+| BE-11 | Summarization | Supported facts, uncertainty, empty/ambiguous input, API failure | PASS |
 | BE-12 | Dashboard data | Pagination, filters, totals, role-scoped results | NOT RUN |
 | BE-13 | Bulk upload | Ownership, duplicate rows, invalid rows, empty batch, export | NOT RUN |
 | BE-14 | Error handling | Invalid IDs, malformed payloads, missing records, database/provider errors | NOT RUN |
@@ -410,6 +410,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | REG-10 | Review documentation and known limitations | Claims match actual evidence | NOT RUN |
 
 ## 12. Execution log
+| 2026-12-23 | BE-11 | `python -m pytest tests/api/test_summarization_api.py -v` | PASS | `5 passed in 0.13s`; summarization success, optional defaults, short-description validation, and ValueError/unexpected-error handling tests passed |
 
 Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
 
