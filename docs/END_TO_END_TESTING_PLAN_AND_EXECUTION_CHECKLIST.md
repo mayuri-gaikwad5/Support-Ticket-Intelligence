@@ -57,8 +57,8 @@ Do not mark a case PASS without recording the observed evidence.
 | PRE-06 | Confirm PostgreSQL connection | Local `support_ticket_intelligence` database reachable in pgAdmin | PASS |
 | PRE-07 | Confirm backend health endpoint | Local API returned `{"status":"healthy"}` | PASS |
 | PRE-08 | Confirm frontend starts | Vite loaded at `http://localhost:5173/`; app opened without blank screen or red error | PASS |
-| PRE-09 | Confirm environment variables are configured | Required settings present; secret values not displayed | NOT RUN |
-| PRE-10 | Confirm AI provider availability | Gemini/model dependencies respond or limitations are recorded | NOT RUN |
+| PRE-09 | Confirm environment variables are configured | Required settings present; secret values not displayed | PASS |
+| PRE-10 | Confirm AI provider availability | Gemini/model dependencies respond or limitations are recorded | PASS |
 
 Suggested commands (run from repository root):
 
@@ -117,8 +117,7 @@ pytest tests/api/test_bulk_upload_api.py tests/api/test_bulk_upload_batches_api.
 First inspect the current test tree and identify the exact test modules. Do not invent filenames or assume that every feature has a dedicated test file.
 
 | ID | Area | What to verify | Status |
-|---|---|---|---|
-| BE-02 | Full backend test suite | Run `pytest tests -v`; record total, failures, skips, duration | PASS |
+|---|---|---|---|| BE-02 | Full backend test suite | Run `pytest tests -v`; record total, failures, skips, duration | PASS |
 | BE-03 | Authentication / authorization | Focused auth API tests for registration, JSON login, Swagger OAuth2 token login, and invalid credentials | PASS |
 | BE-04 | Ticket submission and retrieval | Valid submission, list, detail, pagination, validation | PASS |
 | BE-05 | Dynamic classification | Category API, BART/Gemini output, confirmation persistence | NOT RUN |
@@ -237,8 +236,7 @@ The 0.70 similarity threshold must be tested according to its actual use. Simila
 | AI-SUM-01 | Submit clear single-issue ticket | Concise summary reflects original ticket | PASS |
 | AI-SUM-02 | Ticket omits root cause | Summary does not invent one | PASS |
 | AI-SUM-03 | Ticket includes multiple symptoms | Summary preserves important stated symptoms | PASS |
-| AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | NOT RUN |
-| AI-SUM-05 | Reopen ticket | Saved summary remains available | NOT RUN |
+| AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | NOT RUN || AI-SUM-05 | Reopen ticket | Saved summary remains available | NOT RUN |
 | AI-SUM-06 | Gemini unavailable or returns invalid output | Safe, visible error handling | NOT RUN |
 
 ## 7. Frontend functional and UI testing
@@ -357,8 +355,7 @@ These are the most important acceptance tests. Execute each journey from the bro
 1. Prepare a valid-format CSV whose rows all fail validation or are skipped.
 2. Upload it as a support user.
 3. Open batch history and batch details.
-4. Export the authorized batch.
-5. Confirm the batch remains visible to its uploader even though no submitted ticket was created.
+4. Export the authorized batch.5. Confirm the batch remains visible to its uploader even though no submitted ticket was created.
 6. Confirm export produces the intended header-only CSV where applicable.
 
 **Pass condition:** empty-result batches remain accessible to their owner and do not produce misleading 404 errors.
@@ -451,7 +448,9 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | AI-TEAM-07, INT-06 | Refresh VPN ticket `TKT-93E57FB408E54DA092523B565BFF1E4E` and inspect Team Recommendation Details | PASS | User confirmed `Infrastructure / DevOps` remained the primary team and its explanation was still visible after refresh. Combined with the previously inspected relevant recommendation output, this verifies saved team recommendation persistence for this ticket. Other ticket categories and provider-failure cases remain untested. |
 | 2026-12-23 | AI-PRI-08 | Supervisor priority confirmation on the same-day E2E ticket `TKT-2AF466818C3944E7AB5255FEDF0F98C9`; reopen ticket through `GET /api/tickets/{ticket_id}` and inspect priority fields | PASS | User confirmed this ticket was created and tested today. The reopened ticket remained Resolved with priority Medium; `priority_signals` retained the original extracted values while `confirmed_priority_signals` separately retained the supervisor-corrected values (severity changed from Total outage to Degraded). This verifies the confirmed-signal workflow and persistence without modifying the resolved ticket again. |
 
-| 2026-12-23 | FE-05, FE-08, FE-14, FE-15, FE-16; supervisor actions | Browser E2E: inspect dashboard metrics/charts; exercise status and priority filters and other available filters; search by exact Ticket ID; combine Status = Open with Priority = Medium; open ticket details and inspect ticket/AI fields; exercise supervisor actions | PASS | User confirmed all checks. Dashboard showed 16 tickets total: 10 Open, 5 In Progress, 1 Resolved. Status filters returned 16/10/5/1 respectively. Priority filters: Medium returned 1 and Needs Review returned 0; All Priorities restored the full 16-ticket set. Exact Ticket ID search returned the correct ticket. Combined Open + Medium filters returned only matching tickets. Ticket details for "Unable to Log In After Password Reset" showed matching customer, description, Open status, Account / Authentication category, Matched classification, Medium priority, Mixed sentiment, and Customer Support primary team. User confirmed supervisor actions were working. |\n\n## 13. Known evidence before this final test cycle
+| 2026-12-23 | FE-05, FE-08, FE-14, FE-15, FE-16; supervisor actions | Browser E2E: inspect dashboard metrics/charts; exercise status and priority filters and other available filters; search by exact Ticket ID; combine Status = Open with Priority = Medium; open ticket details and inspect ticket/AI fields; exercise supervisor actions | PASS | User confirmed all checks. Dashboard showed 16 tickets total: 10 Open, 5 In Progress, 1 Resolved. Status filters returned 16/10/5/1 respectively. Priority filters: Medium returned 1 and Needs Review returned 0; All Priorities restored the full 16-ticket set. Exact Ticket ID search returned the correct ticket. Combined Open + Medium filters returned only matching tickets. Ticket details for "Unable to Log In After Password Reset" showed matching customer, description, Open status, Account / Authentication category, Matched classification, Medium priority, Mixed sentiment, and Customer Support primary team. User confirmed supervisor actions were working. |\n\n| 2026-12-24 | PRE-09 | PowerShell read-only configuration check of required variables in process environment and project `.env`; output displayed only variable names and CONFIGURED/MISSING status | PASS | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `GEMINI_API_KEY`, and `JWT_SECRET_KEY` all reported CONFIGURED. No secret values were displayed or recorded. |
+| 2026-12-24 | PRE-10 | Authenticated PowerShell requests to `POST /api/analyze-priority` and `POST /api/analyze-sentiment` using non-persistent sample text | PASS | Gemini responded successfully and priority signal extraction completed. The local sentiment model responded with `Positive`, score `0.9953`. No tickets were created and no database records were modified. |
+## 13. Known evidence before this final test cycle
 
 The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
 
