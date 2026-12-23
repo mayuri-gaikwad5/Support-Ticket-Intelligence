@@ -131,6 +131,7 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-12 | Dashboard data | Pagination, filters, totals, role-scoped results | NOT RUN |
 | BE-13 | Bulk upload | Ownership, duplicate rows, invalid rows, empty batch, export | NOT RUN |
 | BE-14 | Error handling | Invalid IDs, malformed payloads, missing records, database/provider errors | NOT RUN |
+| BE-15 | Knowledge Base retrieval and pipeline | Retrieval ranking, category filters, approved-resolution corpus, top-k validation, and graceful continuation after model/provider errors | PASS |
 
 **Full-suite rule:** run the complete suite after focused issues are resolved. If it fails, capture the first failing test and full traceback; do not hide failures by rerunning only passing tests.
 
@@ -418,6 +419,7 @@ Append one entry after each testing session. Include date/time, case IDs, exact 
 | 2026-12-23 | BE-03 | `python -m pytest tests/api/test_auth_api.py -v` | PASS | `8 passed in 0.95s`; registration, JSON login, Swagger OAuth2 token login, invalid credentials, inactive account, and registration validation covered |
 | 2026-12-23 | DB-08, AI-CLS-01, INT-13 | Applied migration 008; verified category rows in PostgreSQL; authorized in Swagger and executed `GET /classification-categories` | PASS | All eight configured categories and descriptions returned successfully; Swagger OAuth2 token URL is `/api/auth/token` |
 | 2026-12-23 | BE-10 | Four resolution API test modules: accepted resolutions, resolution feedback, resolution workflow, supervisor approval | PASS | `20 passed in 0.37s`; automated coverage includes accept/decline feedback, workflow authorization, supervisor approval/rejection, and related failure cases |
+| 2026-12-23 | BE-15 | `python -m pytest tests/unit/test_knowledge_base_retriever.py tests/unit/test_knowledge_base_pipeline.py -v` | PASS | `31 passed in 0.16s`; retrieval and pipeline unit tests passed, including approved-resolution filtering and graceful handling of Gemini/team-recommendation failures |
 
 ## 13. Known evidence before this final test cycle
 
