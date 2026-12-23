@@ -270,6 +270,7 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 | FE-21 | Bulk upload | Export batch CSV | File downloads and contains expected rows/columns | NOT RUN |
 | FE-22 | Responsive layout | Test supported desktop widths | No clipped controls or overlapping content | NOT RUN |
 | FE-23 | Browser console | Navigate through key workflows | No uncaught errors or repeated failed requests | NOT RUN |
+| FE-24 | Supervisor Tools — support-team account lifecycle | Create a dedicated test account, sign in, deactivate, reactivate with a new password, and sign in with the new password | Account status and password changes work end to end | PASS |
 
 ## 8. API and integration testing
 
@@ -421,6 +422,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | BE-18; support-team account lifecycle and role authorization | `python -m pytest tests/api/test_auth_api.py tests/api/test_role_authorization_api.py -v` | PASS | `19 passed in 1.40s`; deactivation, reactivation with a new password, missing-password validation, unknown-account 404, and supervisor-only authorization passed. One Starlette deprecation warning was reported; no test failed. |
 | 2026-12-23 | BE-02, REG-01 | `python -m pytest tests -v` | PASS | `229 passed in 3.39s`; complete current backend API and unit test suite passed with zero failures. This is automated test evidence; live AI-provider behavior, frontend workflows, and browser end-to-end journeys remain separate checks. |
 | 2026-12-23 | REG-02 | `npm --prefix frontend run build` | PASS | User confirmed the frontend production build compiled successfully. The frontend package defines `dev`, `build`, and `preview` scripts only; no frontend test or lint script is configured in `frontend/package.json`. |
+| 2026-12-23 | FE-24 | Supervisor Tools account lifecycle: create `Support Agent Lifecycle Test`, sign in, deactivate, reactivate with a new password, then sign in using the new password | PASS | User confirmed each step in the running browser application. Existing Support Agent 1 account was left untouched. Login while the account was inactive was not tested. |
 
 | 2026-12-23 | FE-01 | Browser login using the existing supervisor, support-team, and two client accounts | PASS | User confirmed all four accounts successfully signed in and each opened the dashboard. This verifies successful authentication and initial dashboard access; role-specific navigation and permissions remain to be checked. |
 
