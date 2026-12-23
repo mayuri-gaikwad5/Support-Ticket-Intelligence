@@ -133,6 +133,7 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-14 | Error handling | Invalid IDs, malformed payloads, missing records, database/provider errors | NOT RUN |
 | BE-15 | Knowledge Base retrieval and pipeline | Retrieval ranking, category filters, approved-resolution corpus, top-k validation, and graceful continuation after model/provider errors | PASS |
 | BE-16 | Classification and category-management APIs | Classification endpoint validation/error handling; category listing/creation, role restrictions, duplicate handling, and service failure handling | PASS |
+| BE-17 | Ticket status and lifecycle API | Status updates, invalid status, missing ticket, database failure, supervisor-only resolution, and reopening behavior | PASS |
 
 **Full-suite rule:** run the complete suite after focused issues are resolved. If it fails, capture the first failing test and full traceback; do not hide failures by rerunning only passing tests.
 
@@ -415,6 +416,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | BE-11 | `python -m pytest tests/api/test_summarization_api.py -v` | PASS | `5 passed in 0.13s`; summarization success, optional defaults, short-description validation, and ValueError/unexpected-error handling tests passed |
 | 2026-12-23 | BE-04 | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py tests/api/test_ticket_details_api.py -v` (run as three focused commands) | PASS | 15 tests passed across the three user-reported runs: 11 submission/listing tests (`0.26s`) and 4 detail tests (`0.12s`). GitHub test inspection confirms default limit/offset, source filter, invalid limit, and negative offset coverage; detail tests cover success, 404, DB error, and client visibility.
 | 2026-12-23 | Ticket details API (additional BE-04 coverage) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, not-found 404, database-error handling, and client-role hiding of internal analysis passed. BE-04 remains NOT RUN pending remaining pagination verification |
+| 2026-12-23 | BE-17; additional BE-03, BE-05, and BE-07 route coverage; health endpoints | `python -m pytest tests/api/test_api_health.py tests/api/test_role_authorization_api.py tests/api/test_security_api.py tests/api/test_ticket_status_api.py tests/api/test_ticket_priority_confirmation_api.py tests/api/test_ticket_classification_confirmation_api.py -v` | PASS | `28 passed in 0.45s`; 2 health tests, 6 role-authorization tests, 4 JWT/security tests, 6 ticket-status/lifecycle tests, 4 ticket-priority-confirmation tests, and 6 ticket-classification-confirmation tests passed. Confirmation tests use automated test fixtures/mocks and do not establish live BART/Gemini model quality or full browser E2E behavior. |
 
 Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
 
@@ -429,6 +431,7 @@ Append one entry after each testing session. Include date/time, case IDs, exact 
 | 2026-12-23 | BE-16 | `python -m pytest tests/api/test_classification_api.py tests/api/test_classification_categories_api.py -v` | PASS | `14 passed in 0.29s`; classification endpoint and dynamic category API tests passed, including authorization, validation, duplicate category, and service-error cases |
 | 2026-12-23 | BE-06, BE-07 | `python -m pytest tests/api/test_priority_api.py tests/api/test_sentiment_api.py -v` | PASS | `10 passed in 0.47s`; priority analysis/confirmation and sentiment API success, validation, and error-handling tests passed |
 | 2026-12-23 | BE-04 (partial) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, 404, database error, and client data-visibility tests passed. Overall BE-04 remains NOT RUN pending pagination coverage |
+| 2026-12-23 | BE-17; BE-03/05/07 supplementary coverage; health | Six focused API test modules listed in the execution log above | PASS | `28 passed in 0.45s`; status lifecycle, role authorization, token validation, and both ticket confirmation endpoints passed. These are automated API tests, not live model or browser journey evidence. |
 
 ## 13. Known evidence before this final test cycle
 
