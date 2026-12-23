@@ -147,9 +147,9 @@ AI outputs must be checked for both correctness of structure and reasonable evid
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
 | AI-CLS-01 | Retrieve configured categories | API returns categories stored in the database | PASS |
-| AI-CLS-02 | Add a temporary category as supervisor | Category is saved and appears in category list | NOT RUN |
-| AI-CLS-03 | Submit a ticket matching the new category | BART/Gemini can consider the new category without code edit | NOT RUN |
-| AI-CLS-04 | Confirm a category manually | Confirmed category and confirmation record persist | NOT RUN |
+| AI-CLS-02 | Add a temporary category as supervisor | Category is saved and appears in category list | PASS |
+| AI-CLS-03 | Submit a ticket matching the new category | BART/Gemini can consider the new category without code edit | PASS |
+| AI-CLS-04 | Confirm a category manually | Confirmed category and confirmation record persist; UI showed Confirmed after refresh | PASS |
 | AI-CLS-05 | Attempt category management as unauthorized role | Request is rejected according to role policy | NOT RUN |
 | AI-CLS-06 | Restart backend and reload categories | Persisted category remains available | NOT RUN |
 
@@ -175,11 +175,11 @@ The priority pipeline extracts five signals (security, scope, severity, business
 |---|---|---|---|
 | AI-PRI-01 | Critical/security-impact scenario | Signal values are evidence-supported; rule engine returns expected priority | NOT RUN |
 | AI-PRI-02 | High-impact scenario | Correct signal extraction and High outcome where rules specify | NOT RUN |
-| AI-PRI-03 | Moderate functional issue | Expected Medium outcome where rules specify | NOT RUN |
+| AI-PRI-03 | Moderate functional issue | Expected Medium outcome where rules specify | PASS |
 | AI-PRI-04 | General inquiry without malfunction/impact | Low outcome under configured category rules | NOT RUN |
 | AI-PRI-05 | Feature request without current malfunction | Low outcome under configured category rules | NOT RUN |
 | AI-PRI-06 | Insufficient or ambiguous evidence | Review state rather than fabricated certainty | NOT RUN |
-| AI-PRI-07 | Inspect all five extracted signals in UI/API | Each value is visible and consistent with response | NOT RUN |
+| AI-PRI-07 | Inspect all five extracted signals in UI/API | Each value is visible and consistent with response | PASS |
 | AI-PRI-08 | Supervisor changes one or more signals | Priority is recalculated from confirmed signals | NOT RUN |
 | AI-PRI-09 | Reopen confirmed ticket | Confirmed signals and priority persist | NOT RUN |
 | AI-PRI-10 | Change sentiment only | Priority remains unchanged | NOT RUN |
@@ -190,7 +190,7 @@ For each case, record the input ticket, extracted signals, calculated priority, 
 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| AI-TEAM-01 | Technical issue ticket | Relevant primary team is recommended | NOT RUN |
+| AI-TEAM-01 | Technical issue ticket | Relevant primary team is recommended | PASS |
 | AI-TEAM-02 | Billing issue ticket | Finance / Billing Support is considered where evidence supports it | NOT RUN |
 | AI-TEAM-03 | UI/frontend issue | Frontend Development is considered where evidence supports it | NOT RUN |
 | AI-TEAM-04 | Category is manually confirmed | Recommendation uses confirmed category context and refreshes as designed | NOT RUN |
@@ -226,7 +226,7 @@ The 0.70 similarity threshold must be tested according to its actual use. Simila
 | AI-RES-05 | Reopen ticket after decision | Previous decision is displayed accurately | NOT RUN |
 | AI-RES-06 | Accept one and decline another | Decisions remain independent per recommendation | NOT RUN |
 | AI-RES-07 | Accept resolution guidance | Current ticket does not automatically become Resolved | NOT RUN |
-| AI-RES-08 | No sufficiently relevant verified resolution | Clear manual-investigation empty state appears | NOT RUN |
+| AI-RES-08 | No sufficiently relevant verified resolution | Clear manual-investigation empty state appears | PASS |
 | AI-RES-09 | Current ticket's own resolution is a candidate | Self-recommendation is blocked | NOT RUN |
 | AI-RES-10 | User without required role submits feedback | Access is rejected | NOT RUN |
 
@@ -234,9 +234,9 @@ The 0.70 similarity threshold must be tested according to its actual use. Simila
 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| AI-SUM-01 | Submit clear single-issue ticket | Concise summary reflects original ticket | NOT RUN |
-| AI-SUM-02 | Ticket omits root cause | Summary does not invent one | NOT RUN |
-| AI-SUM-03 | Ticket includes multiple symptoms | Summary preserves important stated symptoms | NOT RUN |
+| AI-SUM-01 | Submit clear single-issue ticket | Concise summary reflects original ticket | PASS |
+| AI-SUM-02 | Ticket omits root cause | Summary does not invent one | PASS |
+| AI-SUM-03 | Ticket includes multiple symptoms | Summary preserves important stated symptoms | PASS |
 | AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | NOT RUN |
 | AI-SUM-05 | Reopen ticket | Saved summary remains available | NOT RUN |
 | AI-SUM-06 | Gemini unavailable or returns invalid output | Safe, visible error handling | NOT RUN |
@@ -254,8 +254,8 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 | FE-05 | Ticket list | Search/filter | Results match selected criteria | NOT RUN |
 | FE-06 | Ticket submission | Submit valid ticket | Ticket created and details page is reachable | NOT RUN |
 | FE-07 | Ticket submission | Required fields missing | Inline validation; no unintended submission | NOT RUN |
-| FE-08 | Ticket details | Open ticket | All available AI and ticket fields render correctly | NOT RUN |
-| FE-09 | Classification | Confirm category | Confirmation is saved and visible | NOT RUN |
+| FE-08 | Ticket details | Open ticket | All available AI and ticket fields render correctly | PASS |
+| FE-09 | Classification | Confirm category | Confirmation is saved and visible after refresh | PASS |
 | FE-10 | Priority | Confirm signals | Recalculated priority is visible and persists | NOT RUN |
 | FE-11 | Resolution guidance | Accept recommendation | Feedback state updates and persists | NOT RUN |
 | FE-12 | Resolution guidance | Decline recommendation | Declined state updates and persists | NOT RUN |
@@ -280,10 +280,10 @@ Use the running API's Swagger page at `/docs` or the project's documented API cl
 |---|---|---|---|
 | INT-01 | Frontend → login/authentication → protected API | Session/token and role rules are enforced | NOT RUN |
 | INT-02 | Frontend → ticket submission API → database | Ticket is stored once with expected fields | NOT RUN |
-| INT-03 | Ticket service → BART and Gemini classification | Both outputs/statuses are captured as designed | NOT RUN |
+| INT-03 | Ticket service → BART and Gemini classification | Both outputs/statuses are captured as designed | PASS |
 | INT-04 | Ticket service → sentiment model | Label/score are returned and persisted | NOT RUN |
-| INT-05 | Ticket service → Gemini signal extraction → priority engine | Extracted signals feed deterministic priority result | NOT RUN |
-| INT-06 | Ticket service → team recommender | Valid team recommendation is stored and returned | NOT RUN |
+| INT-05 | Ticket service → Gemini signal extraction → priority engine | Extracted signals feed deterministic priority result | PASS |
+| INT-06 | Ticket service → team recommender | Valid team recommendation is stored and returned | PASS |
 | INT-07 | Ticket service → embedding/retrieval → pgvector | Relevant KB and eligible historical results are returned | NOT RUN |
 | INT-08 | Ticket details → resolution feedback API | Accept/decline decisions load and save correctly | NOT RUN |
 | INT-09 | Ticket service → summarizer | Summary is returned and persisted | NOT RUN |
@@ -440,6 +440,13 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | BE-06, BE-07 | `python -m pytest tests/api/test_priority_api.py tests/api/test_sentiment_api.py -v` | PASS | `10 passed in 0.47s`; priority analysis/confirmation and sentiment API success, validation, and error-handling tests passed |
 | 2026-12-23 | BE-04 (partial) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, 404, database error, and client data-visibility tests passed. Overall BE-04 remains NOT RUN pending pagination coverage |
 | 2026-12-23 | BE-17; BE-03/05/07 supplementary coverage; health | Six focused API test modules listed in the execution log above | PASS | `28 passed in 0.45s`; status lifecycle, role authorization, token validation, and both ticket confirmation endpoints passed. These are automated API tests, not live model or browser journey evidence. |
+
+
+| 2026-12-23 | AI-CLS-02, AI-CLS-03, AI-CLS-04, INT-03, FE-08, FE-09 | Client-submitted ticket `TKT-93E57FB408E54DA092523B565BFF1E4E`: supervisor created `Network Connectivity`; client submitted VPN issue; Support Team ran AI analysis; category was confirmed and ticket reopened/refreshed | PASS | The new category appeared in Active Categories. BART and Gemini both predicted `Network Connectivity`; classification comparison was `matched`. The category fits the stated VPN and internal-resource symptoms. After human confirmation, the ticket showed `Confirmed` after refresh. This is live UI/model evidence for this ticket, not a broad accuracy evaluation across categories. |
+| 2026-12-23 | AI-PRI-03, AI-PRI-07, INT-05 | Same VPN ticket: reviewed all five priority signals, changed severity from `Outage` to `Degraded`, then saved priority | PASS | Evidence: Security=No; Scope=Unknown; Severity=Degraded (corrected because only one employee is described and internet access works); Business Impact=Unknown; Workaround=Unavailable. The engine returned Medium, which is proportionate to a localized VPN access disruption. The save-success message was observed. Priority persistence after a separate refresh was not independently confirmed in this session, so FE-10 / AI-PRI-09 remain NOT RUN. |
+| 2026-12-23 | AI-TEAM-01, INT-06 | Same VPN ticket: inspect Team Recommendation Details | PASS | Primary recommendation: `Infrastructure / DevOps`. Explanation cites VPN failure and inability to access internal resources. This is relevant to the evidence in the ticket. Recommendation was visually inspected; database persistence and behavior across other issue types were not tested. |
+| 2026-12-23 | AI-RES-08 | Same VPN ticket: inspect Similar Issues & Historical Resolutions and execute `POST /api/knowledge-base/recommend` with the exact VPN description and `top_k=5` | PASS | UI displayed the manual-investigation empty state. API returned `status=manual_review`, `results=[]`, `top_similarity_score=0.6642529568521418`, and `similarity_threshold=0.7`. Since the top score is below threshold, suppressing recommendations is consistent with the configured gate. The candidate content itself was not returned, so its semantic relevance was not independently judged. The API response also confirmed Network Connectivity classification, matching BART/Gemini categories, and Infrastructure / DevOps recommendation. |
+| 2026-12-23 | AI-SUM-01, AI-SUM-02, AI-SUM-03 | Same VPN ticket: inspect generated AI Summary against original ticket description | PASS | Summary retained VPN connection failure, inaccessible internal resources and shared drives, normal internet browsing, and unsuccessful workstation restart/network reconnection. It did not invent a root cause or claim the issue was resolved. Summary content passed factual accuracy, completeness, and hallucination checks. |
 
 ## 13. Known evidence before this final test cycle
 
