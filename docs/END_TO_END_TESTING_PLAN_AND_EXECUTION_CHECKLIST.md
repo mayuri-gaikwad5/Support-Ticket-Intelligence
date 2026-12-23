@@ -120,7 +120,7 @@ First inspect the current test tree and identify the exact test modules. Do not 
 |---|---|---|---|
 | BE-02 | Full backend test suite | Run `pytest tests -v`; record total, failures, skips, duration | NOT RUN |
 | BE-03 | Authentication / authorization | Focused auth API tests for registration, JSON login, Swagger OAuth2 token login, and invalid credentials | PASS |
-| BE-04 | Ticket submission and retrieval | Valid submission, list, detail, pagination, validation | NOT RUN |
+| BE-04 | Ticket submission and retrieval | Valid submission, list, detail, pagination, validation | PASS |
 | BE-05 | Dynamic classification | Category API, BART/Gemini output, confirmation persistence | NOT RUN |
 | BE-06 | Sentiment | Positive, negative, neutral, mixed and malformed/empty input | PASS |
 | BE-07 | Priority | Signal extraction, deterministic mapping, review cases, confirmation | PASS |
@@ -413,6 +413,7 @@ Do not simulate provider outages against shared or production services. Use mock
 
 | 2026-12-23 | Ticket submission and listing API tests (partial BE-04 coverage) | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py -v` | PASS | `11 passed in 0.26s`; submission validation/auto-assignment and listing filters/pagination-parameter validation passed. Ticket-detail and remaining pagination behavior still need separate verification; BE-04 remains NOT RUN until full scope is covered |
 | 2026-12-23 | BE-11 | `python -m pytest tests/api/test_summarization_api.py -v` | PASS | `5 passed in 0.13s`; summarization success, optional defaults, short-description validation, and ValueError/unexpected-error handling tests passed |
+| 2026-12-23 | BE-04 | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py tests/api/test_ticket_details_api.py -v` (run as three focused commands) | PASS | 15 tests passed across the three user-reported runs: 11 submission/listing tests (`0.26s`) and 4 detail tests (`0.12s`). GitHub test inspection confirms default limit/offset, source filter, invalid limit, and negative offset coverage; detail tests cover success, 404, DB error, and client visibility.
 | 2026-12-23 | Ticket details API (additional BE-04 coverage) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, not-found 404, database-error handling, and client-role hiding of internal analysis passed. BE-04 remains NOT RUN pending remaining pagination verification |
 
 Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
