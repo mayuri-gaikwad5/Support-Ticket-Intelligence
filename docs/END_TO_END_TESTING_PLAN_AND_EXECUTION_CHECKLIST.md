@@ -410,6 +410,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | REG-10 | Review documentation and known limitations | Claims match actual evidence | NOT RUN |
 
 ## 12. Execution log
+| 2026-12-23 | Ticket submission and listing API tests (partial BE-04 coverage) | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py -v` | PASS | `11 passed in 0.26s`; submission validation/auto-assignment and listing filters/pagination-parameter validation passed. Ticket-detail and remaining pagination behavior still need separate verification; BE-04 remains NOT RUN until full scope is covered |
 | 2026-12-23 | BE-11 | `python -m pytest tests/api/test_summarization_api.py -v` | PASS | `5 passed in 0.13s`; summarization success, optional defaults, short-description validation, and ValueError/unexpected-error handling tests passed |
 
 Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
