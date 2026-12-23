@@ -72,6 +72,49 @@ def test_login_accepts_valid_credentials(monkeypatch):
     assert "password_hash" not in response.json()["user"]
 
 
+def test_oauth2_token_accepts_swagger_form_credentials(monkeypatch):
+    monkeypatch.setenv("JWT_SECRET_KEY", "test-secret-key-that-is-at-least-32-characters")
+    user = {
+        "id": 25,
+        "name": "Swagger Supervisor",
+        "email": "supervisor@example.com",
+        "password_hash": auth.hash_password("secure-pass-123"),
+        "role": "supervisor",
+        "is_active": True,
+    }
+    mock_auth_database(monkeypatch, user)
+
+    response = client.post(
+        "/api/auth/token",
+        data={"username": "SUPERVISOR@example.com", "password": "secure-pass-123"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["access_token"]
+    assert response.json()["token_type"] == "bearer"
+    assert "user" not in response.json()
+
+
+def test_oauth2_token_rejects_invalid_credentials(monkeypatch):
+    user = {
+        "id": 26,
+        "name": "Swagger Supervisor",
+        "email": "supervisor@example.com",
+        "password_hash": auth.hash_password("correct-password"),
+        "role": "supervisor",
+        "is_active": True,
+    }
+    mock_auth_database(monkeypatch, user)
+
+    response = client.post(
+        "/api/auth/token",
+        data={"username": "supervisor@example.com", "password": "wrong-password"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Incorrect email or password."
+
+
 def test_login_rejects_invalid_password(monkeypatch):
     user = {
         "id": 23,
