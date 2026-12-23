@@ -1,6 +1,7 @@
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field, field_validator
 from psycopg.errors import UniqueViolation
 from psycopg.rows import dict_row
@@ -27,7 +28,7 @@ class RegisterRequest(BaseModel):
     @classmethod
     def validate_email(cls, value: str) -> str:
         value = value.strip().lower()
-        if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", value):
+        if not re.fullmatch(r"[^\\s@]+@[^\\s@]+\\.[^\\s@]+", value):
             raise ValueError("Enter a valid email address.")
         return value
 
@@ -61,6 +62,33 @@ def _create_user(name: str, email: str, password: str, role: str) -> dict:
         )
 
 
+def _authenticate_user(email: str, password: str) -> dict:
+    with get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cursor:
+            cursor.execute(
+                """
+                SELECT id, name, email, password_hash, role, is_active
+                FROM users
+                WHERE LOWER(email) = LOWER(%s)
+                """,
+                (email.strip(),),
+            )
+            user = cursor.fetchone()
+
+    if (
+        not user
+        or not user["is_active"]
+        or not verify_password(password, user["password_hash"])
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return user
+
+
 @router.post("/auth/register", status_code=status.HTTP_201_CREATED)
 def register_client(request: RegisterRequest):
     user = _create_user(request.name, request.email, request.password, "client")
@@ -70,32 +98,24 @@ def register_client(request: RegisterRequest):
 
 @router.post("/auth/login")
 def login(request: LoginRequest):
-    with get_connection() as conn:
-        with conn.cursor(row_factory=dict_row) as cursor:
-            cursor.execute(
-                """
-                SELECT id, name, email, password_hash, role, is_active
-                FROM users
-                WHERE LOWER(email) = LOWER(%s)
-                """,
-                (request.email.strip(),),
-            )
-            user = cursor.fetchone()
-
-    if (
-        not user
-        or not user["is_active"]
-        or not verify_password(request.password, user["password_hash"])
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-
+    user = _authenticate_user(request.email, request.password)
     token = create_access_token(user["id"], user["role"])
     user.pop("password_hash", None)
     return {"success": True, "access_token": token, "token_type": "bearer", "user": user}
+
+
+@router.post("/auth/token")
+def issue_oauth2_token(
+    form_data: OAuth2PasswordRequestForm = Depends(),
+):
+    """Issue a bearer token using the OAuth2 form format expected by Swagger UI.
+
+    OAuth2 calls the account identifier 'username'; SupportIQ accounts use email,
+    so the submitted username is authenticated as an email address.
+    """
+    user = _authenticate_user(form_data.username, form_data.password)
+    token = create_access_token(user["id"], user["role"])
+    return {"access_token": token, "token_type": "bearer"}
 
 
 @router.get("/auth/me")
