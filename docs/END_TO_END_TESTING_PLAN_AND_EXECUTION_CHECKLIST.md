@@ -422,7 +422,7 @@ Do not simulate provider outages against shared or production services. Use mock
 
 | 2026-12-23 | FE-01 | Browser login using the existing supervisor, support-team, and two client accounts | PASS | User confirmed all four accounts successfully signed in and each opened the dashboard. This verifies successful authentication and initial dashboard access; role-specific navigation and permissions remain to be checked. |
 
-Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
+| 2026-12-23 | Client role navigation visibility | Browser screenshots from both client accounts | PASS | Both client accounts display Dashboard, My Tickets, and Submit Ticket only. Screenshot shows the client workspace and three-ticket My Support Requests table. GitHub `Sidebar.jsx` confirms these are the configured client navigation items. Supervisor/support-team navigation still requires browser verification. |\n\nAppend one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
 
 | Date/time | Case IDs | Command / workflow | Result | Evidence / notes |
 |---|---|---|---|---|
