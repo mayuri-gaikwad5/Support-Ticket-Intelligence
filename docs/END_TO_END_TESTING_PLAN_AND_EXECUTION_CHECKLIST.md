@@ -181,7 +181,7 @@ The priority pipeline extracts five signals (security, scope, severity, business
 | AI-PRI-06 | Insufficient or ambiguous evidence | Review state rather than fabricated certainty | NOT RUN |
 | AI-PRI-07 | Inspect all five extracted signals in UI/API | Each value is visible and consistent with response | PASS |
 | AI-PRI-08 | Supervisor changes one or more signals | Priority is recalculated from confirmed signals | NOT RUN |
-| AI-PRI-09 | Reopen confirmed ticket | Confirmed signals and priority persist | NOT RUN |
+| AI-PRI-09 | Reopen confirmed ticket | Confirmed signals and priority persist | PASS |
 | AI-PRI-10 | Change sentiment only | Priority remains unchanged | NOT RUN |
 
 For each case, record the input ticket, extracted signals, calculated priority, confirmation action (if any), and persisted result.
@@ -256,7 +256,7 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 | FE-07 | Ticket submission | Required fields missing | Inline validation; no unintended submission | NOT RUN |
 | FE-08 | Ticket details | Open ticket | All available AI and ticket fields render correctly | PASS |
 | FE-09 | Classification | Confirm category | Confirmation is saved and visible after refresh | PASS |
-| FE-10 | Priority | Confirm signals | Recalculated priority is visible and persists | NOT RUN |
+| FE-10 | Priority | Confirm signals | Recalculated priority is visible and persists | PASS |
 | FE-11 | Resolution guidance | Accept recommendation | Feedback state updates and persists | NOT RUN |
 | FE-12 | Resolution guidance | Decline recommendation | Declined state updates and persists | NOT RUN |
 | FE-13 | Ticket status | Change status | New status is displayed after refresh | NOT RUN |
@@ -447,6 +447,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | AI-TEAM-01 | Same VPN ticket: inspect Team Recommendation Details | PASS | Primary recommendation: `Infrastructure / DevOps`. Explanation cites VPN failure and inability to access internal resources. This is relevant to the evidence in the ticket. Recommendation was visually inspected; database persistence and behavior across other issue types were not tested. |
 | 2026-12-23 | AI-RES-08 | Same VPN ticket: inspect Similar Issues & Historical Resolutions and execute `POST /api/knowledge-base/recommend` with the exact VPN description and `top_k=5` | PASS | UI displayed the manual-investigation empty state. API returned `status=manual_review`, `results=[]`, `top_similarity_score=0.6642529568521418`, and `similarity_threshold=0.7`. Since the top score is below threshold, suppressing recommendations is consistent with the configured gate. The candidate content itself was not returned, so its semantic relevance was not independently judged. The API response also confirmed Network Connectivity classification, matching BART/Gemini categories, and Infrastructure / DevOps recommendation. |
 | 2026-12-23 | AI-SUM-01, AI-SUM-02, AI-SUM-03 | Same VPN ticket: inspect generated AI Summary against original ticket description | PASS | Summary retained VPN connection failure, inaccessible internal resources and shared drives, normal internet browsing, and unsuccessful workstation restart/network reconnection. It did not invent a root cause or claim the issue was resolved. Summary content passed factual accuracy, completeness, and hallucination checks. |
+| 2026-12-23 | FE-10, AI-PRI-09 | Reopen/refresh VPN ticket `TKT-93E57FB408E54DA092523B565BFF1E4E` after saving priority | PASS | User confirmed the ticket still showed Priority `Medium` and status `Assigned`; all five saved signals (Security=No, Scope=Unknown, Severity=Degraded, Business Impact=Unknown, Workaround=Unavailable) remained saved after refresh. This completes the priority persistence check for this ticket. |
 
 ## 13. Known evidence before this final test cycle
 
