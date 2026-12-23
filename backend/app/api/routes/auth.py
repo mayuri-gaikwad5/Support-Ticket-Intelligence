@@ -167,25 +167,19 @@ def update_support_user_status(
             detail="A new password is required when reactivating an account.",
         )
 
+    password_hash = hash_password(request.new_password) if request.new_password else None
+
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
                 UPDATE users
                 SET is_active = %s,
-                    password_hash = CASE
-                        WHEN %s IS NOT NULL THEN %s
-                        ELSE password_hash
-                    END
+                    password_hash = COALESCE(%s, password_hash)
                 WHERE id = %s AND role = 'support_team'
                 RETURNING id, name, email, role, is_active
                 """,
-                (
-                    request.is_active,
-                    hash_password(request.new_password) if request.new_password else None,
-                    hash_password(request.new_password) if request.new_password else None,
-                    user_id,
-                ),
+                (request.is_active, password_hash, user_id),
             )
             user = cursor.fetchone()
 
