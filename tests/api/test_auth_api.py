@@ -179,3 +179,73 @@ def test_registration_rejects_short_password():
     )
 
     assert response.status_code == 422
+
+
+
+def test_supervisor_can_deactivate_support_user(monkeypatch):
+    user = {
+        "id": 31,
+        "name": "Support Agent",
+        "email": "agent@example.com",
+        "role": "support_team",
+        "is_active": False,
+    }
+    cursor = mock_auth_database(monkeypatch, user)
+
+    response = client.patch(
+        "/api/auth/support-users/31/status",
+        json={"is_active": False},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["user"]["is_active"] is False
+    assert response.json()["message"] == "Support Team account deactivated."
+    assert cursor.execute.call_args.args[1] == (False, None, 31)
+
+
+def test_supervisor_can_reactivate_support_user_with_new_password(monkeypatch):
+    user = {
+        "id": 32,
+        "name": "Support Agent",
+        "email": "agent@example.com",
+        "role": "support_team",
+        "is_active": True,
+    }
+    cursor = mock_auth_database(monkeypatch, user)
+
+    response = client.patch(
+        "/api/auth/support-users/32/status",
+        json={"is_active": True, "new_password": "new-secure-pass"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["user"]["is_active"] is True
+    assert response.json()["message"] == "Support Team account reactivated and password updated."
+    params = cursor.execute.call_args.args[1]
+    assert params[0] is True
+    assert params[1] == params[2]
+    assert params[1] != "new-secure-pass"
+    assert auth.verify_password("new-secure-pass", params[1])
+    assert params[3] == 32
+
+
+def test_reactivation_requires_new_password():
+    response = client.patch(
+        "/api/auth/support-users/33/status",
+        json={"is_active": True},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "A new password is required when reactivating an account."
+
+
+def test_support_user_status_update_returns_404_for_unknown_account(monkeypatch):
+    mock_auth_database(monkeypatch, None)
+
+    response = client.patch(
+        "/api/auth/support-users/999/status",
+        json={"is_active": False},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Support Team account not found."
