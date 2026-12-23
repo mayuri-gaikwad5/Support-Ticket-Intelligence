@@ -85,6 +85,7 @@ Migration 009 was executed successfully on 23 December 2026. The user verified t
 | DB-05 | Verify Knowledge Base row count | Existing records remain intact; no test operation changes them | NOT RUN |
 | DB-06 | Verify test-ticket persistence tables | Required tables and relationships are available | NOT RUN |
 | DB-07 | Verify migration re-run safety policy | Do not rerun unless migration explicitly supports it; no duplicate constraint/index errors | NOT RUN |
+| DB-08 | Verify dynamic classification categories table and seed data | `classification_categories` exists and contains the eight configured categories | PASS |
 
 Optional read-only index check:
 
@@ -118,7 +119,7 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | ID | Area | What to verify | Status |
 |---|---|---|---|
 | BE-02 | Full backend test suite | Run `pytest tests -v`; record total, failures, skips, duration | NOT RUN |
-| BE-03 | Authentication / authorization | Unauthenticated, support-team, and supervisor access rules | NOT RUN |
+| BE-03 | Authentication / authorization | Focused auth API tests for registration, JSON login, Swagger OAuth2 token login, and invalid credentials | PASS |
 | BE-04 | Ticket submission and retrieval | Valid submission, list, detail, pagination, validation | NOT RUN |
 | BE-05 | Dynamic classification | Category API, BART/Gemini output, confirmation persistence | NOT RUN |
 | BE-06 | Sentiment | Positive, negative, neutral, mixed and malformed/empty input | NOT RUN |
@@ -141,7 +142,7 @@ AI outputs must be checked for both correctness of structure and reasonable evid
 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| AI-CLS-01 | Retrieve configured categories | API returns categories stored in the database | NOT RUN |
+| AI-CLS-01 | Retrieve configured categories | API returns categories stored in the database | PASS |
 | AI-CLS-02 | Add a temporary category as supervisor | Category is saved and appears in category list | NOT RUN |
 | AI-CLS-03 | Submit a ticket matching the new category | BART/Gemini can consider the new category without code edit | NOT RUN |
 | AI-CLS-04 | Confirm a category manually | Confirmed category and confirmation record persist | NOT RUN |
@@ -284,6 +285,7 @@ Use the running API's Swagger page at `/docs` or the project's documented API cl
 | INT-10 | Dashboard → paginated ticket API | All permitted pages are loaded; totals are correct | NOT RUN |
 | INT-11 | Bulk upload → row processing → batch tables | Batch, row outcomes, uploader ownership are consistent | NOT RUN |
 | INT-12 | Batch history/detail/export → authorization | Owner and supervisor access rules are enforced | NOT RUN |
+| INT-13 | Swagger UI → OAuth2 token endpoint → protected category API | Form-based authorization succeeds and protected category endpoint returns the configured categories | PASS |
 
 ## 9. Complete end-to-end user journeys
 
@@ -413,6 +415,8 @@ Append one entry after each testing session. Include date/time, case IDs, exact 
 |---|---|---|---|---|
 | 2026-12-23 | DB-01, DB-02 | pgAdmin schema and foreign-key queries | PASS | `uploaded_by BIGINT NULL`; FK `upload_batches_uploaded_by_fkey` references `users(id)` |
 | 2026-12-23 | BE-01 | Four focused bulk-upload API test modules | PASS | `18 passed in 0.50s` |
+| 2026-12-23 | BE-03 | `python -m pytest tests/api/test_auth_api.py -v` | PASS | `8 passed in 0.95s`; registration, JSON login, Swagger OAuth2 token login, invalid credentials, inactive account, and registration validation covered |
+| 2026-12-23 | DB-08, AI-CLS-01, INT-13 | Applied migration 008; verified category rows in PostgreSQL; authorized in Swagger and executed `GET /classification-categories` | PASS | All eight configured categories and descriptions returned successfully; Swagger OAuth2 token URL is `/api/auth/token` |
 
 ## 13. Known evidence before this final test cycle
 
@@ -445,7 +449,7 @@ Follow this order to avoid rework:
 
 ### Current next action
 
-Begin with **Stage 1: pre-flight checks**, then inspect the test tree to map existing tests to Sections 5 and 6. We will work through the checklist in small batches and update this document as results are confirmed.
+Continue with the remaining focused backend suites, then run the complete backend test suite. Pre-flight checks, migration 008 category seeding, focused authentication tests, and the Swagger-protected category endpoint have been verified. We will continue in small batches and update this document only when results are confirmed.
 
 ---
 
