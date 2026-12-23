@@ -1,0 +1,452 @@
+# SupportIQ — Complete Testing Plan and Execution Checklist
+
+**Created:** 23 December 2026  
+**Repository:** `mayuri-gaikwad5/Support-Ticket-Intelligence`  
+**Working branch:** `feat/dynamic-classification-categories`  
+**Purpose:** Master plan for final backend, frontend, database, AI/ML, integration, and end-to-end verification.
+
+---
+
+## 1. Testing approach
+
+Testing will be performed in controlled stages. We will execute the checklist in order, record actual results, investigate failures, make only necessary fixes, and rerun affected tests.
+
+A feature is **not** considered fully verified merely because its code exists, a unit test passes, or the frontend builds. We will distinguish:
+
+- **Implemented:** code/UI is present.
+- **Automated test passed:** the named automated test was run and passed.
+- **Build passed:** production compilation completed.
+- **Runtime verified:** behaviour was exercised against the running application and database.
+- **End-to-end verified:** the complete user journey across frontend, API, AI services, and persistence worked.
+- **Blocked / failed:** an issue prevents completion or needs investigation.
+
+### Execution status vocabulary
+
+Use only these values in the execution log:
+
+- `NOT RUN`
+- `PASS`
+- `FAIL`
+- `BLOCKED`
+- `NOT APPLICABLE`
+
+Do not mark a case PASS without recording the observed evidence.
+
+## 2. Safety and test-data rules
+
+1. Run tests only against the intended local development/test environment.
+2. Do not clear, truncate, reseed, or overwrite the Knowledge Base. The existing Knowledge Base contains approximately 864 records and must be preserved.
+3. Do not delete existing submitted tickets, evaluation datasets, model predictions, or evaluation outputs as part of this test plan.
+4. Do not run destructive SQL, database resets, or migration rollback commands during testing.
+5. Use clearly identifiable test tickets and test users. Record generated ticket IDs and batch IDs.
+6. Do not expose API keys, passwords, tokens, customer secrets, or private environment values in screenshots or logs.
+7. If a test requires changing a ticket status or submitting feedback, use a dedicated test ticket and record its original state.
+8. If external Gemini service availability, quota, or network conditions prevent a test, record it as BLOCKED with the reason. Do not report it as a product failure unless the application mishandles the failure.
+9. Preserve the five untracked evaluation files in the local repository. Do not run `git clean`, broad reset commands, or indiscriminate staging.
+10. Before changing code, reproduce the failure and inspect the relevant implementation and logs.
+
+## 3. Environment and pre-flight checks
+
+| ID | Check | Expected result | Status |
+|---|---|---|---|
+| PRE-01 | Confirm current branch | `feat/dynamic-classification-categories` | NOT RUN |
+| PRE-02 | Confirm working tree and preserve untracked evaluation artifacts | No unintended loss or overwrite | NOT RUN |
+| PRE-03 | Confirm Python virtual environment | Project `.venv` active | NOT RUN |
+| PRE-04 | Confirm backend dependencies | Installed without import errors | NOT RUN |
+| PRE-05 | Confirm frontend dependencies | Available; no missing package errors | NOT RUN |
+| PRE-06 | Confirm PostgreSQL connection | Intended local database is reachable | NOT RUN |
+| PRE-07 | Confirm backend health endpoint | Healthy response from local API | NOT RUN |
+| PRE-08 | Confirm frontend starts | Vite development server loads | NOT RUN |
+| PRE-09 | Confirm environment variables are configured | Required settings present; secret values not displayed | NOT RUN |
+| PRE-10 | Confirm AI provider availability | Gemini/model dependencies respond or limitations are recorded | NOT RUN |
+
+Suggested commands (run from repository root):
+
+```powershell
+git branch --show-current
+git status --short
+python --version
+python -m pytest --version
+npm --prefix frontend --version
+```
+
+Start backend and frontend in separate terminals using the project's documented commands. Do not assume ports or startup commands have changed; check the current project configuration if a command fails.
+
+## 4. Database and migration verification
+
+Migration 009 was executed successfully on 23 December 2026. The user verified that `upload_batches.uploaded_by` exists as nullable `BIGINT` and that `upload_batches_uploaded_by_fkey` references `users.id`.
+
+| ID | Check | Expected result | Status |
+|---|---|---|---|
+| DB-01 | Verify `upload_batches.uploaded_by` column | BIGINT, nullable | PASS |
+| DB-02 | Verify uploader foreign key | References `public.users(id)` | PASS |
+| DB-03 | Verify uploader index | Index exists on `uploaded_by` | NOT RUN |
+| DB-04 | Verify existing batch rows | Existing rows remain accessible; NULL uploader uses documented legacy access rule | NOT RUN |
+| DB-05 | Verify Knowledge Base row count | Existing records remain intact; no test operation changes them | NOT RUN |
+| DB-06 | Verify test-ticket persistence tables | Required tables and relationships are available | NOT RUN |
+| DB-07 | Verify migration re-run safety policy | Do not rerun unless migration explicitly supports it; no duplicate constraint/index errors | NOT RUN |
+
+Optional read-only index check:
+
+```sql
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename = 'upload_batches';
+```
+
+## 5. Backend automated testing
+
+### 5.1 Focused bulk-upload test evidence
+
+The user ran the following focused suite after applying migration 009:
+
+```powershell
+pytest tests/api/test_bulk_upload_api.py tests/api/test_bulk_upload_batches_api.py tests/api/test_bulk_upload_batch_details_api.py tests/api/test_bulk_upload_batch_export_api.py -v
+```
+
+**Recorded result: 18 passed in 0.50s.**
+
+| ID | Test group | Evidence | Status |
+|---|---|---|---|
+| BE-01 | Bulk upload API, batch list, batch detail, batch export | 18 passed, user-reported terminal output | PASS |
+
+### 5.2 Remaining automated backend suites
+
+First inspect the current test tree and identify the exact test modules. Do not invent filenames or assume that every feature has a dedicated test file.
+
+| ID | Area | What to verify | Status |
+|---|---|---|---|
+| BE-02 | Full backend test suite | Run `pytest tests -v`; record total, failures, skips, duration | NOT RUN |
+| BE-03 | Authentication / authorization | Unauthenticated, support-team, and supervisor access rules | NOT RUN |
+| BE-04 | Ticket submission and retrieval | Valid submission, list, detail, pagination, validation | NOT RUN |
+| BE-05 | Dynamic classification | Category API, BART/Gemini output, confirmation persistence | NOT RUN |
+| BE-06 | Sentiment | Positive, negative, neutral, mixed and malformed/empty input | NOT RUN |
+| BE-07 | Priority | Signal extraction, deterministic mapping, review cases, confirmation | NOT RUN |
+| BE-08 | Team recommendation | Valid structured output, invalid model output, provider failure | NOT RUN |
+| BE-09 | Similar-ticket retrieval | Ranking, threshold, source metadata, historical ticket fields | NOT RUN |
+| BE-10 | Resolution feedback | Accept, decline, independent feedback, persistence, no auto-resolve | NOT RUN |
+| BE-11 | Summarization | Supported facts, uncertainty, empty/ambiguous input, API failure | NOT RUN |
+| BE-12 | Dashboard data | Pagination, filters, totals, role-scoped results | NOT RUN |
+| BE-13 | Bulk upload | Ownership, duplicate rows, invalid rows, empty batch, export | NOT RUN |
+| BE-14 | Error handling | Invalid IDs, malformed payloads, missing records, database/provider errors | NOT RUN |
+
+**Full-suite rule:** run the complete suite after focused issues are resolved. If it fails, capture the first failing test and full traceback; do not hide failures by rerunning only passing tests.
+
+## 6. AI/ML feature verification
+
+AI outputs must be checked for both correctness of structure and reasonable evidence-based content. A successful HTTP response alone does not prove the model result is correct.
+
+### 6.1 Dynamic category classification — Feature 3.2
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| AI-CLS-01 | Retrieve configured categories | API returns categories stored in the database | NOT RUN |
+| AI-CLS-02 | Add a temporary category as supervisor | Category is saved and appears in category list | NOT RUN |
+| AI-CLS-03 | Submit a ticket matching the new category | BART/Gemini can consider the new category without code edit | NOT RUN |
+| AI-CLS-04 | Confirm a category manually | Confirmed category and confirmation record persist | NOT RUN |
+| AI-CLS-05 | Attempt category management as unauthorized role | Request is rejected according to role policy | NOT RUN |
+| AI-CLS-06 | Restart backend and reload categories | Persisted category remains available | NOT RUN |
+
+Use a clearly labelled temporary category and remove it only through the supported UI/API after dependent test cases are complete, if removal is supported. If categories cannot be deleted, use an agreed test category and leave it documented.
+
+### 6.2 Sentiment analysis — Feature 3.3
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| AI-SEN-01 | Clearly positive ticket text | Positive label with valid score | NOT RUN |
+| AI-SEN-02 | Clearly negative ticket text | Negative label with valid score | NOT RUN |
+| AI-SEN-03 | Neutral informational text | Neutral label with valid score | NOT RUN |
+| AI-SEN-04 | Text with distinct positive and negative clauses | Mixed aggregation where implementation criteria are met | NOT RUN |
+| AI-SEN-05 | Empty or whitespace text | Safe validation/error response; no crash | NOT RUN |
+| AI-SEN-06 | Compare tickets with different sentiment but same priority evidence | Priority must not change solely because sentiment changes | NOT RUN |
+| AI-SEN-07 | Save and reopen analysed ticket | Persisted sentiment and score match API result | NOT RUN |
+
+### 6.3 Priority detection and human confirmation — Feature 3.4
+
+The priority pipeline extracts five signals (security, scope, severity, business impact, workaround) and then applies deterministic rules. Sentiment is not a priority input.
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| AI-PRI-01 | Critical/security-impact scenario | Signal values are evidence-supported; rule engine returns expected priority | NOT RUN |
+| AI-PRI-02 | High-impact scenario | Correct signal extraction and High outcome where rules specify | NOT RUN |
+| AI-PRI-03 | Moderate functional issue | Expected Medium outcome where rules specify | NOT RUN |
+| AI-PRI-04 | General inquiry without malfunction/impact | Low outcome under configured category rules | NOT RUN |
+| AI-PRI-05 | Feature request without current malfunction | Low outcome under configured category rules | NOT RUN |
+| AI-PRI-06 | Insufficient or ambiguous evidence | Review state rather than fabricated certainty | NOT RUN |
+| AI-PRI-07 | Inspect all five extracted signals in UI/API | Each value is visible and consistent with response | NOT RUN |
+| AI-PRI-08 | Supervisor changes one or more signals | Priority is recalculated from confirmed signals | NOT RUN |
+| AI-PRI-09 | Reopen confirmed ticket | Confirmed signals and priority persist | NOT RUN |
+| AI-PRI-10 | Change sentiment only | Priority remains unchanged | NOT RUN |
+
+For each case, record the input ticket, extracted signals, calculated priority, confirmation action (if any), and persisted result.
+
+### 6.4 Team recommendation — Feature 3.5
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| AI-TEAM-01 | Technical issue ticket | Relevant primary team is recommended | NOT RUN |
+| AI-TEAM-02 | Billing issue ticket | Finance / Billing Support is considered where evidence supports it | NOT RUN |
+| AI-TEAM-03 | UI/frontend issue | Frontend Development is considered where evidence supports it | NOT RUN |
+| AI-TEAM-04 | Category is manually confirmed | Recommendation uses confirmed category context and refreshes as designed | NOT RUN |
+| AI-TEAM-05 | Multiple teams are relevant | Primary and additional teams are distinguishable | NOT RUN |
+| AI-TEAM-06 | Gemini returns malformed/unavailable response | Clear failure/retry handling; no silent hardcoded AI result | NOT RUN |
+| AI-TEAM-07 | Reopen ticket | Saved recommendation fields remain consistent | NOT RUN |
+
+Do not expect a single exact team for ambiguous tickets unless the feature specification defines one. Review whether the recommendation is supported by the ticket evidence.
+
+### 6.5 Similar-ticket identification — Feature 3.6
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| AI-SIM-01 | Submit ticket similar to a known approved historical issue | Relevant historical ticket appears among top results | NOT RUN |
+| AI-SIM-02 | Submit paraphrased version of known issue | Semantic retrieval finds relevant match | NOT RUN |
+| AI-SIM-03 | Submit unrelated issue | Unrelated records are not presented as strong matches | NOT RUN |
+| AI-SIM-04 | Inspect result ranking | Similarity scores are present and ordered appropriately | NOT RUN |
+| AI-SIM-05 | Inspect historical result metadata | Category, ticket status, and available resolution details are shown | NOT RUN |
+| AI-SIM-06 | Inspect curated KB result | KB result is clearly distinguishable from historical ticket | NOT RUN |
+| AI-SIM-07 | No relevant resolution above threshold | Similar-ticket information is not incorrectly hidden if Feature 3.6 requires it; resolution eligibility remains distinct | NOT RUN |
+| AI-SIM-08 | Current ticket is evaluated | It is not recommended as its own similar historical resolution | NOT RUN |
+
+The 0.70 similarity threshold must be tested according to its actual use. Similar-ticket discovery and verified-resolution eligibility are related but should not be conflated.
+
+### 6.6 Resolution recommendation and feedback — Feature 3.7
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| AI-RES-01 | Ticket has relevant verified KB resolution | Resolution guidance is displayed with source information | NOT RUN |
+| AI-RES-02 | Ticket has relevant approved historical resolution | Historical guidance is displayed and identified as such | NOT RUN |
+| AI-RES-03 | Accept one recommendation | Accepted decision is stored for that recommendation | NOT RUN |
+| AI-RES-04 | Decline one recommendation | Declined decision is stored for that recommendation | NOT RUN |
+| AI-RES-05 | Reopen ticket after decision | Previous decision is displayed accurately | NOT RUN |
+| AI-RES-06 | Accept one and decline another | Decisions remain independent per recommendation | NOT RUN |
+| AI-RES-07 | Accept resolution guidance | Current ticket does not automatically become Resolved | NOT RUN |
+| AI-RES-08 | No sufficiently relevant verified resolution | Clear manual-investigation empty state appears | NOT RUN |
+| AI-RES-09 | Current ticket's own resolution is a candidate | Self-recommendation is blocked | NOT RUN |
+| AI-RES-10 | User without required role submits feedback | Access is rejected | NOT RUN |
+
+### 6.7 Ticket summary — Feature 3.8
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| AI-SUM-01 | Submit clear single-issue ticket | Concise summary reflects original ticket | NOT RUN |
+| AI-SUM-02 | Ticket omits root cause | Summary does not invent one | NOT RUN |
+| AI-SUM-03 | Ticket includes multiple symptoms | Summary preserves important stated symptoms | NOT RUN |
+| AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | NOT RUN |
+| AI-SUM-05 | Reopen ticket | Saved summary remains available | NOT RUN |
+| AI-SUM-06 | Gemini unavailable or returns invalid output | Safe, visible error handling | NOT RUN |
+
+## 7. Frontend functional and UI testing
+
+Run these checks in the browser using the appropriate test roles. Capture screenshots only when they show useful evidence and redact private information.
+
+| ID | Screen / feature | Test | Expected result | Status |
+|---|---|---|---|---|
+| FE-01 | Login | Valid credentials | User reaches permitted application view | NOT RUN |
+| FE-02 | Login | Invalid credentials | Clear error; no authenticated session | NOT RUN |
+| FE-03 | Navigation | Visit each permitted navigation item | Correct page loads; no broken route | NOT RUN |
+| FE-04 | Ticket list | Load and paginate | Records and counts are consistent | NOT RUN |
+| FE-05 | Ticket list | Search/filter | Results match selected criteria | NOT RUN |
+| FE-06 | Ticket submission | Submit valid ticket | Ticket created and details page is reachable | NOT RUN |
+| FE-07 | Ticket submission | Required fields missing | Inline validation; no unintended submission | NOT RUN |
+| FE-08 | Ticket details | Open ticket | All available AI and ticket fields render correctly | NOT RUN |
+| FE-09 | Classification | Confirm category | Confirmation is saved and visible | NOT RUN |
+| FE-10 | Priority | Confirm signals | Recalculated priority is visible and persists | NOT RUN |
+| FE-11 | Resolution guidance | Accept recommendation | Feedback state updates and persists | NOT RUN |
+| FE-12 | Resolution guidance | Decline recommendation | Declined state updates and persists | NOT RUN |
+| FE-13 | Ticket status | Change status | New status is displayed after refresh | NOT RUN |
+| FE-14 | Dashboard | Load dashboard | Charts and metrics render without console errors | NOT RUN |
+| FE-15 | Dashboard | Apply each filter | All affected metrics/charts update consistently | NOT RUN |
+| FE-16 | Dashboard | Combine search and filters | Combined result set is correct | NOT RUN |
+| FE-17 | Dashboard | Empty result set | Helpful empty state; no broken chart | NOT RUN |
+| FE-18 | Bulk upload | Open upload page | Upload UI and batch history render | NOT RUN |
+| FE-19 | Bulk upload | Open batch details | Row statuses and summary are accurate | NOT RUN |
+| FE-20 | Bulk upload | Open ticket from batch and go back | Returns to the same batch context | NOT RUN |
+| FE-21 | Bulk upload | Export batch CSV | File downloads and contains expected rows/columns | NOT RUN |
+| FE-22 | Responsive layout | Test supported desktop widths | No clipped controls or overlapping content | NOT RUN |
+| FE-23 | Browser console | Navigate through key workflows | No uncaught errors or repeated failed requests | NOT RUN |
+
+## 8. API and integration testing
+
+Use the running API's Swagger page at `/docs` or the project's documented API client. Validate response status, response schema, and persistence.
+
+| ID | Integration path | Expected result | Status |
+|---|---|---|---|
+| INT-01 | Frontend → login/authentication → protected API | Session/token and role rules are enforced | NOT RUN |
+| INT-02 | Frontend → ticket submission API → database | Ticket is stored once with expected fields | NOT RUN |
+| INT-03 | Ticket service → BART and Gemini classification | Both outputs/statuses are captured as designed | NOT RUN |
+| INT-04 | Ticket service → sentiment model | Label/score are returned and persisted | NOT RUN |
+| INT-05 | Ticket service → Gemini signal extraction → priority engine | Extracted signals feed deterministic priority result | NOT RUN |
+| INT-06 | Ticket service → team recommender | Valid team recommendation is stored and returned | NOT RUN |
+| INT-07 | Ticket service → embedding/retrieval → pgvector | Relevant KB and eligible historical results are returned | NOT RUN |
+| INT-08 | Ticket details → resolution feedback API | Accept/decline decisions load and save correctly | NOT RUN |
+| INT-09 | Ticket service → summarizer | Summary is returned and persisted | NOT RUN |
+| INT-10 | Dashboard → paginated ticket API | All permitted pages are loaded; totals are correct | NOT RUN |
+| INT-11 | Bulk upload → row processing → batch tables | Batch, row outcomes, uploader ownership are consistent | NOT RUN |
+| INT-12 | Batch history/detail/export → authorization | Owner and supervisor access rules are enforced | NOT RUN |
+
+## 9. Complete end-to-end user journeys
+
+These are the most important acceptance tests. Execute each journey from the browser, not by calling only the API.
+
+### E2E-01 — Standard ticket lifecycle
+
+1. Sign in as an authorized support user.
+2. Submit a new ticket with a unique title and realistic description.
+3. Record the generated ticket ID.
+4. Confirm classification outputs are displayed.
+5. Inspect sentiment, priority signals, calculated priority, team recommendation, similar tickets, and summary.
+6. Open the ticket details again.
+7. Confirm persisted values match the original response.
+8. Update the ticket status using the supported workflow.
+9. Refresh and confirm the new status persists.
+
+**Pass condition:** the ticket travels through frontend, API, AI pipeline, and database without missing or contradictory fields.
+
+### E2E-02 — Human classification and priority review
+
+1. Open a ticket where classification needs review.
+2. Select the correct category using the supported confirmation UI.
+3. Save and reopen the ticket.
+4. Confirm the human-selected category and confirmation state persist.
+5. Review extracted priority signals.
+6. Correct one or more signals as an authorized user.
+7. Save and confirm priority is recalculated.
+8. Reopen the ticket and verify the confirmed values persist.
+9. Confirm sentiment did not influence priority.
+
+**Pass condition:** human decisions are auditable, persistent, and reflected in downstream results.
+
+### E2E-03 — Similar ticket and resolution feedback
+
+1. Submit a ticket with a known relevant approved resolution available.
+2. Open its similar-ticket and resolution sections.
+3. Verify source type, similarity score, category, status, and resolution details where available.
+4. Accept one recommendation.
+5. Refresh and verify acceptance persists.
+6. Confirm the ticket remains in its previous status.
+7. Decline a different recommendation, if available.
+8. Refresh and verify the two decisions remain independent.
+9. Repeat with a ticket that has no sufficiently relevant verified resolution.
+
+**Pass condition:** retrieval is relevant and transparent; feedback is saved; accepting guidance never silently resolves the current ticket.
+
+### E2E-04 — CSV upload with mixed row outcomes
+
+1. Prepare a small test CSV with required headers: `title, description, customer_name, customer_email`.
+2. Include valid rows, an invalid row, and a duplicate row using test-only data.
+3. Upload as a support user.
+4. Record batch ID and displayed counts.
+5. Open batch details and inspect each row status/reason.
+6. Open a successfully created ticket from the batch.
+7. Return to the batch and confirm the same batch is shown.
+8. Export the batch CSV and inspect its contents.
+9. Confirm uploader ownership and access restrictions with the appropriate test accounts if available.
+
+**Pass condition:** batch counts reconcile with row outcomes; navigation, export, and authorization work.
+
+### E2E-05 — All-invalid or all-skipped upload batch
+
+1. Prepare a valid-format CSV whose rows all fail validation or are skipped.
+2. Upload it as a support user.
+3. Open batch history and batch details.
+4. Export the authorized batch.
+5. Confirm the batch remains visible to its uploader even though no submitted ticket was created.
+6. Confirm export produces the intended header-only CSV where applicable.
+
+**Pass condition:** empty-result batches remain accessible to their owner and do not produce misleading 404 errors.
+
+### E2E-06 — Dashboard consistency
+
+1. Record the total accessible ticket count from the API.
+2. Open the dashboard.
+3. Compare total/open/in-progress/resolved metrics with the API result set.
+4. Compare category, priority, sentiment, and team distributions.
+5. Apply individual filters, then combined filters and search.
+6. Confirm metrics and charts use the same filtered ticket population.
+7. Verify pagination when more than one page of tickets exists.
+8. Verify role-scoped users do not see unauthorized tickets in charts.
+
+**Pass condition:** dashboard values reconcile with the permitted API data and filters.
+
+## 10. Negative, reliability, and boundary testing
+
+| ID | Scenario | Expected result | Status |
+|---|---|---|---|
+| NEG-01 | Invalid ticket ID | Controlled 4xx response and user-friendly UI message | NOT RUN |
+| NEG-02 | Malformed request body | Validation response; backend remains available | NOT RUN |
+| NEG-03 | Missing required CSV column | Upload rejected with actionable message | NOT RUN |
+| NEG-04 | CSV exceeds 5 MB | Rejected safely | NOT RUN |
+| NEG-05 | CSV exceeds 100 data rows | Rejected safely | NOT RUN |
+| NEG-06 | Duplicate ticket rows | Duplicate policy is applied and explained | NOT RUN |
+| NEG-07 | Unauthorized batch access | Access denied; no batch data leaked | NOT RUN |
+| NEG-08 | Unauthorized category management | Access denied | NOT RUN |
+| NEG-09 | Gemini unavailable / quota exceeded | Clear error or bounded retry; no fabricated successful output | NOT RUN |
+| NEG-10 | Empty AI response / malformed structured output | Safe validation and visible failure handling | NOT RUN |
+| NEG-11 | Database unavailable | Controlled API failure; no false success | NOT RUN |
+| NEG-12 | Refresh during ticket details view | Page reloads persisted state correctly | NOT RUN |
+| NEG-13 | Repeated submission after network delay | No accidental duplicate creation unless explicitly intended | NOT RUN |
+| NEG-14 | Long text and special characters | Input is safely accepted or rejected by documented limits | NOT RUN |
+
+Do not simulate provider outages against shared or production services. Use mocks or a controlled local configuration if the project supports them.
+
+## 11. Regression and release checks
+
+| ID | Check | Expected result | Status |
+|---|---|---|---|
+| REG-01 | Run full backend suite after fixes | All applicable tests pass; failures documented | NOT RUN |
+| REG-02 | Run frontend production build | Build completes without errors | NOT RUN |
+| REG-03 | Run frontend lint/type checks if configured | No new blocking errors | NOT RUN |
+| REG-04 | Re-run focused tests for changed modules | All affected tests pass | NOT RUN |
+| REG-05 | Repeat E2E-01 standard ticket lifecycle | No regression after fixes | NOT RUN |
+| REG-06 | Repeat E2E-03 resolution accept/decline | Decisions and status behaviour remain correct | NOT RUN |
+| REG-07 | Repeat E2E-04/E2E-05 bulk upload | Ownership and export remain correct | NOT RUN |
+| REG-08 | Inspect application logs | No unhandled exceptions or secret leakage | NOT RUN |
+| REG-09 | Inspect Git diff and status | Only intended files changed; evaluation artifacts preserved | NOT RUN |
+| REG-10 | Review documentation and known limitations | Claims match actual evidence | NOT RUN |
+
+## 12. Execution log
+
+Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
+
+| Date/time | Case IDs | Command / workflow | Result | Evidence / notes |
+|---|---|---|---|---|
+| 2026-12-23 | DB-01, DB-02 | pgAdmin schema and foreign-key queries | PASS | `uploaded_by BIGINT NULL`; FK `upload_batches_uploaded_by_fkey` references `users(id)` |
+| 2026-12-23 | BE-01 | Four focused bulk-upload API test modules | PASS | `18 passed in 0.50s` |
+
+## 13. Known evidence before this final test cycle
+
+The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
+
+- Earlier full backend suite: 70 passed in 7.39s. This predates recent changes and must be rerun.
+- Sentiment-focused suite: 28 passed.
+- Summarization-focused suite: 13 passed.
+- Frontend production build: previously reported successful.
+- Classification evaluation: 120 synthetic tickets; results and limitations are documented in the technical documentation.
+- Priority evaluation: 25 curated synthetic scenarios; limitations are documented in the technical documentation.
+- Bulk-upload focused suite after migration 009: 18 passed in 0.50s.
+
+Do not add these historic results to the current execution log as if they were rerun today.
+
+## 14. Recommended execution order
+
+Follow this order to avoid rework:
+
+1. Pre-flight environment and read-only database checks.
+2. Inspect test tree and run missing focused backend tests for Features 3.6 and 3.7.
+3. Run the complete backend suite and resolve failures.
+4. Run frontend production build and configured static checks.
+5. Start backend and frontend; perform frontend functional checks.
+6. Execute AI/ML runtime checks and inspect actual model outputs.
+7. Execute the six complete end-to-end user journeys.
+8. Execute negative and authorization tests.
+9. Run regression checks after all fixes.
+10. Update the implementation progress document and technical documentation with evidence-based results.
+
+### Current next action
+
+Begin with **Stage 1: pre-flight checks**, then inspect the test tree to map existing tests to Sections 5 and 6. We will work through the checklist in small batches and update this document as results are confirmed.
+
+---
+
+**Completion rule:** SupportIQ final testing is complete only when all applicable test cases are PASS or explicitly documented as BLOCKED / NOT APPLICABLE with a reason, all failures have a disposition, the final backend suite and frontend build results are recorded, and the key end-to-end user journeys have been exercised successfully.
