@@ -246,7 +246,7 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 
 | ID | Screen / feature | Test | Expected result | Status |
 |---|---|---|---|---|
-| FE-01 | Login | Valid credentials | User reaches permitted application view | NOT RUN |
+| FE-01 | Login | Valid credentials for supervisor, support-team, and client accounts | Each user reaches the application dashboard after sign-in | PASS |
 | FE-02 | Login | Invalid credentials | Clear error; no authenticated session | NOT RUN |
 | FE-03 | Navigation | Visit each permitted navigation item | Correct page loads; no broken route | NOT RUN |
 | FE-04 | Ticket list | Load and paginate | Records and counts are consistent | NOT RUN |
@@ -419,6 +419,8 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | BE-17; additional BE-03, BE-05, and BE-07 route coverage; health endpoints | `python -m pytest tests/api/test_api_health.py tests/api/test_role_authorization_api.py tests/api/test_security_api.py tests/api/test_ticket_status_api.py tests/api/test_ticket_priority_confirmation_api.py tests/api/test_ticket_classification_confirmation_api.py -v` | PASS | `28 passed in 0.45s`; 2 health tests, 6 role-authorization tests, 4 JWT/security tests, 6 ticket-status/lifecycle tests, 4 ticket-priority-confirmation tests, and 6 ticket-classification-confirmation tests passed. Confirmation tests use automated test fixtures/mocks and do not establish live BART/Gemini model quality or full browser E2E behavior. |
 | 2026-12-23 | BE-02, REG-01 | `python -m pytest tests -v` | PASS | `229 passed in 3.39s`; complete current backend API and unit test suite passed with zero failures. This is automated test evidence; live AI-provider behavior, frontend workflows, and browser end-to-end journeys remain separate checks. |
 | 2026-12-23 | REG-02 | `npm --prefix frontend run build` | PASS | User confirmed the frontend production build compiled successfully. The frontend package defines `dev`, `build`, and `preview` scripts only; no frontend test or lint script is configured in `frontend/package.json`. |
+
+| 2026-12-23 | FE-01 | Browser login using the existing supervisor, support-team, and two client accounts | PASS | User confirmed all four accounts successfully signed in and each opened the dashboard. This verifies successful authentication and initial dashboard access; role-specific navigation and permissions remain to be checked. |
 
 Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
 
