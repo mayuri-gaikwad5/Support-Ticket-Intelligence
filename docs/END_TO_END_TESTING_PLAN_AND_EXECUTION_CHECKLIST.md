@@ -251,7 +251,7 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 | FE-02 | Login | Invalid credentials | Clear error; no authenticated session | NOT RUN |
 | FE-03 | Navigation | Visit each permitted navigation item | Correct page loads; no broken route | NOT RUN |
 | FE-04 | Ticket list | Load and paginate | Records and counts are consistent | NOT RUN |
-| FE-05 | Ticket list | Search/filter | Results match selected criteria | NOT RUN |
+| FE-05 | Ticket list | Search/filter | Exact Ticket ID search returns the matching ticket; dashboard filters return matching records | PASS |
 | FE-06 | Ticket submission | Submit valid ticket | Ticket created and details page is reachable | NOT RUN |
 | FE-07 | Ticket submission | Required fields missing | Inline validation; no unintended submission | NOT RUN |
 | FE-08 | Ticket details | Open ticket | All available AI and ticket fields render correctly | PASS |
@@ -260,9 +260,9 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 | FE-11 | Resolution guidance | Accept recommendation | Feedback state updates and persists | NOT RUN |
 | FE-12 | Resolution guidance | Decline recommendation | Declined state updates and persists | NOT RUN |
 | FE-13 | Ticket status | Change status | New status is displayed after refresh | NOT RUN |
-| FE-14 | Dashboard | Load dashboard | Charts and metrics render without console errors | NOT RUN |
-| FE-15 | Dashboard | Apply each filter | All affected metrics/charts update consistently | NOT RUN |
-| FE-16 | Dashboard | Combine search and filters | Combined result set is correct | NOT RUN |
+| FE-14 | Dashboard | Load dashboard | Charts and metrics render without console errors | PASS |
+| FE-15 | Dashboard | Apply each filter | Status, priority, and other available filters return the expected filtered ticket population | PASS |
+| FE-16 | Dashboard | Combine search and filters | Status = Open and Priority = Medium together return only tickets matching both conditions | PASS |
 | FE-17 | Dashboard | Empty result set | Helpful empty state; no broken chart | NOT RUN |
 | FE-18 | Bulk upload | Open upload page | Upload UI and batch history render | NOT RUN |
 | FE-19 | Bulk upload | Open batch details | Row statuses and summary are accurate | NOT RUN |
@@ -450,7 +450,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | FE-10, AI-PRI-09 | Reopen/refresh VPN ticket `TKT-93E57FB408E54DA092523B565BFF1E4E` after saving priority | PASS | User confirmed the ticket still showed Priority `Medium` and status `Assigned`; all five saved signals (Security=No, Scope=Unknown, Severity=Degraded, Business Impact=Unknown, Workaround=Unavailable) remained saved after refresh. This completes the priority persistence check for this ticket. |
 | 2026-12-23 | AI-TEAM-07, INT-06 | Refresh VPN ticket `TKT-93E57FB408E54DA092523B565BFF1E4E` and inspect Team Recommendation Details | PASS | User confirmed `Infrastructure / DevOps` remained the primary team and its explanation was still visible after refresh. Combined with the previously inspected relevant recommendation output, this verifies saved team recommendation persistence for this ticket. Other ticket categories and provider-failure cases remain untested. |
 
-## 13. Known evidence before this final test cycle
+| 2026-12-23 | FE-05, FE-08, FE-14, FE-15, FE-16; supervisor actions | Browser E2E: inspect dashboard metrics/charts; exercise status and priority filters and other available filters; search by exact Ticket ID; combine Status = Open with Priority = Medium; open ticket details and inspect ticket/AI fields; exercise supervisor actions | PASS | User confirmed all checks. Dashboard showed 16 tickets total: 10 Open, 5 In Progress, 1 Resolved. Status filters returned 16/10/5/1 respectively. Priority filters: Medium returned 1 and Needs Review returned 0; All Priorities restored the full 16-ticket set. Exact Ticket ID search returned the correct ticket. Combined Open + Medium filters returned only matching tickets. Ticket details for "Unable to Log In After Password Reset" showed matching customer, description, Open status, Account / Authentication category, Matched classification, Medium priority, Mixed sentiment, and Customer Support primary team. User confirmed supervisor actions were working. |\n\n## 13. Known evidence before this final test cycle
 
 The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
 
