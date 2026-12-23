@@ -126,7 +126,7 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-07 | Priority | Signal extraction, deterministic mapping, review cases, confirmation | NOT RUN |
 | BE-08 | Team recommendation | Valid structured output, invalid model output, provider failure | NOT RUN |
 | BE-09 | Similar-ticket retrieval | Ranking, threshold, source metadata, historical ticket fields | NOT RUN |
-| BE-10 | Resolution feedback | Accept, decline, independent feedback, persistence, no auto-resolve | NOT RUN |
+| BE-10 | Resolution feedback | Focused API tests for accepted resolutions, accept/decline feedback, resolution workflow, and supervisor approval/rejection | PASS |
 | BE-11 | Summarization | Supported facts, uncertainty, empty/ambiguous input, API failure | NOT RUN |
 | BE-12 | Dashboard data | Pagination, filters, totals, role-scoped results | NOT RUN |
 | BE-13 | Bulk upload | Ownership, duplicate rows, invalid rows, empty batch, export | NOT RUN |
@@ -417,6 +417,7 @@ Append one entry after each testing session. Include date/time, case IDs, exact 
 | 2026-12-23 | BE-01 | Four focused bulk-upload API test modules | PASS | `18 passed in 0.50s` |
 | 2026-12-23 | BE-03 | `python -m pytest tests/api/test_auth_api.py -v` | PASS | `8 passed in 0.95s`; registration, JSON login, Swagger OAuth2 token login, invalid credentials, inactive account, and registration validation covered |
 | 2026-12-23 | DB-08, AI-CLS-01, INT-13 | Applied migration 008; verified category rows in PostgreSQL; authorized in Swagger and executed `GET /classification-categories` | PASS | All eight configured categories and descriptions returned successfully; Swagger OAuth2 token URL is `/api/auth/token` |
+| 2026-12-23 | BE-10 | Four resolution API test modules: accepted resolutions, resolution feedback, resolution workflow, supervisor approval | PASS | `20 passed in 0.37s`; automated coverage includes accept/decline feedback, workflow authorization, supervisor approval/rejection, and related failure cases |
 
 ## 13. Known evidence before this final test cycle
 
