@@ -773,3 +773,60 @@ select {
 }
 .topbar-account { display: flex; align-items: center; gap: 12px; margin-left: auto; color: #667085; font-size: 12px; }
 .topbar-account button { border: 1px solid #dce2ec; border-radius: 7px; padding: 7px 10px; background: #fff; color: #344054; cursor: pointer; }
+
+
+/* Compact expandable category descriptions in Supervisor Tools */
+.category-accordion-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.category-accordion-item {
+  border: 1px solid #e8ecf3;
+  border-radius: 9px;
+  background: #fbfcff;
+  overflow: hidden;
+}
+
+.category-accordion-item summary {
+  position: relative;
+  padding: 12px 42px 12px 14px;
+  color: #27364e;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.category-accordion-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.category-accordion-item summary::after {
+  content: "+";
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #496be0;
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.category-accordion-item[open] summary {
+  border-bottom: 1px solid #e8ecf3;
+  background: #f5f7ff;
+}
+
+.category-accordion-item[open] summary::after {
+  content: "−";
+}
+
+.category-accordion-item p {
+  margin: 0;
+  padding: 12px 14px 14px;
+  color: #657187;
+  font-size: 12px;
+  line-height: 1.6;
+}
