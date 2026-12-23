@@ -92,3 +92,22 @@ def test_supervisor_cannot_trigger_manual_ticket_analysis(monkeypatch):
     )
     assert response.status_code == 403
     app.dependency_overrides.pop(get_current_user, None)
+
+
+
+def test_support_team_account_status_is_supervisor_only(monkeypatch):
+    user = {
+        "id": 15,
+        "name": "Support Agent",
+        "email": "agent@example.com",
+        "role": "support_team",
+        "is_active": True,
+    }
+    response = request_as(
+        monkeypatch,
+        user,
+        "patch",
+        "/api/auth/support-users/31/status",
+        json={"is_active": False},
+    )
+    assert response.status_code == 403
