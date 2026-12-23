@@ -196,7 +196,7 @@ For each case, record the input ticket, extracted signals, calculated priority, 
 | AI-TEAM-04 | Category is manually confirmed | Recommendation uses confirmed category context and refreshes as designed | NOT RUN |
 | AI-TEAM-05 | Multiple teams are relevant | Primary and additional teams are distinguishable | NOT RUN |
 | AI-TEAM-06 | Gemini returns malformed/unavailable response | Clear failure/retry handling; no silent hardcoded AI result | NOT RUN |
-| AI-TEAM-07 | Reopen ticket | Saved recommendation fields remain consistent | NOT RUN |
+| AI-TEAM-07 | Reopen ticket | Saved recommendation fields remain consistent | PASS |
 
 Do not expect a single exact team for ambiguous tickets unless the feature specification defines one. Review whether the recommendation is supported by the ticket evidence.
 
@@ -448,6 +448,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-23 | AI-RES-08 | Same VPN ticket: inspect Similar Issues & Historical Resolutions and execute `POST /api/knowledge-base/recommend` with the exact VPN description and `top_k=5` | PASS | UI displayed the manual-investigation empty state. API returned `status=manual_review`, `results=[]`, `top_similarity_score=0.6642529568521418`, and `similarity_threshold=0.7`. Since the top score is below threshold, suppressing recommendations is consistent with the configured gate. The candidate content itself was not returned, so its semantic relevance was not independently judged. The API response also confirmed Network Connectivity classification, matching BART/Gemini categories, and Infrastructure / DevOps recommendation. |
 | 2026-12-23 | AI-SUM-01, AI-SUM-02, AI-SUM-03 | Same VPN ticket: inspect generated AI Summary against original ticket description | PASS | Summary retained VPN connection failure, inaccessible internal resources and shared drives, normal internet browsing, and unsuccessful workstation restart/network reconnection. It did not invent a root cause or claim the issue was resolved. Summary content passed factual accuracy, completeness, and hallucination checks. |
 | 2026-12-23 | FE-10, AI-PRI-09 | Reopen/refresh VPN ticket `TKT-93E57FB408E54DA092523B565BFF1E4E` after saving priority | PASS | User confirmed the ticket still showed Priority `Medium` and status `Assigned`; all five saved signals (Security=No, Scope=Unknown, Severity=Degraded, Business Impact=Unknown, Workaround=Unavailable) remained saved after refresh. This completes the priority persistence check for this ticket. |
+| 2026-12-23 | AI-TEAM-07, INT-06 | Refresh VPN ticket `TKT-93E57FB408E54DA092523B565BFF1E4E` and inspect Team Recommendation Details | PASS | User confirmed `Infrastructure / DevOps` remained the primary team and its explanation was still visible after refresh. Combined with the previously inspected relevant recommendation output, this verifies saved team recommendation persistence for this ticket. Other ticket categories and provider-failure cases remain untested. |
 
 ## 13. Known evidence before this final test cycle
 
