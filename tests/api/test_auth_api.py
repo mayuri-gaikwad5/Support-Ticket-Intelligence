@@ -223,10 +223,9 @@ def test_supervisor_can_reactivate_support_user_with_new_password(monkeypatch):
     assert response.json()["message"] == "Support Team account reactivated and password updated."
     params = cursor.execute.call_args.args[1]
     assert params[0] is True
-    assert params[1] == params[2]
     assert params[1] != "new-secure-pass"
     assert auth.verify_password("new-secure-pass", params[1])
-    assert params[3] == 32
+    assert params[2] == 32
 
 
 def test_reactivation_requires_new_password():
