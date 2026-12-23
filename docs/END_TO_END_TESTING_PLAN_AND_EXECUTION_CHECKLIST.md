@@ -410,8 +410,10 @@ Do not simulate provider outages against shared or production services. Use mock
 | REG-10 | Review documentation and known limitations | Claims match actual evidence | NOT RUN |
 
 ## 12. Execution log
+
 | 2026-12-23 | Ticket submission and listing API tests (partial BE-04 coverage) | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py -v` | PASS | `11 passed in 0.26s`; submission validation/auto-assignment and listing filters/pagination-parameter validation passed. Ticket-detail and remaining pagination behavior still need separate verification; BE-04 remains NOT RUN until full scope is covered |
 | 2026-12-23 | BE-11 | `python -m pytest tests/api/test_summarization_api.py -v` | PASS | `5 passed in 0.13s`; summarization success, optional defaults, short-description validation, and ValueError/unexpected-error handling tests passed |
+| 2026-12-23 | Ticket details API (additional BE-04 coverage) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, not-found 404, database-error handling, and client-role hiding of internal analysis passed. BE-04 remains NOT RUN pending remaining pagination verification |
 
 Append one entry after each testing session. Include date/time, case IDs, exact command or UI action, result, and evidence. Never replace a failure entry with a later pass; record the retest separately.
 
@@ -425,6 +427,7 @@ Append one entry after each testing session. Include date/time, case IDs, exact 
 | 2026-12-23 | BE-15 | `python -m pytest tests/unit/test_knowledge_base_retriever.py tests/unit/test_knowledge_base_pipeline.py -v` | PASS | `31 passed in 0.16s`; retrieval and pipeline unit tests passed, including approved-resolution filtering and graceful handling of Gemini/team-recommendation failures |
 | 2026-12-23 | BE-16 | `python -m pytest tests/api/test_classification_api.py tests/api/test_classification_categories_api.py -v` | PASS | `14 passed in 0.29s`; classification endpoint and dynamic category API tests passed, including authorization, validation, duplicate category, and service-error cases |
 | 2026-12-23 | BE-06, BE-07 | `python -m pytest tests/api/test_priority_api.py tests/api/test_sentiment_api.py -v` | PASS | `10 passed in 0.47s`; priority analysis/confirmation and sentiment API success, validation, and error-handling tests passed |
+| 2026-12-23 | BE-04 (partial) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, 404, database error, and client data-visibility tests passed. Overall BE-04 remains NOT RUN pending pagination coverage |
 
 ## 13. Known evidence before this final test cycle
 
