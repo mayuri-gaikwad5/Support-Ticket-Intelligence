@@ -122,8 +122,8 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-03 | Authentication / authorization | Focused auth API tests for registration, JSON login, Swagger OAuth2 token login, and invalid credentials | PASS |
 | BE-04 | Ticket submission and retrieval | Valid submission, list, detail, pagination, validation | NOT RUN |
 | BE-05 | Dynamic classification | Category API, BART/Gemini output, confirmation persistence | NOT RUN |
-| BE-06 | Sentiment | Positive, negative, neutral, mixed and malformed/empty input | NOT RUN |
-| BE-07 | Priority | Signal extraction, deterministic mapping, review cases, confirmation | NOT RUN |
+| BE-06 | Sentiment | Positive, negative, neutral, mixed and malformed/empty input | PASS |
+| BE-07 | Priority | Signal extraction, deterministic mapping, review cases, confirmation | PASS |
 | BE-08 | Team recommendation | Valid structured output, invalid model output, provider failure | NOT RUN |
 | BE-09 | Similar-ticket retrieval | Ranking, threshold, source metadata, historical ticket fields | NOT RUN |
 | BE-10 | Resolution feedback | Focused API tests for accepted resolutions, accept/decline feedback, resolution workflow, and supervisor approval/rejection | PASS |
@@ -422,6 +422,7 @@ Append one entry after each testing session. Include date/time, case IDs, exact 
 | 2026-12-23 | BE-10 | Four resolution API test modules: accepted resolutions, resolution feedback, resolution workflow, supervisor approval | PASS | `20 passed in 0.37s`; automated coverage includes accept/decline feedback, workflow authorization, supervisor approval/rejection, and related failure cases |
 | 2026-12-23 | BE-15 | `python -m pytest tests/unit/test_knowledge_base_retriever.py tests/unit/test_knowledge_base_pipeline.py -v` | PASS | `31 passed in 0.16s`; retrieval and pipeline unit tests passed, including approved-resolution filtering and graceful handling of Gemini/team-recommendation failures |
 | 2026-12-23 | BE-16 | `python -m pytest tests/api/test_classification_api.py tests/api/test_classification_categories_api.py -v` | PASS | `14 passed in 0.29s`; classification endpoint and dynamic category API tests passed, including authorization, validation, duplicate category, and service-error cases |
+| 2026-12-23 | BE-06, BE-07 | `python -m pytest tests/api/test_priority_api.py tests/api/test_sentiment_api.py -v` | PASS | `10 passed in 0.47s`; priority analysis/confirmation and sentiment API success, validation, and error-handling tests passed |
 
 ## 13. Known evidence before this final test cycle
 
