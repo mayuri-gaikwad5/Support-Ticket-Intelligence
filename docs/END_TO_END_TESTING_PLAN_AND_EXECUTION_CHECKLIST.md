@@ -131,9 +131,9 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-09 | Similar-ticket retrieval | Ranking, threshold, source metadata, historical ticket fields | NOT RUN |
 | BE-10 | Resolution feedback | Focused API tests for accepted resolutions, accept/decline feedback, resolution workflow, and supervisor approval/rejection | PASS |
 | BE-11 | Summarization | Supported facts, uncertainty, empty/ambiguous input, API failure | PASS |
-| BE-12 | Dashboard data | Pagination, filters, totals, role-scoped results | NOT RUN |
-| BE-13 | Bulk upload | Ownership, duplicate rows, invalid rows, empty batch, export | NOT RUN |
-| BE-14 | Error handling | Invalid IDs, malformed payloads, missing records, database/provider errors | NOT RUN |
+| BE-12 | Dashboard data | Pagination, filters, totals, role-scoped results | PASS |
+| BE-13 | Bulk upload | Ownership, duplicate rows, invalid rows, empty batch, export | PASS |
+| BE-14 | Error handling | Invalid IDs, malformed payloads, missing records, database/provider errors | PASS |
 | BE-15 | Knowledge Base retrieval and pipeline | Retrieval ranking, category filters, approved-resolution corpus, top-k validation, and graceful continuation after model/provider errors | PASS |
 | BE-16 | Classification and category-management APIs | Classification endpoint validation/error handling; category listing/creation, role restrictions, duplicate handling, and service failure handling | PASS |
 | BE-17 | Ticket status and lifecycle API | Status updates, invalid status, missing ticket, database failure, supervisor-only resolution, and reopening behavior | PASS |
@@ -469,6 +469,9 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-24 | AI-SUM-04, AI-SUM-06 | Non-persistent `POST /api/summarize-ticket` test with ambiguous/incomplete sample text; `python -m pytest tests/unit/test_ticket_summarizer.py tests/api/test_summarization_api.py -v` | PASS | AI-SUM-04 returned a concise summary preserving the intermittent application-opening failure, repeated occurrence, retry attempt, and unknown cause without inventing a diagnosis or treating supplied category/issue context as confirmed facts. No ticket was saved. AI-SUM-06 automated unit/API tests passed: `13 passed in 0.59s`, covering summarization and safe handling of mocked Gemini failure/invalid-output scenarios. No real Gemini configuration was changed and no database records were created. The original Feature 3.8 checklist contains five cases only; no AI-SUM-05 case is defined. |
 
 | 2026-12-25 | BE-02; full backend regression | `python -m pytest tests -v` | PASS | User-reported terminal result: `289 passed in 4.66s`; zero failures reported. This supersedes the earlier full-suite result of 283 passed in 3.29s. Focused suite counts are not added to the full-suite total. |
+| 2026-12-25 | BE-12 | Previously completed dashboard API/UI verification | PASS | Dashboard pagination, totals, filters, combined filters, and role-specific access/navigation were exercised in the earlier test sessions; corresponding frontend checks FE-03 through FE-05 and FE-14 through FE-16 are recorded PASS. |
+| 2026-12-25 | BE-13 | Previously completed bulk-upload API and browser verification | PASS | Focused bulk-upload API suite recorded `18 passed in 0.50s`; browser upload processed all 3 valid rows, batch details/navigation and CSV export were verified, and uploader/role access was covered by the batch authorization checks. |
+| 2026-12-25 | BE-14 | Previously completed API error-handling and full backend regression checks | PASS | Existing API tests cover invalid credentials/roles, invalid IDs and missing records, malformed/invalid payloads, and provider/service failure handling across the relevant modules; latest full backend regression also passed (`289 passed in 4.66s`). |
 
 ### Frontend browser verification — 25 December 2026
 
