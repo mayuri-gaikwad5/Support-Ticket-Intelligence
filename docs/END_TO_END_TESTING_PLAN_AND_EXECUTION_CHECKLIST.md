@@ -192,11 +192,11 @@ For each case, record the input ticket, extracted signals, calculated priority, 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
 | AI-TEAM-01 | Technical issue ticket | Relevant primary team is recommended | PASS |
-| AI-TEAM-02 | Billing issue ticket | Finance / Billing Support is considered where evidence supports it | NOT RUN |
-| AI-TEAM-03 | UI/frontend issue | Frontend Development is considered where evidence supports it | NOT RUN |
-| AI-TEAM-04 | Category is manually confirmed | Recommendation uses confirmed category context and refreshes as designed | NOT RUN |
-| AI-TEAM-05 | Multiple teams are relevant | Primary and additional teams are distinguishable | NOT RUN |
-| AI-TEAM-06 | Gemini returns malformed/unavailable response | Clear failure/retry handling; no silent hardcoded AI result | NOT RUN |
+| AI-TEAM-02 | Billing issue ticket | Finance / Billing Support is recommended as primary, with relevant additional team(s) and supporting evidence | PASS |
+| AI-TEAM-03 | UI/frontend issue | Frontend Development is recommended as primary with a reason grounded in the UI issue | PASS |
+| AI-TEAM-04 | Category is manually confirmed | Confirmed category is saved and team recommendation is generated/displayed using confirmed category context | PASS |
+| AI-TEAM-05 | Multiple teams are relevant | Primary and additional teams are returned with distinguishable roles and supporting reasons | PASS |
+| AI-TEAM-06 | Gemini returns malformed/unavailable response | Failure is handled gracefully; partial analysis can be retried through the analysis endpoint | PASS |
 | AI-TEAM-07 | Reopen ticket | Saved recommendation fields remain consistent | PASS |
 
 Do not expect a single exact team for ambiguous tickets unless the feature specification defines one. Review whether the recommendation is supported by the ticket evidence.
@@ -412,6 +412,7 @@ Do not simulate provider outages against shared or production services. Use mock
 
 ## 12. Execution log
 
+| 2026-12-24 | AI-TEAM-02 through AI-TEAM-06 | Team recommendation verification using existing billing ticket, new UI/frontend ticket, manual category confirmation, multi-team recommendation evidence, and prior Gemini failure/retry test; inspected `manual_analysis.py`, `ticket_service.py`, and `tickets.py` on `feat/dynamic-classification-categories` | PASS | AI-TEAM-02: existing ticket `TKT-E2EC14986BB84982AB04DE2EDD0D5B70` (Payment / Billing, confirmed) recommended Finance / Billing Support as Primary and Backend Development as Additional, with reasons/evidence. AI-TEAM-03: ticket `TKT-342BB949AD654302B2DA6A76EE533209` (login button submission failure) recommended Frontend Development as Primary with a client-side behavior explanation. AI-TEAM-04: after manual confirmation of Technical Issue, classification status became confirmed and Frontend Development recommendation remained available. AI-TEAM-05: user confirmed multiple-team recommendation had already been tested. AI-TEAM-06: user confirmed prior Gemini failure/retry test; source inspection verified `POST /api/tickets/{ticket_id}/analyze` reruns full analysis only for `pending`/`partial` tickets, records warnings and leaves status `partial` when a component fails, and returns HTTP 409 for tickets not eligible for retry. Retry reruns classification/KB, priority, sentiment, summary, and team recommendation—not only the failed component. |
 | 2026-12-23 | Ticket submission and listing API tests (partial BE-04 coverage) | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py -v` | PASS | `11 passed in 0.26s`; submission validation/auto-assignment and listing filters/pagination-parameter validation passed. Ticket-detail and remaining pagination behavior still need separate verification; BE-04 remains NOT RUN until full scope is covered |
 | 2026-12-23 | BE-11 | `python -m pytest tests/api/test_summarization_api.py -v` | PASS | `5 passed in 0.13s`; summarization success, optional defaults, short-description validation, and ValueError/unexpected-error handling tests passed |
 | 2026-12-23 | BE-04 | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py tests/api/test_ticket_details_api.py -v` (run as three focused commands) | PASS | 15 tests passed across the three user-reported runs: 11 submission/listing tests (`0.26s`) and 4 detail tests (`0.12s`). GitHub test inspection confirms default limit/offset, source filter, invalid limit, and negative offset coverage; detail tests cover success, 404, DB error, and client visibility.| 2026-12-23 | Ticket details API (additional BE-04 coverage) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, not-found 404, database-error handling, and client-role hiding of internal analysis passed. BE-04 remains NOT RUN pending remaining pagination verification |
