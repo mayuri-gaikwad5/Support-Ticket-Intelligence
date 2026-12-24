@@ -309,3 +309,84 @@ def test_team_recommendation_failure_does_not_stop_analysis(monkeypatch):
     assert result["status"] == "candidate_match"
     assert result["team_recommendation"] is None
     assert result["team_recommendation_status"] == "unavailable"
+
+
+
+def test_dense_mode_remains_default(monkeypatch):
+    monkeypatch.delenv("KNOWLEDGE_RETRIEVAL_MODE", raising=False)
+    setup_pipeline(monkeypatch, results=[{"similarity_score": 0.82}])
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+
+    assert result["retrieval_mode"] == "dense"
+    assert result["status"] == "candidate_match"
+    assert result["top_similarity_score"] == 0.82
+
+
+def test_hybrid_mode_keeps_bm25_only_candidates_discovery_only(monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_RETRIEVAL_MODE", "hybrid")
+    setup_pipeline(monkeypatch)
+    hybrid_results = [
+        {
+            "issue_id": "DENSE-1",
+            "similarity_score": 0.82,
+            "rrf_score": 0.03,
+            "verification_status": "verified",
+        },
+        {
+            "issue_id": "BM25-ONLY-1",
+            "similarity_score": None,
+            "bm25_score": 4.2,
+            "rrf_score": 0.02,
+            "verification_status": "verified",
+        },
+        {
+            "issue_id": "DENSE-LOW-1",
+            "similarity_score": 0.62,
+            "rrf_score": 0.01,
+            "verification_status": "verified",
+        },
+    ]
+    monkeypatch.setattr(
+        pipeline,
+        "retrieve_hybrid_knowledge_base_issues",
+        lambda description, top_k=5: hybrid_results,
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+
+    assert result["retrieval_mode"] == "hybrid"
+    assert result["status"] == "candidate_match"
+    assert result["top_rrf_score"] == 0.03
+    assert [item["issue_id"] for item in result["results"]] == [
+        "DENSE-1", "BM25-ONLY-1", "DENSE-LOW-1"
+    ]
+    assert result["results"][0]["guidance_eligible"] is True
+    assert result["results"][1]["guidance_eligible"] is False
+    assert result["results"][1]["relevance_status"] == "discovery_only"
+    assert result["results"][2]["guidance_eligible"] is False
+
+
+def test_hybrid_without_dense_threshold_match_requires_manual_review(monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_RETRIEVAL_MODE", "hybrid")
+    setup_pipeline(monkeypatch)
+    monkeypatch.setattr(
+        pipeline,
+        "retrieve_hybrid_knowledge_base_issues",
+        lambda description, top_k=5: [
+            {"issue_id": "BM25-ONLY", "similarity_score": None, "rrf_score": 0.03}
+        ],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+
+    assert result["status"] == "manual_review"
+    assert result["results"][0]["guidance_eligible"] is False
+
+
+def test_invalid_retrieval_mode_fails_clearly(monkeypatch):
+    monkeypatch.setenv("KNOWLEDGE_RETRIEVAL_MODE", "unknown")
+    setup_pipeline(monkeypatch, results=[{"similarity_score": 0.82}])
+
+    with pytest.raises(ValueError, match="KNOWLEDGE_RETRIEVAL_MODE"):
+        pipeline.analyze_knowledge_base_ticket("Application login failure")
