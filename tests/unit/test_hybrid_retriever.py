@@ -85,7 +85,7 @@ def test_candidate_pool_is_at_least_requested_top_k(monkeypatch):
         top_k=8,
     )
 
-    assert received == [8, 8]
+    assert received == [hybrid_retriever.CANDIDATE_POOL_SIZE] * 2
     assert result == []
 
 
