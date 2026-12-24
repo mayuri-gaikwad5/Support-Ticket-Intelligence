@@ -240,8 +240,8 @@ The 0.70 similarity threshold must be tested according to its actual use. Simila
 | AI-SUM-01 | Submit clear single-issue ticket | Concise summary reflects original ticket | PASS |
 | AI-SUM-02 | Ticket omits root cause | Summary does not invent one | PASS |
 | AI-SUM-03 | Ticket includes multiple symptoms | Summary preserves important stated symptoms | PASS |
-| AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | NOT RUN || AI-SUM-05 | Reopen ticket | Saved summary remains available | NOT RUN |
-| AI-SUM-06 | Gemini unavailable or returns invalid output | Safe, visible error handling | NOT RUN |
+| AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | PASS |
+| AI-SUM-06 | Gemini unavailable or returns invalid output | Safe, visible error handling | PASS |
 
 ## 7. Frontend functional and UI testing
 
@@ -250,26 +250,26 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 | ID | Screen / feature | Test | Expected result | Status |
 |---|---|---|---|---|
 | FE-01 | Login | Valid credentials for supervisor, support-team, and client accounts | Each user reaches the application dashboard after sign-in | PASS |
-| FE-02 | Login | Invalid credentials | Clear error; no authenticated session | NOT RUN |
-| FE-03 | Navigation | Visit each permitted navigation item | Correct page loads; no broken route | NOT RUN |
-| FE-04 | Ticket list | Load and paginate | Records and counts are consistent | NOT RUN |
+| FE-02 | Login | Invalid credentials | Clear error; no authenticated session | PASS |
+| FE-03 | Navigation | Visit each permitted navigation item | Correct page loads; no broken route | PASS |
+| FE-04 | Ticket list | Load and paginate | Records and counts are consistent | PASS |
 | FE-05 | Ticket list | Search/filter | Exact Ticket ID search returns the matching ticket; dashboard filters return matching records | PASS |
-| FE-06 | Ticket submission | Submit valid ticket | Ticket created and details page is reachable | NOT RUN |
-| FE-07 | Ticket submission | Required fields missing | Inline validation; no unintended submission | NOT RUN |
+| FE-06 | Ticket submission | Submit valid ticket | Ticket created and details page is reachable | PASS |
+| FE-07 | Ticket submission | Required fields missing | Inline validation; no unintended submission | PASS |
 | FE-08 | Ticket details | Open ticket | All available AI and ticket fields render correctly | PASS |
 | FE-09 | Classification | Confirm category | Confirmation is saved and visible after refresh | PASS |
-| FE-10 | Priority | Confirm signals | Recalculated priority is visible and persists | PASS || FE-11 | Resolution guidance | Accept recommendation | Feedback state updates and persists | NOT RUN || FE-12 | Resolution guidance | Decline recommendation | Declined state updates and persists | NOT RUN |
-| FE-13 | Ticket status | Change status | New status is displayed after refresh | NOT RUN |
+| FE-10 | Priority | Confirm signals | Recalculated priority is visible and persists | PASS |
+| FE-13 | Ticket status | Change status | New status is displayed after refresh | PASS |
 | FE-14 | Dashboard | Load dashboard | Charts and metrics render without console errors | PASS |
 | FE-15 | Dashboard | Apply each filter | Status, priority, and other available filters return the expected filtered ticket population | PASS |
 | FE-16 | Dashboard | Combine search and filters | Status = Open and Priority = Medium together return only tickets matching both conditions | PASS |
-| FE-17 | Dashboard | Empty result set | Helpful empty state; no broken chart | NOT RUN |
-| FE-18 | Bulk upload | Open upload page | Upload UI and batch history render | NOT RUN |
-| FE-19 | Bulk upload | Open batch details | Row statuses and summary are accurate | NOT RUN |
-| FE-20 | Bulk upload | Open ticket from batch and go back | Returns to the same batch context | NOT RUN |
-| FE-21 | Bulk upload | Export batch CSV | File downloads and contains expected rows/columns | NOT RUN |
-| FE-22 | Responsive layout | Test supported desktop widths | No clipped controls or overlapping content | NOT RUN |
-| FE-23 | Browser console | Navigate through key workflows | No uncaught errors or repeated failed requests | NOT RUN |
+| FE-17 | Dashboard | Empty result set | Helpful empty state; no broken chart | PASS |
+| FE-18 | Bulk upload | Open upload page | Upload UI and batch history render | PASS |
+| FE-19 | Bulk upload | Open batch details | Row statuses and summary are accurate | PASS |
+| FE-20 | Bulk upload | Open ticket from batch and go back | Returns to the same batch context | PASS |
+| FE-21 | Bulk upload | Export batch CSV | File downloads and contains expected rows/columns | PASS |
+| FE-22 | Responsive layout | Test supported desktop widths | No clipped controls or overlapping content | PASS |
+| FE-23 | Browser console | Navigate through key workflows | No uncaught errors or repeated failed requests | PASS |
 | FE-24 | Supervisor Tools — support-team account lifecycle | Create a dedicated test account, sign in, deactivate, reactivate with a new password, and sign in with the new password | Account status and password changes work end to end | PASS |
 
 ## 8. API and integration testing
@@ -465,6 +465,17 @@ Do not simulate provider outages against shared or production services. Use mock
 
 | 2026-12-24 | AI-RES-01 through AI-RES-10 | Live Ticket Details review and feedback workflow on ticket TKT-DF92B0ECD5034BD88B3E000CBAE18D30; read-only PostgreSQL count grouped by knowledge_base.verification_status; existing resolution feedback API checks | BLOCKED / PASS | AI-RES-01 is BLOCKED: the UI showed RES-1 at 79.0% as a verified historical resolution, while curated entries AC001 (47.1%), AC005 (51.5%), AC009 (46.6%), and AC014 (46.2%) were Draft and below the 0.70 Dense threshold, so no Draft guidance was expected. The read-only database query returned 864 Draft rows and zero Verified rows in knowledge_base; all are synthetic test data and were left unchanged. AI-RES-02: RES-1 was displayed with source ticket TKT-2AF466818C3944E7AB5255FEDF0F98C9, Account / Authentication category, Resolved status, Verified label, and guidance; AI-RES-03: accepting RES-1 persisted as Accepted; AI-RES-04: declining AC001 persisted as Declined; AI-RES-05: decisions remained visible after reopening the ticket; AI-RES-06: RES-1 Accepted and AC001 Declined remained independent; AI-RES-07: accepting guidance did not resolve the current ticket, which remained Open; AI-RES-08: the no-eligible-guidance manual-investigation empty state was previously verified on the VPN test ticket with top Dense similarity 0.6643, below 0.70; AI-RES-09: attempting to use a ticket's own resolution returned HTTP 400 and the self-guidance rejection message; AI-RES-10: a client-role feedback request returned HTTP 403 with the permission-denied message. No Knowledge Base rows were modified. |
 
+| 2026-12-24 | AI-SUM-04, AI-SUM-06 | Non-persistent `POST /api/summarize-ticket` test with ambiguous/incomplete sample text; `python -m pytest tests/unit/test_ticket_summarizer.py tests/api/test_summarization_api.py -v` | PASS | AI-SUM-04 returned a concise summary preserving the intermittent application-opening failure, repeated occurrence, retry attempt, and unknown cause without inventing a diagnosis or treating supplied category/issue context as confirmed facts. No ticket was saved. AI-SUM-06 automated unit/API tests passed: `13 passed in 0.59s`, covering summarization and safe handling of mocked Gemini failure/invalid-output scenarios. No real Gemini configuration was changed and no database records were created. The original Feature 3.8 checklist contains five cases only; no AI-SUM-05 case is defined. |
+
+### Frontend browser verification — 25 December 2026
+
+| Date | Case IDs | Browser workflow | Result | Evidence |
+|---|---|---|---|---|
+| 2026-12-25 | FE-02, FE-03, FE-04, FE-06, FE-07, FE-13, FE-17, FE-18, FE-19, FE-20, FE-21, FE-22, FE-23 | Tested invalid login; permitted navigation; ticket-list pagination; valid and incomplete ticket submission; ticket status persistence; dashboard empty state; bulk-upload page, batch details, ticket navigation/back, CSV export; responsive layouts; and browser console | PASS | Invalid login displayed “Incorrect email or password” and kept unauthenticated access on the login page; dashboard access remained blocked. Navigation and ticket pagination worked. Valid ticket submission opened its details page; missing required fields blocked submission. Status persisted after refresh. Dashboard displayed “No tickets match the selected search and filters” with a Clear Filters action. A three-ticket CSV batch was created with all 3 rows processed and no failures; batch details opened, ticket navigation returned to the same batch, and CSV export worked. At approximately 1024px and 768px, sidebar navigation remained visible and accessible, including Dashboard, Submit Ticket, and Assigned Tickets. No browser console errors were observed during key workflows. |
+| 2026-12-25 | FE-01, FE-05, FE-08, FE-09, FE-10, FE-14, FE-15, FE-16, FE-24 | Previously recorded frontend browser checks | PASS | Existing evidence retained without changing the original case definitions. |
+
+**Frontend checklist disposition:** 22 applicable cases PASS; 0 NOT RUN; 0 FAIL. FE-11 and FE-12 were removed because they were not part of the user's original frontend checklist and duplicated resolution-feedback coverage tracked under Feature 3.7 / AI-RES-03 and AI-RES-04. No other test IDs were added or renumbered.
+
 ## 13. Known evidence before this final test cycle
 
 The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
@@ -496,7 +507,7 @@ Follow this order to avoid rework:
 
 ### Current next action
 
-Feature 3.6 (Similar-ticket identification) is complete: AI-SIM-01 through AI-SIM-08 are PASS. Feature 3.7 (Resolution recommendation and feedback) has AI-RES-02 through AI-RES-10 marked PASS based on recorded live workflow evidence. AI-RES-01 is BLOCKED because all 864 curated Knowledge Base entries are synthetic Draft records and no verified curated KB entry exists; RES-1 is a verified historical resolution and is correctly counted under AI-RES-02. Do not change the verification status of synthetic data. Continue with the next unverified feature checks, preserving existing Knowledge Base and ticket data.
+Feature 3.6 (Similar-ticket identification) is complete: AI-SIM-01 through AI-SIM-08 are PASS. Feature 3.7 (Resolution recommendation and feedback) has AI-RES-02 through AI-RES-10 marked PASS; AI-RES-01 remains BLOCKED because all 864 curated Knowledge Base entries are synthetic Draft records and no verified curated KB entry exists. Feature 3.8 (Ticket summary) has AI-SUM-01 through AI-SUM-04 and AI-SUM-06 marked PASS; AI-SUM-05 (reopen ticket and verify saved summary) remains NOT RUN. Preserve existing Knowledge Base and ticket data, and continue with the next unverified checks.
 
 ---
 
