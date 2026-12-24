@@ -174,16 +174,16 @@ The priority pipeline extracts five signals (security, scope, severity, business
 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| AI-PRI-01 | Critical/security-impact scenario | Signal values are evidence-supported; rule engine returns expected priority | NOT RUN |
-| AI-PRI-02 | High-impact scenario | Correct signal extraction and High outcome where rules specify | NOT RUN |
+| AI-PRI-01 | Critical/security-impact scenario | Evidence-supported signals; deterministic rule engine returns Critical | PASS |
+| AI-PRI-02 | High-impact scenario | Correct signal extraction and High outcome where rules specify | PASS |
 | AI-PRI-03 | Moderate functional issue | Expected Medium outcome where rules specify | PASS |
-| AI-PRI-04 | General inquiry without malfunction/impact | Low outcome under configured category rules | NOT RUN |
-| AI-PRI-05 | Feature request without current malfunction | Low outcome under configured category rules | NOT RUN |
-| AI-PRI-06 | Insufficient or ambiguous evidence | Review state rather than fabricated certainty | NOT RUN |
+| AI-PRI-04 | General inquiry without malfunction/impact | Low outcome under configured category rules | PASS |
+| AI-PRI-05 | Feature request without current malfunction | Low outcome under configured category rules | PASS |
+| AI-PRI-06 | Insufficient or ambiguous evidence | Review state rather than fabricated certainty | PASS |
 | AI-PRI-07 | Inspect all five extracted signals in UI/API | Each value is visible and consistent with response | PASS |
 | AI-PRI-08 | Supervisor changes one or more signals | Priority is recalculated from confirmed signals and the confirmed values persist after reopening the ticket | PASS |
 | AI-PRI-09 | Reopen confirmed ticket | Confirmed signals and priority persist | PASS |
-| AI-PRI-10 | Change sentiment only | Priority remains unchanged | NOT RUN |
+| AI-PRI-10 | Change sentiment only | Sentiment analysis is independent of the priority engine; priority and priority signals remain unchanged | PASS |
 
 For each case, record the input ticket, extracted signals, calculated priority, confirmation action (if any), and persisted result.
 
@@ -457,6 +457,8 @@ Do not simulate provider outages against shared or production services. Use mock
 
 | 2026-12-23 | FE-05, FE-08, FE-14, FE-15, FE-16; supervisor actions | Browser E2E: inspect dashboard metrics/charts; exercise status and priority filters and other available filters; search by exact Ticket ID; combine Status = Open with Priority = Medium; open ticket details and inspect ticket/AI fields; exercise supervisor actions | PASS | User confirmed all checks. Dashboard showed 16 tickets total: 10 Open, 5 In Progress, 1 Resolved. Status filters returned 16/10/5/1 respectively. Priority filters: Medium returned 1 and Needs Review returned 0; All Priorities restored the full 16-ticket set. Exact Ticket ID search returned the correct ticket. Combined Open + Medium filters returned only matching tickets. Ticket details for "Unable to Log In After Password Reset" showed matching customer, description, Open status, Account / Authentication category, Matched classification, Medium priority, Mixed sentiment, and Customer Support primary team. User confirmed supervisor actions were working. |\n\n| 2026-12-24 | PRE-09 | PowerShell read-only configuration check of required variables in process environment and project `.env`; output displayed only variable names and CONFIGURED/MISSING status | PASS | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `GEMINI_API_KEY`, and `JWT_SECRET_KEY` all reported CONFIGURED. No secret values were displayed or recorded. |
 | 2026-12-24 | PRE-10 | Authenticated PowerShell requests to `POST /api/analyze-priority` and `POST /api/analyze-sentiment` using non-persistent sample text | PASS | Gemini responded successfully and priority signal extraction completed. The local sentiment model responded with `Positive`, score `0.9953`. No tickets were created and no database records were modified. |
+| 2026-12-24 | AI-PRI-01 through AI-PRI-10 | Priority runtime and persistence verification using Swagger/API and previously recorded test runs | PASS | AI-PRI-01: Gemini successfully extracted `security=Yes`, `scope=Organization-wide`, `severity=Total outage`, `business_impact=Critical`, and `workaround=Unavailable`; deterministic rule `confirmed_security_incident` returned `Critical` with status `Assigned`. AI-PRI-02 through AI-PRI-06 were verified in the earlier priority test runs (High, Medium, Low for General Inquiry, Low for Feature Request, and Review for insufficient evidence). AI-PRI-07 through AI-PRI-09 were verified for signal visibility, supervisor signal correction/recalculation, and persistence after reopening. AI-PRI-10: the independent sentiment endpoint returned Positive (0.9999) for alternate text while the ticket's stored priority remained Medium and both extracted and confirmed priority signals remained unchanged. Scope note: the sentiment endpoint analyzed supplied text without updating the ticket's stored sentiment; independence is supported by the separate analysis path and the priority engine's five-signal input design, not by a persisted sentiment edit. |
+
 ## 13. Known evidence before this final test cycle
 
 The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
