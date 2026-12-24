@@ -150,23 +150,46 @@ def analyze_knowledge_base_ticket(description, top_k=5):
             "results": []
         }
 
-    # RRF determines candidate ordering. Dense similarity is used only as a
-    # relevance gate for displaying resolution guidance; BM25-only and
-    # below-threshold candidates remain visible for discovery.
+    # RRF determines candidate ordering. Resolution guidance is available
+    # only for verified, approved historical resolutions meeting the
+    # Dense similarity threshold. Other candidates remain discoverable,
+    # but their resolution steps are removed from the response.
     hybrid_results = []
+
     for item in results:
         dense_score = item.get("similarity_score")
-        guidance_eligible = (
+
+        is_verified_historical_resolution = (
+            item.get("query_type") == "verified_resolution"
+            and item.get("verification_status") == "verified"
+            and bool(item.get("source_ticket_id"))
+            and item.get("source_resolution_id") is not None
+        )
+
+        meets_dense_threshold = (
             dense_score is not None
             and float(dense_score) >= SIMILARITY_THRESHOLD
         )
-        hybrid_results.append({
+
+        guidance_eligible = (
+            is_verified_historical_resolution
+            and meets_dense_threshold
+        )
+
+        candidate = {
             **item,
             "guidance_eligible": guidance_eligible,
             "relevance_status": (
-                "dense_threshold_met" if guidance_eligible else "discovery_only"
+                "dense_threshold_met"
+                if guidance_eligible
+                else "discovery_only"
             ),
-        })
+        }
+
+        if not guidance_eligible:
+            candidate.pop("resolution_steps", None)
+
+        hybrid_results.append(candidate)
 
     has_relevant_guidance = any(
         item["guidance_eligible"] for item in hybrid_results
@@ -175,14 +198,15 @@ def analyze_knowledge_base_ticket(description, top_k=5):
     if has_relevant_guidance:
         status = "candidate_match"
         message = (
-            "Hybrid matches were found. Only verified candidates meeting the "
-            "Dense relevance threshold can display resolution guidance."
+            "Hybrid matches were found. Only verified, approved historical "
+            "resolutions meeting the Dense relevance threshold can display "
+            "resolution guidance."
         )
     else:
         status = "manual_review"
         message = (
-            "Hybrid candidates are available for discovery, but none met the "
-            "Dense relevance threshold for resolution guidance. Manual review is required."
+            "Hybrid candidates are available for discovery, but none qualified "
+            "for verified resolution guidance. Manual review is required."
         )
 
     return {
