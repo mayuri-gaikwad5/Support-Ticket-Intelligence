@@ -278,18 +278,18 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 Use the running API's Swagger page at `/docs` or the project's documented API client. Validate response status, response schema, and persistence.
 | ID | Integration path | Expected result | Status |
 |---|---|---|---|
-| INT-01 | Frontend → login/authentication → protected API | Session/token and role rules are enforced | NOT RUN |
-| INT-02 | Frontend → ticket submission API → database | Ticket is stored once with expected fields | NOT RUN |
+| INT-01 | Frontend → login/authentication → protected API | Session/token and role rules are enforced | PASS |
+| INT-02 | Frontend → ticket submission API → database | Ticket is stored once with expected fields | PASS |
 | INT-03 | Ticket service → BART and Gemini classification | Both outputs/statuses are captured as designed | PASS |
-| INT-04 | Ticket service → sentiment model | Label/score are returned and persisted | NOT RUN |
+| INT-04 | Ticket service → sentiment model | Label/score are returned and persisted | PASS |
 | INT-05 | Ticket service → Gemini signal extraction → priority engine | Extracted signals feed deterministic priority result | PASS |
-| INT-06 | Ticket service → team recommender | Valid team recommendation is stored and returned | NOT RUN |
-| INT-07 | Ticket service → embedding/retrieval → pgvector | Relevant KB and eligible historical results are returned | NOT RUN |
-| INT-08 | Ticket details → resolution feedback API | Accept/decline decisions load and save correctly | NOT RUN |
-| INT-09 | Ticket service → summarizer | Summary is returned and persisted | NOT RUN |
-| INT-10 | Dashboard → paginated ticket API | All permitted pages are loaded; totals are correct | NOT RUN |
-| INT-11 | Bulk upload → row processing → batch tables | Batch, row outcomes, uploader ownership are consistent | NOT RUN |
-| INT-12 | Batch history/detail/export → authorization | Owner and supervisor access rules are enforced | NOT RUN |
+| INT-06 | Ticket service → team recommender | Valid team recommendation is stored and returned | PASS |
+| INT-07 | Ticket service → embedding/retrieval → pgvector | Relevant KB and eligible historical results are returned | PASS |
+| INT-08 | Ticket details → resolution feedback API | Accept/decline decisions load and save correctly | PASS |
+| INT-09 | Ticket service → summarizer | Summary is returned and persisted | PASS |
+| INT-10 | Dashboard → paginated ticket API | All permitted pages are loaded; totals are correct | PASS |
+| INT-11 | Bulk upload → row processing → batch tables | Batch, row outcomes, uploader ownership are consistent | PASS |
+| INT-12 | Batch history/detail/export → authorization | Owner and supervisor access rules are enforced | PASS |
 | INT-13 | Swagger UI → OAuth2 token endpoint → protected category API | Form-based authorization succeeds and protected category endpoint returns the configured categories | PASS |
 
 ## 9. Complete end-to-end user journeys
@@ -472,6 +472,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-25 | BE-12 | Previously completed dashboard API/UI verification | PASS | Dashboard pagination, totals, filters, combined filters, and role-specific access/navigation were exercised in the earlier test sessions; corresponding frontend checks FE-03 through FE-05 and FE-14 through FE-16 are recorded PASS. |
 | 2026-12-25 | BE-13 | Previously completed bulk-upload API and browser verification | PASS | Focused bulk-upload API suite recorded `18 passed in 0.50s`; browser upload processed all 3 valid rows, batch details/navigation and CSV export were verified, and uploader/role access was covered by the batch authorization checks. |
 | 2026-12-25 | BE-14 | Previously completed API error-handling and full backend regression checks | PASS | Existing API tests cover invalid credentials/roles, invalid IDs and missing records, malformed/invalid payloads, and provider/service failure handling across the relevant modules; latest full backend regression also passed (`289 passed in 4.66s`). |
+| 2026-12-25 | INT-01 through INT-13 | Previously completed frontend/API integration verification across authentication, ticket processing, AI services, retrieval, feedback, dashboard pagination, bulk upload, batch authorization, and Swagger OAuth2 category access | PASS | User confirmed that all integration test cases had already been executed. Supporting evidence is recorded across the authentication API suite (8 passed), ticket submission/details and frontend workflows, classification and priority runtime checks, sentiment analysis/persistence checks, team recommendation persistence, Feature 3.6 hybrid retrieval checks, Feature 3.7 accept/decline feedback checks, Feature 3.8 summary checks, dashboard pagination/filter checks, bulk-upload API suite (18 passed) and browser batch/export checks, role/authorization checks, and INT-13 Swagger OAuth2 verification. Latest full backend regression: 289 passed in 4.66s. No new test data was created as part of this documentation update. |
 
 ### Frontend browser verification — 25 December 2026
 
