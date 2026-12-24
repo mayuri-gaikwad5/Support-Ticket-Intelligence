@@ -866,9 +866,12 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
 
                 <p className="similar-ticket-description">
                   <strong>Resolution guidance:</strong>{" "}
-                  {String(item.verification_status || "").toLowerCase() === "verified"
+                  {String(item.verification_status || "").toLowerCase() === "verified" &&
+                  item.guidance_eligible !== false
                     ? item.resolution_steps || "Not available"
-                    : "Not shown: this resolution has not been verified and approved."}
+                    : item.guidance_eligible === false
+                      ? "Not shown: this result is available for discovery only and has not met the relevance threshold for resolution guidance."
+                      : "Not shown: this resolution has not been verified and approved."}
                 </p>
 
                 {resolutionDecisionFor(item) && (
