@@ -1,11 +1,7 @@
-﻿
-import os
-
 from ai_engine.classification.category_classifier import classify_ticket
 from ai_engine.classification.gemini_classifier import (
     classify_ticket_with_gemini,
 )
-from ai_engine.knowledge_base.retriever import retrieve_knowledge_base_issues
 from ai_engine.knowledge_base.hybrid_retriever import (
     retrieve_hybrid_knowledge_base_issues,
 )
@@ -13,15 +9,6 @@ from ai_engine.team_recommendation.team_recommender import recommend_teams
 
 
 SIMILARITY_THRESHOLD = 0.70
-RETRIEVAL_MODES = {"dense", "hybrid"}
-
-
-def get_retrieval_mode():
-    """Read the retrieval mode at runtime; Dense remains the safe default."""
-    mode = os.getenv("KNOWLEDGE_RETRIEVAL_MODE", "dense").strip().lower()
-    if mode not in RETRIEVAL_MODES:
-        raise ValueError("KNOWLEDGE_RETRIEVAL_MODE must be either 'dense' or 'hybrid'.")
-    return mode
 
 
 def combine_classifications(bart, gemini):
@@ -97,12 +84,10 @@ def combine_classifications(bart, gemini):
 
 
 def analyze_knowledge_base_ticket(description, top_k=5):
-
     bart = classify_ticket(description)
 
     try:
         gemini = classify_ticket_with_gemini(description)
-
     except Exception:
         gemini = {
             "status": "unavailable",
@@ -127,7 +112,6 @@ def analyze_knowledge_base_ticket(description, top_k=5):
                 ticket_description=description,
             )
             team_recommendation_status = "available"
-
         except Exception:
             team_recommendation_status = "unavailable"
 
@@ -149,18 +133,11 @@ def analyze_knowledge_base_ticket(description, top_k=5):
             "results": []
         }
 
-    retrieval_mode = get_retrieval_mode()
-
-    if retrieval_mode == "hybrid":
-        results = retrieve_hybrid_knowledge_base_issues(
-            description,
-            top_k=top_k,
-        )
-    else:
-        results = retrieve_knowledge_base_issues(
-            description,
-            top_k=top_k,
-        )
+    # Hybrid is the single production retrieval path: Dense + BM25 + RRF.
+    results = retrieve_hybrid_knowledge_base_issues(
+        description,
+        top_k=top_k,
+    )
 
     if not results:
         return {
@@ -169,41 +146,13 @@ def analyze_knowledge_base_ticket(description, top_k=5):
             "classification": classification,
             "team_recommendation": team_recommendation,
             "team_recommendation_status": team_recommendation_status,
-            "retrieval_mode": retrieval_mode,
+            "retrieval_mode": "hybrid",
             "results": []
         }
 
-    if retrieval_mode == "dense":
-        top_score = float(results[0]["similarity_score"])
-        relevant_results = [
-            {**item, "guidance_eligible": True}
-            for item in results
-            if float(item["similarity_score"]) >= SIMILARITY_THRESHOLD
-        ]
-
-        if relevant_results:
-            status = "candidate_match"
-            message = "Relevant guidance was found. Verify the source and applicability before using it."
-        else:
-            status = "manual_review"
-            message = "No sufficiently relevant resolution guidance was found. Manual investigation is required."
-
-        return {
-            "status": status,
-            "message": message,
-            "classification": classification,
-            "team_recommendation": team_recommendation,
-            "team_recommendation_status": team_recommendation_status,
-            "retrieval_mode": retrieval_mode,
-            "top_similarity_score": top_score,
-            "similarity_threshold": SIMILARITY_THRESHOLD,
-            "results": relevant_results
-        }
-
-    # Hybrid ranks candidates with RRF. RRF scores are ranking signals, not
-    # cosine similarities, so the Dense threshold is applied only when a
-    # candidate has an actual Dense similarity score. BM25-only and below-
-    # threshold candidates remain visible for discovery, not resolution advice.
+    # RRF determines candidate ordering. Dense similarity is used only as a
+    # relevance gate for displaying resolution guidance; BM25-only and
+    # below-threshold candidates remain visible for discovery.
     hybrid_results = []
     for item in results:
         dense_score = item.get("similarity_score")
@@ -222,6 +171,7 @@ def analyze_knowledge_base_ticket(description, top_k=5):
     has_relevant_guidance = any(
         item["guidance_eligible"] for item in hybrid_results
     )
+
     if has_relevant_guidance:
         status = "candidate_match"
         message = (
@@ -241,7 +191,7 @@ def analyze_knowledge_base_ticket(description, top_k=5):
         "classification": classification,
         "team_recommendation": team_recommendation,
         "team_recommendation_status": team_recommendation_status,
-        "retrieval_mode": retrieval_mode,
+        "retrieval_mode": "hybrid",
         "top_rrf_score": hybrid_results[0].get("rrf_score"),
         "similarity_threshold": SIMILARITY_THRESHOLD,
         "results": hybrid_results
