@@ -240,8 +240,9 @@ The 0.70 similarity threshold must be tested according to its actual use. Simila
 | AI-SUM-01 | Submit clear single-issue ticket | Concise summary reflects original ticket | PASS |
 | AI-SUM-02 | Ticket omits root cause | Summary does not invent one | PASS |
 | AI-SUM-03 | Ticket includes multiple symptoms | Summary preserves important stated symptoms | PASS |
-| AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | NOT RUN || AI-SUM-05 | Reopen ticket | Saved summary remains available | NOT RUN |
-| AI-SUM-06 | Gemini unavailable or returns invalid output | Safe, visible error handling | NOT RUN |
+| AI-SUM-04 | Ticket is ambiguous/incomplete | Uncertainty is preserved; missing facts are not invented | PASS |
+| AI-SUM-05 | Reopen ticket | Saved summary remains available | NOT RUN |
+| AI-SUM-06 | Gemini unavailable or returns invalid output | Safe, visible error handling | PASS |
 
 ## 7. Frontend functional and UI testing
 
@@ -465,6 +466,8 @@ Do not simulate provider outages against shared or production services. Use mock
 
 | 2026-12-24 | AI-RES-01 through AI-RES-10 | Live Ticket Details review and feedback workflow on ticket TKT-DF92B0ECD5034BD88B3E000CBAE18D30; read-only PostgreSQL count grouped by knowledge_base.verification_status; existing resolution feedback API checks | BLOCKED / PASS | AI-RES-01 is BLOCKED: the UI showed RES-1 at 79.0% as a verified historical resolution, while curated entries AC001 (47.1%), AC005 (51.5%), AC009 (46.6%), and AC014 (46.2%) were Draft and below the 0.70 Dense threshold, so no Draft guidance was expected. The read-only database query returned 864 Draft rows and zero Verified rows in knowledge_base; all are synthetic test data and were left unchanged. AI-RES-02: RES-1 was displayed with source ticket TKT-2AF466818C3944E7AB5255FEDF0F98C9, Account / Authentication category, Resolved status, Verified label, and guidance; AI-RES-03: accepting RES-1 persisted as Accepted; AI-RES-04: declining AC001 persisted as Declined; AI-RES-05: decisions remained visible after reopening the ticket; AI-RES-06: RES-1 Accepted and AC001 Declined remained independent; AI-RES-07: accepting guidance did not resolve the current ticket, which remained Open; AI-RES-08: the no-eligible-guidance manual-investigation empty state was previously verified on the VPN test ticket with top Dense similarity 0.6643, below 0.70; AI-RES-09: attempting to use a ticket's own resolution returned HTTP 400 and the self-guidance rejection message; AI-RES-10: a client-role feedback request returned HTTP 403 with the permission-denied message. No Knowledge Base rows were modified. |
 
+| 2026-12-24 | AI-SUM-04, AI-SUM-06 | Non-persistent `POST /api/summarize-ticket` test with ambiguous/incomplete sample text; `python -m pytest tests/unit/test_ticket_summarizer.py tests/api/test_summarization_api.py -v` | PASS | AI-SUM-04 returned a concise summary preserving the intermittent application-opening failure, repeated occurrence, retry attempt, and unknown cause without inventing a diagnosis or treating supplied category/issue context as confirmed facts. No ticket was saved. AI-SUM-06 automated unit/API tests passed: `13 passed in 0.59s`, covering summarization and safe handling of mocked Gemini failure/invalid-output scenarios. No real Gemini configuration was changed and no database records were created. AI-SUM-05 (reopen ticket and verify saved summary) remains NOT RUN. |
+
 ## 13. Known evidence before this final test cycle
 
 The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
@@ -496,7 +499,7 @@ Follow this order to avoid rework:
 
 ### Current next action
 
-Feature 3.6 (Similar-ticket identification) is complete: AI-SIM-01 through AI-SIM-08 are PASS. Feature 3.7 (Resolution recommendation and feedback) has AI-RES-02 through AI-RES-10 marked PASS based on recorded live workflow evidence. AI-RES-01 is BLOCKED because all 864 curated Knowledge Base entries are synthetic Draft records and no verified curated KB entry exists; RES-1 is a verified historical resolution and is correctly counted under AI-RES-02. Do not change the verification status of synthetic data. Continue with the next unverified feature checks, preserving existing Knowledge Base and ticket data.
+Feature 3.6 (Similar-ticket identification) is complete: AI-SIM-01 through AI-SIM-08 are PASS. Feature 3.7 (Resolution recommendation and feedback) has AI-RES-02 through AI-RES-10 marked PASS; AI-RES-01 remains BLOCKED because all 864 curated Knowledge Base entries are synthetic Draft records and no verified curated KB entry exists. Feature 3.8 (Ticket summary) has AI-SUM-01 through AI-SUM-04 and AI-SUM-06 marked PASS; AI-SUM-05 (reopen ticket and verify saved summary) remains NOT RUN. Preserve existing Knowledge Base and ticket data, and continue with the next unverified checks.
 
 ---
 
