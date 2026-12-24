@@ -67,6 +67,7 @@ def sample_row(score=0.92):
         ["Reset password"],
         ["Escalate to IT administrator"],
         "verified",
+        "Open",
         score,
     )
 
@@ -118,6 +119,8 @@ def test_retrieves_knowledge_base_results(monkeypatch):
     assert results[0]["issue_id"] == "KB-001"
     assert results[0]["issue_title"] == "Unable to access employee portal"
     assert results[0]["similarity_score"] == 0.92
+    assert results[0]["ticket_status"] == "Open"
+    assert "ticket_status" in connection.fake_cursor.query
     assert results[0]["rank"] == 1
 
     assert model.received_texts == ["Cannot sign in"]
@@ -143,6 +146,7 @@ def approved_sample_row(score=0.91):
         "Restarted service and validated recovery",
         "",
         "verified",
+        "Resolved",
         score,
         "TKT-SOURCE",
         21,
@@ -161,6 +165,8 @@ def test_retrieves_only_approved_ticket_resolution_corpus(monkeypatch):
     assert len(results) == 1
     assert results[0]["issue_id"] == "RES-21"
     assert results[0]["source_ticket_id"] == "TKT-SOURCE"
+    assert results[0]["ticket_status"] == "Resolved"
+    assert "t.ticket_status" in approved_connection.fake_cursor.query
     assert results[0]["source_resolution_id"] == 21
     assert "FROM approved_ticket_resolutions" in approved_connection.fake_cursor.query
     assert "approval_status = 'approved'" not in approved_connection.fake_cursor.query
