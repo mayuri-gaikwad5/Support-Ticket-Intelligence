@@ -125,6 +125,11 @@ def test_hybrid_returns_candidate_match_when_dense_threshold_is_met(monkeypatch)
         monkeypatch,
         results=[{
             "issue_id": "RES-1",
+            "query_type": "verified_resolution",
+            "verification_status": "verified",
+            "source_ticket_id": "TKT-1",
+            "source_resolution_id": 1,
+            "resolution_steps": "Verified resolution steps",
             "similarity_score": 0.85,
             "rrf_score": 0.032,
         }],
@@ -145,6 +150,11 @@ def test_hybrid_keeps_candidate_at_dense_threshold_eligible(monkeypatch):
         monkeypatch,
         results=[{
             "issue_id": "RES-1",
+            "query_type": "verified_resolution",
+            "verification_status": "verified",
+            "source_ticket_id": "TKT-1",
+            "source_resolution_id": 1,
+            "resolution_steps": "Verified resolution steps",
             "similarity_score": 0.70,
             "rrf_score": 0.03,
         }],
@@ -177,9 +187,25 @@ def test_hybrid_filters_guidance_but_preserves_candidate_ranking(monkeypatch):
     setup_pipeline(
         monkeypatch,
         results=[
-            {"issue_id": "KB-1", "similarity_score": 0.85, "rrf_score": 0.04},
+            {
+                "issue_id": "KB-1",
+                "query_type": "verified_resolution",
+                "verification_status": "verified",
+                "source_ticket_id": "TKT-1",
+                "source_resolution_id": 1,
+                "similarity_score": 0.85,
+                "rrf_score": 0.04,
+            },
             {"issue_id": "KB-2", "similarity_score": 0.69, "rrf_score": 0.03},
-            {"issue_id": "KB-3", "similarity_score": 0.70, "rrf_score": 0.02},
+            {
+                "issue_id": "KB-3",
+                "query_type": "verified_resolution",
+                "verification_status": "verified",
+                "source_ticket_id": "TKT-3",
+                "source_resolution_id": 3,
+                "similarity_score": 0.70,
+                "rrf_score": 0.02,
+            },
             {"issue_id": "KB-4", "similarity_score": 0.42, "rrf_score": 0.01},
         ],
     )
@@ -339,3 +365,70 @@ def test_hybrid_candidate_without_dense_threshold_match_requires_manual_review(
 
     assert result["status"] == "manual_review"
     assert all(not item["guidance_eligible"] for item in result["results"])
+
+
+def test_draft_candidate_never_exposes_resolution_steps(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "DRAFT-1",
+            "query_type": "client_variation",
+            "verification_status": "Draft",
+            "resolution_steps": "Unapproved draft instructions",
+            "similarity_score": 0.92,
+            "rrf_score": 0.04,
+        }],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+    candidate = result["results"][0]
+
+    assert candidate["guidance_eligible"] is False
+    assert candidate["relevance_status"] == "discovery_only"
+    assert "resolution_steps" not in candidate
+
+
+def test_below_threshold_verified_candidate_hides_resolution_steps(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "RES-LOW",
+            "query_type": "verified_resolution",
+            "verification_status": "verified",
+            "source_ticket_id": "TKT-LOW",
+            "source_resolution_id": 2,
+            "resolution_steps": "Verified but weakly matched steps",
+            "similarity_score": 0.69,
+            "rrf_score": 0.03,
+        }],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+    candidate = result["results"][0]
+
+    assert candidate["guidance_eligible"] is False
+    assert candidate["relevance_status"] == "discovery_only"
+    assert "resolution_steps" not in candidate
+
+
+def test_verified_candidate_above_threshold_retains_resolution_steps(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "RES-1",
+            "query_type": "verified_resolution",
+            "verification_status": "verified",
+            "source_ticket_id": "TKT-1",
+            "source_resolution_id": 1,
+            "resolution_steps": "Approved resolution instructions",
+            "similarity_score": 0.85,
+            "rrf_score": 0.03,
+        }],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+    candidate = result["results"][0]
+
+    assert candidate["guidance_eligible"] is True
+    assert candidate["resolution_steps"] == "Approved resolution instructions"
+
