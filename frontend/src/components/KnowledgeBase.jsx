@@ -40,12 +40,18 @@ function KnowledgeBase({
 
         <p>{knowledgeBaseResult.message}</p>
 
-        {knowledgeBaseResult.top_similarity_score !== undefined && (
+        {knowledgeBaseResult.retrieval_mode === "hybrid" &&
+          knowledgeBaseResult.top_rrf_score !== undefined ? (
           <span>
-            Top similarity:{" "}
+            Top hybrid rank score:{" "}
+            {Number(knowledgeBaseResult.top_rrf_score).toFixed(4)}
+          </span>
+        ) : knowledgeBaseResult.top_similarity_score !== undefined ? (
+          <span>
+            Top dense similarity:{" "}
             {percent(knowledgeBaseResult.top_similarity_score)}
           </span>
-        )}
+        ) : null}
       </div>
 
       {results.length > 0 ? (
@@ -56,7 +62,8 @@ function KnowledgeBase({
             );
 
             const isVerified =
-              item.verification_status?.toLowerCase() === "verified";
+              item.verification_status?.toLowerCase() === "verified" &&
+              item.guidance_eligible !== false;
 
             return (
               <article
@@ -66,7 +73,11 @@ function KnowledgeBase({
                 <div className="result-top">
                   <span>#{item.rank}</span>
                   <span>
-                    Similarity: {percent(item.similarity_score)}
+                    {item.similarity_score != null
+                      ? `Dense similarity: ${percent(item.similarity_score)}`
+                      : item.rrf_score != null
+                        ? `Hybrid rank score: ${Number(item.rrf_score).toFixed(4)}`
+                        : "Similarity: N/A"}
                   </span>
                 </div>
 
@@ -104,8 +115,9 @@ function KnowledgeBase({
                   </div>
                 ) : (
                   <p className="detail-copy">
-                    Resolution steps are not displayed because this
-                    knowledge-base entry has not been verified.
+                    {item.guidance_eligible === false
+                      ? "Resolution steps are hidden because this result is discovery-only and has not met the relevance threshold."
+                      : "Resolution steps are not displayed because this knowledge-base entry has not been verified."}
                   </p>
                 )}
 
