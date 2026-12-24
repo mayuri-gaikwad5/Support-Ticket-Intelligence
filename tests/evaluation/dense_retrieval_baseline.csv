@@ -1,0 +1,3 @@
+query_id,query_text,expected_issue_id,notes
+DENSE-001,"A customer cannot log in after resetting their password. The system displays an authentication error despite a successful password reset.",RES-1,"Paraphrased version of the known verified SupportIQ login-failure resolution."
+DENSE-002,"The customer cannot log in to the SupportIQ application. After entering valid credentials, the login page displays an authentication error and does not open the dashboard. The issue persists after refreshing the page. Please investigate.",RES-1,"Near-exact version of the source ticket for the known verified login-failure resolution."
