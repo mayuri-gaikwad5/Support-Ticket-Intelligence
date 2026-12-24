@@ -377,7 +377,7 @@ def test_hybrid_candidate_without_dense_threshold_match_requires_manual_review(
     assert all(not item["guidance_eligible"] for item in result["results"])
 
 
-def test_draft_candidate_never_exposes_resolution_steps(monkeypatch):
+def test_draft_candidate_above_threshold_exposes_unverified_guidance(monkeypatch):
     setup_pipeline(
         monkeypatch,
         results=[{
@@ -393,6 +393,74 @@ def test_draft_candidate_never_exposes_resolution_steps(monkeypatch):
     result = pipeline.analyze_knowledge_base_ticket("Application login failure")
     candidate = result["results"][0]
 
+    assert result["status"] == "candidate_match"
+    assert candidate["guidance_eligible"] is True
+    assert candidate["relevance_status"] == "dense_threshold_met"
+    assert candidate["verification_status"] == "Draft"
+    assert candidate["resolution_steps"] == "Unapproved draft instructions"
+
+
+def test_draft_candidate_at_threshold_exposes_unverified_guidance(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "DRAFT-AT-THRESHOLD",
+            "query_type": "client_variation",
+            "verification_status": "Draft",
+            "resolution_steps": "Draft instructions",
+            "similarity_score": 0.70,
+            "rrf_score": 0.03,
+        }],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+    candidate = result["results"][0]
+
+    assert result["status"] == "candidate_match"
+    assert candidate["guidance_eligible"] is True
+    assert candidate["resolution_steps"] == "Draft instructions"
+
+
+def test_draft_candidate_below_threshold_hides_resolution_steps(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "DRAFT-LOW",
+            "query_type": "client_variation",
+            "verification_status": "Draft",
+            "resolution_steps": "Below-threshold draft instructions",
+            "similarity_score": 0.69,
+            "rrf_score": 0.03,
+        }],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+    candidate = result["results"][0]
+
+    assert result["status"] == "manual_review"
+    assert candidate["guidance_eligible"] is False
+    assert candidate["relevance_status"] == "discovery_only"
+    assert "resolution_steps" not in candidate
+
+
+def test_draft_candidate_without_dense_score_does_not_bypass_threshold(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "DRAFT-BM25-ONLY",
+            "query_type": "client_variation",
+            "verification_status": "Draft",
+            "resolution_steps": "Draft instructions",
+            "similarity_score": None,
+            "bm25_score": 4.2,
+            "rrf_score": 0.03,
+        }],
+    )
+
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+    candidate = result["results"][0]
+
+    assert result["status"] == "manual_review"
     assert candidate["guidance_eligible"] is False
     assert candidate["relevance_status"] == "discovery_only"
     assert "resolution_steps" not in candidate
