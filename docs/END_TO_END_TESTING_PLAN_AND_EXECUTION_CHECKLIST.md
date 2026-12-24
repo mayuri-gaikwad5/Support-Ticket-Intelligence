@@ -220,16 +220,18 @@ The 0.70 similarity threshold must be tested according to its actual use. Simila
 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| AI-RES-01 | Ticket has relevant verified KB resolution | Resolution guidance is displayed with source information | NOT RUN |
-| AI-RES-02 | Ticket has relevant approved historical resolution | Historical guidance is displayed and identified as such | NOT RUN |
-| AI-RES-03 | Accept one recommendation | Accepted decision is stored for that recommendation | NOT RUN |
-| AI-RES-04 | Decline one recommendation | Declined decision is stored for that recommendation | NOT RUN |
-| AI-RES-05 | Reopen ticket after decision | Previous decision is displayed accurately | NOT RUN |
-| AI-RES-06 | Accept one and decline another | Decisions remain independent per recommendation | NOT RUN |
-| AI-RES-07 | Accept resolution guidance | Current ticket does not automatically become Resolved | NOT RUN |
+| AI-RES-01 | Ticket has relevant verified KB resolution | Resolution guidance is displayed with source information | BLOCKED |
+| AI-RES-02 | Ticket has relevant approved historical resolution | Historical guidance is displayed and identified as such | PASS |
+| AI-RES-03 | Accept one recommendation | Accepted decision is stored for that recommendation | PASS |
+| AI-RES-04 | Decline one recommendation | Declined decision is stored for that recommendation | PASS |
+| AI-RES-05 | Reopen ticket after decision | Previous decision is displayed accurately | PASS |
+| AI-RES-06 | Accept one and decline another | Decisions remain independent per recommendation | PASS |
+| AI-RES-07 | Accept resolution guidance | Current ticket does not automatically become Resolved | PASS |
 | AI-RES-08 | No sufficiently relevant verified resolution | Clear manual-investigation empty state appears | PASS |
-| AI-RES-09 | Current ticket's own resolution is a candidate | Self-recommendation is blocked | NOT RUN |
-| AI-RES-10 | User without required role submits feedback | Access is rejected | NOT RUN |
+| AI-RES-09 | Current ticket's own resolution is a candidate | Self-recommendation is blocked | PASS |
+| AI-RES-10 | User without required role submits feedback | Access is rejected | PASS |
+
+**AI-RES-01 disposition (24 December 2026): BLOCKED — test-data limitation, not a product failure.** The curated knowledge_base contains 864 synthetic records, and a read-only status count confirmed that all 864 are Draft; there are no verified curated KB entries to exercise this scenario. Do not promote synthetic records to Verified merely to satisfy the test. RES-1 is a verified, supervisor-approved historical ticket resolution and supports AI-RES-02, not AI-RES-01, because it belongs to the historical-resolution source rather than the curated knowledge_base. The current pipeline separately permits Draft curated entries to expose guidance only when their Dense similarity is at least 0.70; Draft status remains explicitly unverified.
 
 ### 6.7 Ticket summary — Feature 3.8
 
@@ -461,6 +463,8 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-24 16:45 IST | BE-15, REG-01, REG-02, REG-04 | On branch `feat/dynamic-classification-categories`: `python -m pytest tests\\unit\\test_knowledge_base_pipeline.py -v`; focused KB/resolution regression command covering `test_knowledge_base_api.py`, `test_accepted_resolutions_api.py`, `test_resolutions_workflow_api.py`, `test_resolution_feedback_api.py`, `test_supervisor_resolution_approval_api.py`, `test_knowledge_base_retriever.py`, and `test_knowledge_base_pipeline.py`; `python -m pytest tests -q`; from `frontend`, `npm run build`; `git status --short` | PASS | Hybrid-only pipeline suite: `17 passed in 0.14s`. Focused KB/resolution suite: `59 passed in 0.58s`. Full backend regression: `283 passed in 3.29s`. User confirmed the frontend production build completed successfully. Git synchronization was completed by rebasing the single local HTTP 422 fix commit onto the two remote Hybrid-only commits; final history showed `bbc8f60`, `531ebb3`, and `70ec211` above `78e6bbb`. Final `git status --short` showed only the five previously identified untracked evaluation CSVs; no unexpected tracked changes. All five CSVs were preserved. The focused suites overlap with the full suite; counts are reported separately, not added together. These are automated regression/build results and do not mark pending manual UI or E2E cases as passed. |
 | 2026-12-24 | AI-SIM-01 through AI-SIM-08 | Read-only live backend checks against existing records using `retrieve_hybrid_knowledge_base_issues`; paraphrase, unrelated-query, ranking, metadata, curated-vs-historical distinction, verified-resolution threshold/guidance safety, and self-match checks | PASS | All eight Feature 3.6 scenarios passed. AI-SIM-01 returned existing approved historical resolution RES-1 for source ticket `TKT-2AF466818C3944E7AB5255FEDF0F98C9` (Resolved, verified). AI-SIM-02 found the paraphrased login issue at rank 1; AI-SIM-03 did not present unrelated records as strong matches; AI-SIM-04 confirmed RRF ranking and scores; AI-SIM-05 live retest confirmed `TICKET STATUS: Resolved` and `VERIFICATION: verified` for RES-1; AI-SIM-06 distinguished curated KB candidates from historical tickets using source/query metadata; AI-SIM-07 confirmed only eligible verified resolutions at/above 0.70 expose resolution steps while draft/below-threshold candidates remain discovery-only; AI-SIM-08 found no self-match. The live check was rerun after the metadata fix and the user then pulled the documentation update successfully. The Hugging Face unauthenticated-request warning appeared, but model loading and retrieval completed successfully. Tests used existing records only; no tickets were created and no database/Knowledge Base rows were modified. |
 
+| 2026-12-24 | AI-RES-01 through AI-RES-10 | Live Ticket Details review and feedback workflow on ticket TKT-DF92B0ECD5034BD88B3E000CBAE18D30; read-only PostgreSQL count grouped by knowledge_base.verification_status; existing resolution feedback API checks | BLOCKED / PASS | AI-RES-01 is BLOCKED: the UI showed RES-1 at 79.0% as a verified historical resolution, while curated entries AC001 (47.1%), AC005 (51.5%), AC009 (46.6%), and AC014 (46.2%) were Draft and below the 0.70 Dense threshold, so no Draft guidance was expected. The read-only database query returned 864 Draft rows and zero Verified rows in knowledge_base; all are synthetic test data and were left unchanged. AI-RES-02: RES-1 was displayed with source ticket TKT-2AF466818C3944E7AB5255FEDF0F98C9, Account / Authentication category, Resolved status, Verified label, and guidance; AI-RES-03: accepting RES-1 persisted as Accepted; AI-RES-04: declining AC001 persisted as Declined; AI-RES-05: decisions remained visible after reopening the ticket; AI-RES-06: RES-1 Accepted and AC001 Declined remained independent; AI-RES-07: accepting guidance did not resolve the current ticket, which remained Open; AI-RES-08: the no-eligible-guidance manual-investigation empty state was previously verified on the VPN test ticket with top Dense similarity 0.6643, below 0.70; AI-RES-09: attempting to use a ticket's own resolution returned HTTP 400 and the self-guidance rejection message; AI-RES-10: a client-role feedback request returned HTTP 403 with the permission-denied message. No Knowledge Base rows were modified. |
+
 ## 13. Known evidence before this final test cycle
 
 The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
@@ -492,7 +496,7 @@ Follow this order to avoid rework:
 
 ### Current next action
 
-Feature 3.6 (Similar-ticket identification) is complete: AI-SIM-01 through AI-SIM-08 are PASS, including live Hybrid Retrieval confirmation that RES-1 is a verified historical resolution for a Resolved source ticket. Continue with Feature 3.7 (Resolution recommendation and feedback), starting with focused backend/API checks and then the live recommendation and accept/decline persistence scenarios. Preserve the existing Knowledge Base and ticket data; use read-only checks or dedicated test records only where a state-changing feedback test is required. Update each case only after its evidence is confirmed.
+Feature 3.6 (Similar-ticket identification) is complete: AI-SIM-01 through AI-SIM-08 are PASS. Feature 3.7 (Resolution recommendation and feedback) has AI-RES-02 through AI-RES-10 marked PASS based on recorded live workflow evidence. AI-RES-01 is BLOCKED because all 864 curated Knowledge Base entries are synthetic Draft records and no verified curated KB entry exists; RES-1 is a verified historical resolution and is correctly counted under AI-RES-02. Do not change the verification status of synthetic data. Continue with the next unverified feature checks, preserving existing Knowledge Base and ticket data.
 
 ---
 
