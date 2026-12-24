@@ -163,7 +163,7 @@ def update_support_user_status(
 ):
     if request.is_active and not request.new_password:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="A new password is required when reactivating an account.",
         )
 
