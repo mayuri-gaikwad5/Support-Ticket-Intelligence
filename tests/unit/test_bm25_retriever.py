@@ -59,6 +59,11 @@ def test_bm25_uses_richer_symptom_and_resolution_fields():
             symptoms="authentication error after password reset",
             resolution_steps="reset authentication token",
         ),
+        record(
+            "KB-3",
+            "Payment processing delay",
+            symptoms="checkout transaction is pending",
+        ),
     ]
 
     results = rank_documents("authentication error password reset", records)
