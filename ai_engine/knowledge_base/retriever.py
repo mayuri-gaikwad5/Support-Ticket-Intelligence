@@ -60,6 +60,7 @@ def retrieve_knowledge_base_issues(
                 resolution_steps,
                 escalation_conditions,
                 verification_status,
+                NULL::text AS ticket_status,
                 1 - (embedding <=> %s::vector) AS similarity_score,
                 ROW_NUMBER() OVER (
                     PARTITION BY issue_id
@@ -81,6 +82,7 @@ def retrieve_knowledge_base_issues(
             resolution_steps,
             escalation_conditions,
             verification_status,
+            ticket_status,
             similarity_score,
             NULL::text AS source_ticket_id,
             NULL::bigint AS source_resolution_id
@@ -109,6 +111,7 @@ def retrieve_knowledge_base_issues(
         "resolution_steps",
         "escalation_conditions",
         "verification_status",
+        "ticket_status",
         "similarity_score",
         "source_ticket_id",
         "source_resolution_id",
@@ -141,6 +144,7 @@ def retrieve_knowledge_base_issues(
                     r.resolution_steps,
                     '' AS escalation_conditions,
                     'verified' AS verification_status,
+                    t.ticket_status,
                     1 - (k.embedding <=> %s::vector) AS similarity_score,
                     k.source_ticket_id,
                     k.resolution_id AS source_resolution_id
