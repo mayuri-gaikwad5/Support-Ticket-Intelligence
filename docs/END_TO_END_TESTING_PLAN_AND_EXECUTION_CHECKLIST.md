@@ -205,14 +205,14 @@ Do not expect a single exact team for ambiguous tickets unless the feature speci
 
 | ID | Scenario | Expected result | Status |
 |---|---|---|---|
-| AI-SIM-01 | Submit ticket similar to a known approved historical issue | Relevant historical ticket appears among top results | NOT RUN |
-| AI-SIM-02 | Submit paraphrased version of known issue | Semantic retrieval finds relevant match | NOT RUN |
-| AI-SIM-03 | Submit unrelated issue | Unrelated records are not presented as strong matches | NOT RUN |
-| AI-SIM-04 | Inspect result ranking | Similarity scores are present and ordered appropriately | NOT RUN |
-| AI-SIM-05 | Inspect historical result metadata | Category, ticket status, and available resolution details are shown | NOT RUN |
-| AI-SIM-06 | Inspect curated KB result | KB result is clearly distinguishable from historical ticket | NOT RUN |
-| AI-SIM-07 | No relevant resolution above threshold | Similar-ticket information is not incorrectly hidden if Feature 3.6 requires it; resolution eligibility remains distinct | NOT RUN |
-| AI-SIM-08 | Current ticket is evaluated | It is not recommended as its own similar historical resolution | NOT RUN |
+| AI-SIM-01 | Submit ticket similar to a known approved historical issue | Relevant historical ticket appears among top results | PASS |
+| AI-SIM-02 | Submit paraphrased version of known issue | Semantic retrieval finds relevant match | PASS |
+| AI-SIM-03 | Submit unrelated issue | Unrelated records are not presented as strong matches | PASS |
+| AI-SIM-04 | Inspect result ranking | Similarity scores are present and ordered appropriately | PASS |
+| AI-SIM-05 | Inspect historical result metadata | Category, ticket status, and available resolution details are shown | PASS |
+| AI-SIM-06 | Inspect curated KB result | KB result is clearly distinguishable from historical ticket | PASS |
+| AI-SIM-07 | No relevant resolution above threshold | Similar-ticket information is not incorrectly hidden if Feature 3.6 requires it; resolution eligibility remains distinct | PASS |
+| AI-SIM-08 | Current ticket is evaluated | It is not recommended as its own similar historical resolution | PASS |
 
 The 0.70 similarity threshold must be tested according to its actual use. Similar-ticket discovery and verified-resolution eligibility are related but should not be conflated.
 
@@ -459,6 +459,8 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-24 | AI-PRI-01 through AI-PRI-10 | Priority runtime and persistence verification using Swagger/API and previously recorded test runs | PASS | AI-PRI-01: Gemini successfully extracted `security=Yes`, `scope=Organization-wide`, `severity=Total outage`, `business_impact=Critical`, and `workaround=Unavailable`; deterministic rule `confirmed_security_incident` returned `Critical` with status `Assigned`. AI-PRI-02 through AI-PRI-06 were verified in the earlier priority test runs (High, Medium, Low for General Inquiry, Low for Feature Request, and Review for insufficient evidence). AI-PRI-07 through AI-PRI-09 were verified for signal visibility, supervisor signal correction/recalculation, and persistence after reopening. AI-PRI-10: the independent sentiment endpoint returned Positive (0.9999) for alternate text while the ticket's stored priority remained Medium and both extracted and confirmed priority signals remained unchanged. Scope note: the sentiment endpoint analyzed supplied text without updating the ticket's stored sentiment; independence is supported by the separate analysis path and the priority engine's five-signal input design, not by a persisted sentiment edit. |
 
 | 2026-12-24 16:45 IST | BE-15, REG-01, REG-02, REG-04 | On branch `feat/dynamic-classification-categories`: `python -m pytest tests\\unit\\test_knowledge_base_pipeline.py -v`; focused KB/resolution regression command covering `test_knowledge_base_api.py`, `test_accepted_resolutions_api.py`, `test_resolutions_workflow_api.py`, `test_resolution_feedback_api.py`, `test_supervisor_resolution_approval_api.py`, `test_knowledge_base_retriever.py`, and `test_knowledge_base_pipeline.py`; `python -m pytest tests -q`; from `frontend`, `npm run build`; `git status --short` | PASS | Hybrid-only pipeline suite: `17 passed in 0.14s`. Focused KB/resolution suite: `59 passed in 0.58s`. Full backend regression: `283 passed in 3.29s`. User confirmed the frontend production build completed successfully. Git synchronization was completed by rebasing the single local HTTP 422 fix commit onto the two remote Hybrid-only commits; final history showed `bbc8f60`, `531ebb3`, and `70ec211` above `78e6bbb`. Final `git status --short` showed only the five previously identified untracked evaluation CSVs; no unexpected tracked changes. All five CSVs were preserved. The focused suites overlap with the full suite; counts are reported separately, not added together. These are automated regression/build results and do not mark pending manual UI or E2E cases as passed. |
+| 2026-12-24 | AI-SIM-01 through AI-SIM-08 | Read-only live backend checks against existing records using `retrieve_hybrid_knowledge_base_issues`; paraphrase, unrelated-query, ranking, metadata, curated-vs-historical distinction, verified-resolution threshold/guidance safety, and self-match checks | PASS | All eight Feature 3.6 scenarios passed. AI-SIM-01 returned existing approved historical resolution RES-1 for source ticket `TKT-2AF466818C3944E7AB5255FEDF0F98C9` (Resolved, verified). AI-SIM-02 found the paraphrased login issue at rank 1; AI-SIM-03 did not present unrelated records as strong matches; AI-SIM-04 confirmed RRF ranking and scores; AI-SIM-05 live retest confirmed historical ticket status `Resolved` and verification `verified`; AI-SIM-06 distinguished curated KB candidates from historical tickets using source/query metadata; AI-SIM-07 confirmed only eligible verified resolutions at/above 0.70 expose resolution steps while draft/below-threshold candidates remain discovery-only; AI-SIM-08 found no self-match. Tests used existing records only; no tickets were created and no database/Knowledge Base rows were modified. |
+
 ## 13. Known evidence before this final test cycle
 
 The following evidence was reported in earlier project sessions. It is useful context, but it does not replace the final regression run:
