@@ -137,7 +137,6 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-16 | Classification and category-management APIs | Classification endpoint validation/error handling; category listing/creation, role restrictions, duplicate handling, and service failure handling | PASS |
 | BE-17 | Ticket status and lifecycle API | Status updates, invalid status, missing ticket, database failure, supervisor-only resolution, and reopening behavior | PASS |
 | BE-18 | Support-team account lifecycle API | Supervisor-only deactivation, reactivation with a new password, required-password validation, and unknown-account handling | PASS |
-
 **Full-suite rule:** run the complete suite after focused issues are resolved. If it fails, capture the first failing test and full traceback; do not hide failures by rerunning only passing tests.
 
 ## 6. AI/ML feature verification
@@ -152,8 +151,8 @@ AI outputs must be checked for both correctness of structure and reasonable evid
 | AI-CLS-02 | Add a temporary category as supervisor | Category is saved and appears in category list | PASS |
 | AI-CLS-03 | Submit a ticket matching the new category | BART/Gemini can consider the new category without code edit | PASS |
 | AI-CLS-04 | Confirm a category manually | Confirmed category and confirmation record persist; UI showed Confirmed after refresh | PASS |
-| AI-CLS-05 | Attempt category management as unauthorized role | Request is rejected according to role policy | NOT RUN |
-| AI-CLS-06 | Restart backend and reload categories | Persisted category remains available | NOT RUN |
+| AI-CLS-05 | Attempt category management as unauthorized role | Request is rejected according to role policy | PASS |
+| AI-CLS-06 | Restart backend and reload categories | Persisted category remains available | PASS |
 
 Use a clearly labelled temporary category and remove it only through the supported UI/API after dependent test cases are complete, if removal is supported. If categories cannot be deleted, use an agreed test category and leave it documented.
 
@@ -276,7 +275,6 @@ Run these checks in the browser using the appropriate test roles. Capture screen
 ## 8. API and integration testing
 
 Use the running API's Swagger page at `/docs` or the project's documented API client. Validate response status, response schema, and persistence.
-
 | ID | Integration path | Expected result | Status |
 |---|---|---|---|
 | INT-01 | Frontend → login/authentication → protected API | Session/token and role rules are enforced | NOT RUN |
@@ -416,8 +414,7 @@ Do not simulate provider outages against shared or production services. Use mock
 
 | 2026-12-23 | Ticket submission and listing API tests (partial BE-04 coverage) | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py -v` | PASS | `11 passed in 0.26s`; submission validation/auto-assignment and listing filters/pagination-parameter validation passed. Ticket-detail and remaining pagination behavior still need separate verification; BE-04 remains NOT RUN until full scope is covered |
 | 2026-12-23 | BE-11 | `python -m pytest tests/api/test_summarization_api.py -v` | PASS | `5 passed in 0.13s`; summarization success, optional defaults, short-description validation, and ValueError/unexpected-error handling tests passed |
-| 2026-12-23 | BE-04 | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py tests/api/test_ticket_details_api.py -v` (run as three focused commands) | PASS | 15 tests passed across the three user-reported runs: 11 submission/listing tests (`0.26s`) and 4 detail tests (`0.12s`). GitHub test inspection confirms default limit/offset, source filter, invalid limit, and negative offset coverage; detail tests cover success, 404, DB error, and client visibility.
-| 2026-12-23 | Ticket details API (additional BE-04 coverage) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, not-found 404, database-error handling, and client-role hiding of internal analysis passed. BE-04 remains NOT RUN pending remaining pagination verification |
+| 2026-12-23 | BE-04 | `python -m pytest tests/api/test_ticket_submission_api.py tests/api/test_ticket_listing_api.py tests/api/test_ticket_details_api.py -v` (run as three focused commands) | PASS | 15 tests passed across the three user-reported runs: 11 submission/listing tests (`0.26s`) and 4 detail tests (`0.12s`). GitHub test inspection confirms default limit/offset, source filter, invalid limit, and negative offset coverage; detail tests cover success, 404, DB error, and client visibility.| 2026-12-23 | Ticket details API (additional BE-04 coverage) | `python -m pytest tests/api/test_ticket_details_api.py -v` | PASS | `4 passed in 0.12s`; detail success, not-found 404, database-error handling, and client-role hiding of internal analysis passed. BE-04 remains NOT RUN pending remaining pagination verification |
 | 2026-12-23 | BE-17; additional BE-03, BE-05, and BE-07 route coverage; health endpoints | `python -m pytest tests/api/test_api_health.py tests/api/test_role_authorization_api.py tests/api/test_security_api.py tests/api/test_ticket_status_api.py tests/api/test_ticket_priority_confirmation_api.py tests/api/test_ticket_classification_confirmation_api.py -v` | PASS | `28 passed in 0.45s`; 2 health tests, 6 role-authorization tests, 4 JWT/security tests, 6 ticket-status/lifecycle tests, 4 ticket-priority-confirmation tests, and 6 ticket-classification-confirmation tests passed. Confirmation tests use automated test fixtures/mocks and do not establish live BART/Gemini model quality or full browser E2E behavior. |
 | 2026-12-23 | BE-18; support-team account lifecycle and role authorization | `python -m pytest tests/api/test_auth_api.py tests/api/test_role_authorization_api.py -v` | PASS | `19 passed in 1.40s`; deactivation, reactivation with a new password, missing-password validation, unknown-account 404, and supervisor-only authorization passed. One Starlette deprecation warning was reported; no test failed. |
 | 2026-12-23 | BE-02, REG-01 | `python -m pytest tests -v` | PASS | `229 passed in 3.39s`; complete current backend API and unit test suite passed with zero failures. This is automated test evidence; live AI-provider behavior, frontend workflows, and browser end-to-end journeys remain separate checks. |
@@ -434,6 +431,7 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-24 | DB-05 | Read-only PostgreSQL `COUNT(*)` query on `public.knowledge_base` | PASS | 864 Knowledge Base rows present; no Knowledge Base data was modified. |
 | 2026-12-24 | DB-06 | Read-only PostgreSQL inspection of persistence tables, columns, and foreign-key relationships | PASS | Required ticket/resolution/feedback/confirmation tables were present and 18 foreign-key relationships were identified. `support_tickets` and `classification_confirmations` were inspected as separate/reference-side structures; no missing FK was inferred from their standalone presence. |
 | 2026-12-24 | DB-07 | Read-only inspection of migrations 001–009, followed by read-only PostgreSQL checks for migration 007 schema objects | PASS | All four database checks returned `true`: `ticket_resolution_feedback` exists; `approved_ticket_resolutions` exists; `ticket_resolutions.is_current` exists; and `ticket_resolutions_current_must_be_verified` exists. Source inspection confirmed Migration 004 guards its constraint recreation with `DROP CONSTRAINT IF EXISTS`. Migration 007 contains data-changing updates and is explicitly treated as one-time; it was not rerun. No migration-tracking mechanism was found, so no broader claim that every migration was applied or is repeatable is made. |
+| 2026-12-24 | AI-CLS-05, AI-CLS-06 | Authenticated Swagger `POST /api/classification-categories` as support-team role; restarted backend and executed `GET /api/classification-categories` | PASS | Support-team category creation returned HTTP 403 with `You do not have permission to perform this action.` A separately authorized category-creation request later created `Temporary Unauthorized Test` (ID 10); after backend restart, the category-list endpoint returned `success: true` and included the persisted test category along with the existing categories. No deletion was attempted. |
 |---|---|---|---|---|
 | 2026-12-23 | DB-01, DB-02 | pgAdmin schema and foreign-key queries | PASS | `uploaded_by BIGINT NULL`; FK `upload_batches_uploaded_by_fkey` references `users(id)` |
 | 2026-12-23 | BE-01 | Four focused bulk-upload API test modules | PASS | `18 passed in 0.50s` |
