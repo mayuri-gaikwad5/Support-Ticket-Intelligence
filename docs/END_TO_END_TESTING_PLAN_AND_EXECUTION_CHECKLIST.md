@@ -124,7 +124,7 @@ First inspect the current test tree and identify the exact test modules. Do not 
 | BE-02 | Full backend test suite | Run `python -m pytest tests -v`; record total, failures, skips, duration | PASS |
 | BE-03 | Authentication / authorization | Focused auth API tests for registration, JSON login, Swagger OAuth2 token login, and invalid credentials | PASS |
 | BE-04 | Ticket submission and retrieval | Valid submission, list, detail, pagination, validation | PASS |
-| BE-05 | Dynamic classification | Category API, BART/Gemini output, confirmation persistence | NOT RUN |
+| BE-05 | Dynamic classification | Category API, BART/Gemini output, confirmation persistence | PASS |
 | BE-06 | Sentiment | Positive, negative, neutral, mixed and malformed/empty input | PASS |
 | BE-07 | Priority | Signal extraction, deterministic mapping, review cases, confirmation | PASS |
 | BE-08 | Team recommendation | Valid structured output, invalid model output, provider failure | NOT RUN |
@@ -475,6 +475,8 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-25 | BE-13 | Previously completed bulk-upload API and browser verification | PASS | Focused bulk-upload API suite recorded `18 passed in 0.50s`; browser upload processed all 3 valid rows, batch details/navigation and CSV export were verified, and uploader/role access was covered by the batch authorization checks. |
 | 2026-12-25 | BE-14 | Previously completed API error-handling and full backend regression checks | PASS | Existing API tests cover invalid credentials/roles, invalid IDs and missing records, malformed/invalid payloads, and provider/service failure handling across the relevant modules; latest full backend regression also passed (`289 passed in 4.66s`). |
 | 2026-12-25 | INT-01 through INT-13 | Previously completed frontend/API integration verification across authentication, ticket processing, AI services, retrieval, feedback, dashboard pagination, bulk upload, batch authorization, and Swagger OAuth2 category access | PASS | User confirmed that all integration test cases had already been executed. Supporting evidence is recorded across the authentication API suite (8 passed), ticket submission/details and frontend workflows, classification and priority runtime checks, sentiment analysis/persistence checks, team recommendation persistence, Feature 3.6 hybrid retrieval checks, Feature 3.7 accept/decline feedback checks, Feature 3.8 summary checks, dashboard pagination/filter checks, bulk-upload API suite (18 passed) and browser batch/export checks, role/authorization checks, and INT-13 Swagger OAuth2 verification. Latest full backend regression: 289 passed in 4.66s. No new test data was created as part of this documentation update. |
+
+| 2026-12-25 | BE-05 | Dynamic classification category API, live BART/Gemini analysis, and supervisor category confirmation on ticket `TKT-93E57FB408E54DA092523B565BFF1E4E` | PASS | The category API returned configured categories; the supervisor-created `Network Connectivity` category appeared in Active Categories; BART and Gemini both predicted `Network Connectivity` with a `matched` classification; the supervisor confirmed the category and the ticket showed `Confirmed` after refresh. This is runtime evidence for the tested ticket and confirmation persistence, not a broad classification-accuracy evaluation. |
 
 ### Frontend browser verification — 25 December 2026
 
