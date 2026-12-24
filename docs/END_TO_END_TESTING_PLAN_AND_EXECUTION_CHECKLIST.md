@@ -390,7 +390,7 @@ These are the most important acceptance tests. Execute each journey from the bro
 | NEG-09 | Gemini unavailable / quota exceeded | Clear error or bounded retry; no fabricated successful output | PASS |
 | NEG-10 | Empty AI response / malformed structured output | Safe validation and visible failure handling | PASS |
 | NEG-11 | Database unavailable | Controlled API failure; no false success | PASS |
-| NEG-12 | Refresh during ticket details view | Page reloads persisted state correctly | NOT RUN |
+| NEG-12 | Refresh during ticket details view | Page reloads persisted state correctly | PASS |
 | NEG-13 | Repeated submission after network delay | No accidental duplicate creation unless explicitly intended | NOT RUN |
 | NEG-14 | Long text and special characters | Input is safely accepted or rejected by documented limits | NOT RUN |
 
@@ -482,6 +482,8 @@ Do not simulate provider outages against shared or production services. Use mock
 | 2026-12-25 | BE-09 | Hybrid similar-ticket retrieval; AI-SIM-01 through AI-SIM-08 live verification | PASS | Existing live retrieval checks covered relevant historical matches, paraphrased queries, unrelated queries, RRF ranking and scores, historical metadata including ticket status, curated-versus-historical source distinction, the 0.70 Dense threshold/guidance boundary, and self-match prevention. Focused retriever/pipeline tests passed (36 passed in the recorded run); full backend suite passed (289 passed in 4.66s). |
 | 2026-12-25 | REG-03 | Frontend package configuration inspection | NOT APPLICABLE | frontend/package.json defines dev, build, and preview scripts only; no lint or type-check script is configured. The production build is tracked separately under REG-02. |
 | 2026-12-25 | REG-10 | Review of the end-to-end testing checklist against recorded automated, runtime, and browser evidence | PASS | Reviewed the full checklist and execution log. Corrected stale BE-04 notes, added evidence-backed BE-08 and BE-09 results, clarified that NEG-09 covers Gemini failure/unavailability handling but not a quota-specific simulation, recorded REG-03 as NOT APPLICABLE because no lint/type-check script exists, and corrected the Feature 3.8 next-action note to preserve the original five test IDs. Remaining NOT RUN cases are retained where the available evidence does not satisfy the complete expected result. |
+
+| 2026-12-25 | NEG-12 | Refresh/reopen ticket details and verify persisted state | PASS | Existing browser/API verification confirmed saved ticket state after refresh/reopen: confirmed classification, priority and corrected priority signals, primary team recommendation, ticket status, and accepted/declined resolution-feedback decisions remained visible. This supports the persisted-state refresh scenario. NEG-13 repeated submission after network delay and NEG-14 long text/special characters remain NOT RUN because no matching execution evidence is recorded. |
 
 ### Frontend browser verification — 25 December 2026
 
