@@ -55,6 +55,7 @@ def retrieve_hybrid_knowledge_base_issues(
         item = dict(result)
         if not item.get("matched_query"):
             item["matched_query"] = item.get("query_text")
+        item.setdefault("similarity_score", None)
         normalized_bm25_results.append(item)
 
     return reciprocal_rank_fusion(
