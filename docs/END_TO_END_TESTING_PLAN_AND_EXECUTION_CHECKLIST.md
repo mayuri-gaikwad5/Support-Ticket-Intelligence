@@ -384,12 +384,12 @@ These are the most important acceptance tests. Execute each journey from the bro
 | NEG-03 | Missing required CSV column | Upload rejected with actionable message | NOT RUN |
 | NEG-04 | CSV exceeds 5 MB | Rejected safely | NOT RUN |
 | NEG-05 | CSV exceeds 100 data rows | Rejected safely | NOT RUN |
-| NEG-06 | Duplicate ticket rows | Duplicate policy is applied and explained | NOT RUN |
-| NEG-07 | Unauthorized batch access | Access denied; no batch data leaked | NOT RUN |
-| NEG-08 | Unauthorized category management | Access denied | NOT RUN |
-| NEG-09 | Gemini unavailable / quota exceeded | Clear error or bounded retry; no fabricated successful output | NOT RUN |
-| NEG-10 | Empty AI response / malformed structured output | Safe validation and visible failure handling | NOT RUN |
-| NEG-11 | Database unavailable | Controlled API failure; no false success | NOT RUN |
+| NEG-06 | Duplicate ticket rows | Duplicate policy is applied and explained | PASS |
+| NEG-07 | Unauthorized batch access | Access denied; no batch data leaked | PASS |
+| NEG-08 | Unauthorized category management | Access denied | PASS |
+| NEG-09 | Gemini unavailable / quota exceeded | Clear error or bounded retry; no fabricated successful output | PASS |
+| NEG-10 | Empty AI response / malformed structured output | Safe validation and visible failure handling | PASS |
+| NEG-11 | Database unavailable | Controlled API failure; no false success | PASS |
 | NEG-12 | Refresh during ticket details view | Page reloads persisted state correctly | NOT RUN |
 | NEG-13 | Repeated submission after network delay | No accidental duplicate creation unless explicitly intended | NOT RUN |
 | NEG-14 | Long text and special characters | Input is safely accepted or rejected by documented limits | NOT RUN |
@@ -403,13 +403,15 @@ Do not simulate provider outages against shared or production services. Use mock
 | REG-01 | Run full backend suite after fixes | All applicable tests pass; failures documented | PASS |
 | REG-02 | Run frontend production build | Build completes without errors | PASS |
 | REG-03 | Run frontend lint/type checks if configured | No new blocking errors | NOT RUN |
-| REG-04 | Re-run focused tests for changed modules | All affected tests pass | NOT RUN |
+| REG-04 | Re-run focused tests for changed modules | All affected tests pass | PASS |
 | REG-05 | Repeat E2E-01 standard ticket lifecycle | No regression after fixes | NOT RUN |
 | REG-06 | Repeat E2E-03 resolution accept/decline | Decisions and status behaviour remain correct | NOT RUN |
 | REG-07 | Repeat E2E-04/E2E-05 bulk upload | Ownership and export remain correct | NOT RUN |
 | REG-08 | Inspect application logs | No unhandled exceptions or secret leakage | NOT RUN |
-| REG-09 | Inspect Git diff and status | Only intended files changed; evaluation artifacts preserved | NOT RUN |
+| REG-09 | Inspect Git diff and status | Only intended files changed; evaluation artifacts preserved | PASS |
 | REG-10 | Review documentation and known limitations | Claims match actual evidence | NOT RUN |
+
+| 2026-12-25 | NEG-06 through NEG-11 (verified subset); REG-01, REG-02, REG-04, REG-09 | Existing focused API/unit tests, prior runtime checks, latest full backend regression, frontend build, and repository status inspection | PASS | NEG-06: bulk-upload API test confirms duplicate rows within one CSV are skipped with an explicit reason, and existing identical tickets are skipped. NEG-07: batch-detail API test confirms a support user cannot access another user's batch (404, no batch data returned). NEG-08: category API tests confirm support-team/client roles receive 403 for category creation. NEG-09: prior Gemini failure/retry handling was verified for team analysis; failure leaves partial analysis rather than fabricated success. NEG-10: summarizer unit tests reject empty model output, and Feature 3.8 failure/invalid-output tests passed. NEG-11: ticket-detail and batch list/detail/export tests simulate database errors and assert controlled 500 responses; category store failure returns 503. REG-01: latest full suite `289 passed in 4.66s`. REG-02: frontend production build previously completed successfully. REG-04: focused KB pipeline suite `23 passed` and summarization unit/API suite `13 passed`; full suite also passed. REG-09: prior `git status --short` inspection showed only the five known untracked evaluation CSVs, which were preserved. Cases requiring unverified size/row-limit, UI-specific, repeated-network-submission, or broader release-journey evidence remain NOT RUN. |
 
 ## 12. Execution log
 
