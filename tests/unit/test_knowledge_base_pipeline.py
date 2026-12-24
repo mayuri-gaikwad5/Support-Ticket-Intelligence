@@ -1,4 +1,3 @@
-
 import pytest
 
 from ai_engine.knowledge_base import pipeline
@@ -58,16 +57,13 @@ def setup_pipeline(
     )
     monkeypatch.setattr(
         pipeline,
-        "retrieve_knowledge_base_issues",
+        "retrieve_hybrid_knowledge_base_issues",
         lambda description, top_k=5: results,
     )
 
 
 def test_combine_classifications_when_models_match():
-    result = pipeline.combine_classifications(
-        make_bart(),
-        make_gemini(),
-    )
+    result = pipeline.combine_classifications(make_bart(), make_gemini())
 
     assert result["classification_status"] == "matched"
     assert result["review_required"] is False
@@ -117,126 +113,126 @@ def test_combine_classifications_when_models_disagree_on_scope():
 
 def test_combine_classifications_when_gemini_requests_review():
     gemini = make_gemini(status="review")
-
-    result = pipeline.combine_classifications(
-        make_bart(),
-        gemini,
-    )
+    result = pipeline.combine_classifications(make_bart(), gemini)
 
     assert result["classification_status"] == "review"
     assert result["review_required"] is True
     assert result["comparison"]["reason"] == gemini["reason"]
 
 
-def test_returns_candidate_match_above_threshold(monkeypatch):
+def test_hybrid_returns_candidate_match_when_dense_threshold_is_met(monkeypatch):
     setup_pipeline(
         monkeypatch,
-        results=[{"similarity_score": 0.85}],
+        results=[{
+            "issue_id": "RES-1",
+            "similarity_score": 0.85,
+            "rrf_score": 0.032,
+        }],
     )
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Application login failure"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
+    assert result["retrieval_mode"] == "hybrid"
     assert result["status"] == "candidate_match"
-    assert result["top_similarity_score"] == 0.85
+    assert result["top_rrf_score"] == 0.032
     assert result["similarity_threshold"] == 0.70
+    assert result["results"][0]["guidance_eligible"] is True
     assert result["team_recommendation_status"] == "available"
 
 
-def test_returns_candidate_match_at_threshold(monkeypatch):
+def test_hybrid_keeps_candidate_at_dense_threshold_eligible(monkeypatch):
     setup_pipeline(
         monkeypatch,
-        results=[{"similarity_score": 0.70}],
+        results=[{
+            "issue_id": "RES-1",
+            "similarity_score": 0.70,
+            "rrf_score": 0.03,
+        }],
     )
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Application login failure"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
     assert result["status"] == "candidate_match"
+    assert result["results"][0]["guidance_eligible"] is True
 
 
-def test_returns_manual_review_below_threshold(monkeypatch):
+def test_hybrid_keeps_below_threshold_candidate_discovery_only(monkeypatch):
     setup_pipeline(
         monkeypatch,
-        results=[{"similarity_score": 0.65}],
+        results=[{
+            "issue_id": "RES-LOW",
+            "similarity_score": 0.65,
+            "rrf_score": 0.025,
+        }],
     )
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Application login failure"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
     assert result["status"] == "manual_review"
-    assert result["top_similarity_score"] == 0.65
-    assert result["results"] == []
+    assert result["results"][0]["guidance_eligible"] is False
+    assert result["results"][0]["relevance_status"] == "discovery_only"
 
 
-def test_filters_each_below_threshold_candidate(monkeypatch):
+def test_hybrid_filters_guidance_but_preserves_candidate_ranking(monkeypatch):
     setup_pipeline(
         monkeypatch,
         results=[
-            {"issue_id": "KB-1", "similarity_score": 0.85},
-            {"issue_id": "KB-2", "similarity_score": 0.69},
-            {"issue_id": "KB-3", "similarity_score": 0.70},
-            {"issue_id": "KB-4", "similarity_score": 0.42},
+            {"issue_id": "KB-1", "similarity_score": 0.85, "rrf_score": 0.04},
+            {"issue_id": "KB-2", "similarity_score": 0.69, "rrf_score": 0.03},
+            {"issue_id": "KB-3", "similarity_score": 0.70, "rrf_score": 0.02},
+            {"issue_id": "KB-4", "similarity_score": 0.42, "rrf_score": 0.01},
         ],
     )
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Application login failure"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
     assert result["status"] == "candidate_match"
-    assert [item["issue_id"] for item in result["results"]] == ["KB-1", "KB-3"]
+    assert [item["issue_id"] for item in result["results"]] == [
+        "KB-1", "KB-2", "KB-3", "KB-4"
+    ]
+    assert [
+        item["issue_id"] for item in result["results"]
+        if item["guidance_eligible"]
+    ] == ["KB-1", "KB-3"]
 
 
-def test_returns_no_candidates_when_retrieval_is_empty(monkeypatch):
+def test_hybrid_returns_no_candidates_when_retrieval_is_empty(monkeypatch):
     setup_pipeline(monkeypatch, results=[])
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Application login failure"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
     assert result["status"] == "no_candidates"
+    assert result["retrieval_mode"] == "hybrid"
     assert result["results"] == []
 
 
-def test_returns_out_of_scope_without_retrieval(monkeypatch):
-    bart = make_bart(status="out_of_scope", in_scope=False)
-    gemini = make_gemini(status="out_of_scope")
-
+def test_out_of_scope_ticket_skips_hybrid_retrieval(monkeypatch):
     setup_pipeline(
         monkeypatch,
-        bart=bart,
-        gemini=gemini,
+        bart=make_bart(status="out_of_scope", in_scope=False),
+        gemini=make_gemini(status="out_of_scope"),
     )
 
     def unexpected_retrieval(*args, **kwargs):
-        pytest.fail("Retrieval should not run for out-of-scope tickets.")
+        pytest.fail("Hybrid retrieval must not run for out-of-scope tickets.")
 
     monkeypatch.setattr(
         pipeline,
-        "retrieve_knowledge_base_issues",
+        "retrieve_hybrid_knowledge_base_issues",
         unexpected_retrieval,
     )
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Personal shopping request"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Personal shopping request")
 
     assert result["status"] == "out_of_scope"
     assert result["results"] == []
 
 
-def test_returns_manual_review_when_models_disagree_on_scope(monkeypatch):
-    bart = make_bart(status="out_of_scope", in_scope=False)
-    gemini = make_gemini(status="classified")
-
+def test_scope_disagreement_skips_hybrid_retrieval(monkeypatch):
     setup_pipeline(
         monkeypatch,
-        bart=bart,
-        gemini=gemini,
+        bart=make_bart(status="out_of_scope", in_scope=False),
+        gemini=make_gemini(status="classified"),
     )
 
     result = pipeline.analyze_knowledge_base_ticket(
@@ -247,11 +243,14 @@ def test_returns_manual_review_when_models_disagree_on_scope(monkeypatch):
     assert result["results"] == []
 
 
-def test_continues_when_gemini_validation_raises_exception(monkeypatch):
-    monkeypatch.setattr(
-        pipeline,
-        "classify_ticket",
-        lambda description: make_bart(),
+def test_hybrid_continues_when_gemini_validation_raises(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "RES-1",
+            "similarity_score": 0.82,
+            "rrf_score": 0.03,
+        }],
     )
 
     def raise_gemini_error(description):
@@ -266,127 +265,77 @@ def test_continues_when_gemini_validation_raises_exception(monkeypatch):
         pipeline,
         "recommend_teams",
         lambda **kwargs: pytest.fail(
-            "Team recommendation should not run without classified Gemini output."
+            "Team recommendation must not run without classified Gemini output."
         ),
     )
-    monkeypatch.setattr(
-        pipeline,
-        "retrieve_knowledge_base_issues",
-        lambda description, top_k=5: [{"similarity_score": 0.82}],
-    )
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Application login failure"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
     assert result["status"] == "candidate_match"
-    assert (
-        result["classification"]["classification_status"]
-        == "validation_unavailable"
-    )
+    assert result["classification"]["classification_status"] == "validation_unavailable"
     assert result["team_recommendation_status"] == "unavailable"
 
 
-def test_team_recommendation_failure_does_not_stop_analysis(monkeypatch):
+def test_team_recommendation_failure_does_not_stop_hybrid_analysis(monkeypatch):
     setup_pipeline(
         monkeypatch,
-        results=[{"similarity_score": 0.82}],
+        results=[{
+            "issue_id": "RES-1",
+            "similarity_score": 0.82,
+            "rrf_score": 0.03,
+        }],
     )
 
     def raise_team_error(**kwargs):
         raise RuntimeError("Team recommendation unavailable")
 
-    monkeypatch.setattr(
-        pipeline,
-        "recommend_teams",
-        raise_team_error,
-    )
+    monkeypatch.setattr(pipeline, "recommend_teams", raise_team_error)
 
-    result = pipeline.analyze_knowledge_base_ticket(
-        "Application login failure"
-    )
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
     assert result["status"] == "candidate_match"
     assert result["team_recommendation"] is None
     assert result["team_recommendation_status"] == "unavailable"
 
 
-
-def test_dense_mode_remains_default(monkeypatch):
-    monkeypatch.delenv("KNOWLEDGE_RETRIEVAL_MODE", raising=False)
-    setup_pipeline(monkeypatch, results=[{"similarity_score": 0.82}])
-
-    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
-
-    assert result["retrieval_mode"] == "dense"
-    assert result["status"] == "candidate_match"
-    assert result["top_similarity_score"] == 0.82
-
-
-def test_hybrid_mode_keeps_bm25_only_candidates_discovery_only(monkeypatch):
-    monkeypatch.setenv("KNOWLEDGE_RETRIEVAL_MODE", "hybrid")
-    setup_pipeline(monkeypatch)
-    hybrid_results = [
-        {
-            "issue_id": "DENSE-1",
-            "similarity_score": 0.82,
-            "rrf_score": 0.03,
-            "verification_status": "verified",
-        },
-        {
-            "issue_id": "BM25-ONLY-1",
+def test_bm25_only_candidate_is_discovery_only(monkeypatch):
+    setup_pipeline(
+        monkeypatch,
+        results=[{
+            "issue_id": "BM25-ONLY",
             "similarity_score": None,
             "bm25_score": 4.2,
-            "rrf_score": 0.02,
-            "verification_status": "verified",
-        },
-        {
-            "issue_id": "DENSE-LOW-1",
-            "similarity_score": 0.62,
-            "rrf_score": 0.01,
-            "verification_status": "verified",
-        },
-    ]
-    monkeypatch.setattr(
-        pipeline,
-        "retrieve_hybrid_knowledge_base_issues",
-        lambda description, top_k=5: hybrid_results,
-    )
-
-    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
-
-    assert result["retrieval_mode"] == "hybrid"
-    assert result["status"] == "candidate_match"
-    assert result["top_rrf_score"] == 0.03
-    assert [item["issue_id"] for item in result["results"]] == [
-        "DENSE-1", "BM25-ONLY-1", "DENSE-LOW-1"
-    ]
-    assert result["results"][0]["guidance_eligible"] is True
-    assert result["results"][1]["guidance_eligible"] is False
-    assert result["results"][1]["relevance_status"] == "discovery_only"
-    assert result["results"][2]["guidance_eligible"] is False
-
-
-def test_hybrid_without_dense_threshold_match_requires_manual_review(monkeypatch):
-    monkeypatch.setenv("KNOWLEDGE_RETRIEVAL_MODE", "hybrid")
-    setup_pipeline(monkeypatch)
-    monkeypatch.setattr(
-        pipeline,
-        "retrieve_hybrid_knowledge_base_issues",
-        lambda description, top_k=5: [
-            {"issue_id": "BM25-ONLY", "similarity_score": None, "rrf_score": 0.03}
-        ],
+            "rrf_score": 0.03,
+        }],
     )
 
     result = pipeline.analyze_knowledge_base_ticket("Application login failure")
 
     assert result["status"] == "manual_review"
     assert result["results"][0]["guidance_eligible"] is False
+    assert result["results"][0]["relevance_status"] == "discovery_only"
 
 
-def test_invalid_retrieval_mode_fails_clearly(monkeypatch):
-    monkeypatch.setenv("KNOWLEDGE_RETRIEVAL_MODE", "unknown")
-    setup_pipeline(monkeypatch, results=[{"similarity_score": 0.82}])
+def test_hybrid_candidate_without_dense_threshold_match_requires_manual_review(
+    monkeypatch,
+):
+    setup_pipeline(
+        monkeypatch,
+        results=[
+            {
+                "issue_id": "BM25-ONLY",
+                "similarity_score": None,
+                "rrf_score": 0.03,
+            },
+            {
+                "issue_id": "DENSE-LOW",
+                "similarity_score": 0.62,
+                "rrf_score": 0.02,
+            },
+        ],
+    )
 
-    with pytest.raises(ValueError, match="KNOWLEDGE_RETRIEVAL_MODE"):
-        pipeline.analyze_knowledge_base_ticket("Application login failure")
+    result = pipeline.analyze_knowledge_base_ticket("Application login failure")
+
+    assert result["status"] == "manual_review"
+    assert all(not item["guidance_eligible"] for item in result["results"])
