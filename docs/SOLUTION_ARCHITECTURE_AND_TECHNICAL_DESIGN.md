@@ -179,7 +179,7 @@ The architecture is shown from left to right to make the system boundaries and r
 
 ```mermaid
 flowchart LR
-    U["Support operator"]
+    U["Authenticated user<br/>Supervisor / Support Team / Client"]
 
     subgraph PRESENTATION["1. Presentation layer"]
         direction TB
@@ -209,7 +209,7 @@ flowchart LR
         RULES["Priority assignment<br/>Deterministic rules"]
         SENT["Sentiment analysis<br/>Pretrained sentiment model"]
         SUMMARY["Ticket summarization<br/>Gemini"]
-        RETRIEVAL["Knowledge retrieval<br/>Sentence Transformers"]
+        RETRIEVAL["Hybrid knowledge retrieval<br/>Dense + BM25 + RRF"]
         TEAM["Team recommendation<br/>Gemini"]
         SIGNALS --> RULES
     end
@@ -217,7 +217,8 @@ flowchart LR
     subgraph DATA_LAYER["5. Data layer"]
         direction TB
         DB[("PostgreSQL 19")]
-        VECTOR["pgvector extension<br/>Knowledge-base embeddings"]
+        VECTOR["pgvector extension<br/>Dense embeddings"]
+        BM25["BM25 lexical index / corpus"]
         DB --- VECTOR
     end
 
@@ -234,7 +235,10 @@ flowchart LR
     ORCH --> TEAM
     RULES -->|"Priority result"| ORCH
     ORCH -->|"Save ticket and analysis"| DB
-    RETRIEVAL <-->|"Embedding similarity search"| VECTOR
+    RETRIEVAL <-->|"Dense candidate retrieval"| VECTOR
+    RETRIEVAL <-->|"BM25 lexical candidates"| BM25
+    VECTOR --> RETRIEVAL
+    BM25 --> RETRIEVAL
     CLASS <-->|"Prompt / response"| GEMINI
     SIGNALS <-->|"Prompt / response"| GEMINI
     SUMMARY <-->|"Prompt / response"| GEMINI
@@ -245,7 +249,7 @@ flowchart LR
     class GEMINI external
 ```
 
-**Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval queries the pgvector extension in PostgreSQL, while Gemini-dependent tasks call the external Gemini API. The ticket service then persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
+**Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval combines dense candidates from pgvector with BM25 lexical candidates using Reciprocal Rank Fusion (RRF), while Gemini-dependent tasks call the external Gemini API. The frontend presents role-specific screens and actions; the API enforces record-level and operation-level authorization. The ticket service then persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
 
 **Important boundary:** The AI/ML layer does not replace the application layer or database. It supplies analysis outputs to the ticket service; the service controls orchestration, warning handling, and persistence. Human confirmation remains part of the operator workflow.
 
@@ -259,7 +263,7 @@ flowchart LR
 | Ticket service | Orchestrates ticket analysis, captures per-stage warnings, persists ticket data, and constructs the submission response. |
 | AI-engine modules | Encapsulate classification, Gemini extraction/generation, sentiment, priority rules, embeddings, retrieval, and team recommendation. |
 | PostgreSQL | Stores submitted tickets and associated outputs, upload batches, confirmation records, feedback, and knowledge-base data. |
-| pgvector | Performs vector similarity search over knowledge-base embeddings. |
+| Hybrid retrieval | Combines dense pgvector candidates and BM25 lexical candidates with Reciprocal Rank Fusion (RRF); applies the separate Dense evidence gate before exposing verified resolution guidance. |
 | Gemini service | Provides generative model outputs for the configured AI tasks. |
 
 ### 4.3 Ticket submission data flow
@@ -281,8 +285,11 @@ sequenceDiagram
     TS->>AI: Category and knowledge-base analysis
     AI->>GM: Classification / team recommendation calls
     GM-->>AI: Model response
-    AI->>DB: Embedding similarity retrieval
-    DB-->>AI: Ranked knowledge-base matches
+    AI->>DB: Dense vector candidate retrieval
+    DB-->>AI: Dense candidates
+    AI->>AI: BM25 lexical retrieval
+    AI->>AI: Reciprocal Rank Fusion (RRF)
+    AI->>AI: Apply separate Dense evidence gate
     TS->>GM: Extract priority signals and generate summary
     GM-->>TS: Structured signals and summary
     TS->>AI: Determine priority using deterministic rules
@@ -375,7 +382,8 @@ flowchart TB
     end
     subgraph Data["Data environment"]
         DB[("PostgreSQL")]
-        VECTOR[("pgvector embeddings")]
+        VECTOR[("pgvector dense embeddings")]
+        LEX["BM25 lexical retrieval"]
     end
     subgraph External["External inference provider"]
         GEM["Gemini API"]
@@ -421,7 +429,7 @@ flowchart TB
         PRIORITY["Priority extraction and rules"]
         SENTIMENT["Sentiment"]
         SUMMARY["Summarization"]
-        RETRIEVAL["Embedding and retrieval"]
+        RETRIEVAL["Hybrid retrieval<br/>Dense + BM25 + RRF"]
         TEAM["Team recommendation"]
     end
     DATABASE[("PostgreSQL + pgvector")]
