@@ -274,6 +274,11 @@ def test_hybrid_continues_when_gemini_validation_raises(monkeypatch):
         monkeypatch,
         results=[{
             "issue_id": "RES-1",
+            "query_type": "verified_resolution",
+            "verification_status": "verified",
+            "source_ticket_id": "TKT-1",
+            "source_resolution_id": 1,
+            "resolution_steps": "Verified resolution steps",
             "similarity_score": 0.82,
             "rrf_score": 0.03,
         }],
@@ -307,6 +312,11 @@ def test_team_recommendation_failure_does_not_stop_hybrid_analysis(monkeypatch):
         monkeypatch,
         results=[{
             "issue_id": "RES-1",
+            "query_type": "verified_resolution",
+            "verification_status": "verified",
+            "source_ticket_id": "TKT-1",
+            "source_resolution_id": 1,
+            "resolution_steps": "Verified resolution steps",
             "similarity_score": 0.82,
             "rrf_score": 0.03,
         }],
