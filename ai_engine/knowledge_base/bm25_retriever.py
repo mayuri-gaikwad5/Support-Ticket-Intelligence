@@ -113,6 +113,7 @@ def _fetch_curated_records(categories=None):
             resolution_steps,
             escalation_conditions,
             verification_status,
+            NULL::text AS ticket_status,
             NULL::text AS source_ticket_id,
             NULL::bigint AS source_resolution_id
         FROM knowledge_base
@@ -137,6 +138,7 @@ def _fetch_curated_records(categories=None):
         "resolution_steps",
         "escalation_conditions",
         "verification_status",
+        "ticket_status",
         "source_ticket_id",
         "source_resolution_id",
     )
@@ -163,6 +165,7 @@ def _fetch_approved_resolution_records(categories=None):
             r.resolution_steps,
             '' AS escalation_conditions,
             'verified' AS verification_status,
+            t.ticket_status,
             k.source_ticket_id,
             k.resolution_id AS source_resolution_id
         FROM approved_ticket_resolutions k
@@ -201,6 +204,7 @@ def _fetch_approved_resolution_records(categories=None):
         "resolution_steps",
         "escalation_conditions",
         "verification_status",
+        "ticket_status",
         "source_ticket_id",
         "source_resolution_id",
     )
