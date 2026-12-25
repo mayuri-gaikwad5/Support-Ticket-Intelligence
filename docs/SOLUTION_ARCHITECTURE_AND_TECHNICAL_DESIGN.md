@@ -1567,38 +1567,291 @@ sequenceDiagram
 
 #### 7.5.3 Feature 3.2 — Intelligent ticket classification
 
-**Purpose:** Generate category suggestions using BART and Gemini, compare their outputs, and let an authorized supervisor confirm the final category. Category administration is restricted to the supervisor role.
+**Purpose:** Generate category suggestions using BART and Gemini, compare their outputs, and let authorized Support Team members or Supervisors confirm the final primary and secondary categories. Supervisors manage the dynamic category configuration. The four diagrams below cover configuration, model comparison, result persistence, and human confirmation.
+
+##### Diagram 4A — Dynamic Classification Category Configuration
+
+This diagram shows how a Supervisor creates a category and how the active category list is made available to classification and ticket-review workflows.
 
 ```mermaid
-flowchart TD
-    TICKET["New or existing ticket"] --> ANALYZE["Ticket service / category analysis"]
-    ANALYZE --> BART["BART zero-shot prediction"]
-    ANALYZE --> GEM["Gemini category prediction"]
-    BART --> COMPARE["Compare model categories"]
-    GEM --> COMPARE
-    COMPARE --> SAVE["Persist model outputs and match/disagreement status"]
-    SAVE --> INTERNAL["Supervisor / Support Team review UI"]
-    INTERNAL --> SUP{"Supervisor confirms category?"}
-    SUP -->|"No"| PENDING["Keep model result available for review"]
-    SUP -->|"Yes"| FORM["Select confirmed primary / secondary category"]
-    FORM --> API["POST /api/tickets/{ticket_id}/confirm-classification"]
-    API --> GUARD{"Supervisor authorized?"}
-    GUARD -->|"No"| DENY["403 Forbidden"]
-    GUARD -->|"Yes"| CONFIRM["Validate and persist confirmation"]
-    CONFIRM --> DB[("submitted_tickets + classification_confirmations")]
-    CONFIRM --> TEAM["Generate team recommendation using confirmed category"]
-    TEAM --> DB
-    DB --> REFRESH["Refresh / reopen ticket"]
-    REFRESH --> STATE["Show Confirmed category and updated recommendation"]
-    CATADMIN["Supervisor Tools: manage active categories"] --> CATAPI["Category management API"]
-    CATAPI --> ROLECHECK{"Supervisor role?"}
-    ROLECHECK -->|"No"| DENY
-    ROLECHECK -->|"Yes"| CATDB[("Classification category store")]
+flowchart TB
+    A["Supervisor Login"]
+    B["Supervisor Workspace"]
+    C["Manage Ticket Categories"]
+    D["Enter Category Name and Description"]
+    E["POST /classification-categories"]
+    F{"Supervisor authorization"}
+    G["Validate category fields"]
+    H[("PostgreSQL<br/>classification_categories")]
+    I["Category Created"]
+    J["Refresh Active Categories"]
+    K["GET /classification-categories"]
+    L["Load Categories"]
+    M["Display Active Categories"]
+    N["BART and Gemini Classification"]
+    O["Ticket Category Review"]
+
+    A --> B --> C
+    C --> D --> E --> F
+    F -->|Authorized| G
+    F -->|Unauthorized| X["Reject Request"]
+    G -->|Valid| H
+    G -->|Invalid| Y["Return Validation Error"]
+    H --> I --> J
+    J --> K --> L --> M
+    H -.-> L
+    M --> N
+    M --> O
+
+    classDef actor fill:#E8F1FF,stroke:#3569A8,color:#17365D,stroke-width:2px
+    classDef process fill:#F0ECFF,stroke:#7053A6,color:#35245E,stroke-width:2px
+    classDef database fill:#E8EEF2,stroke:#607D8B,color:#263943,stroke-width:2px
+    classDef outcome fill:#E8F5E9,stroke:#43834A,color:#24552A,stroke-width:2px
+    classDef error fill:#FCE8E8,stroke:#B94A48,color:#702B2B,stroke-width:2px
+
+    class A,B,C,D actor
+    class E,F,G,J,K,L process
+    class H database
+    class I,M,N,O outcome
+    class X,Y error
 ```
 
-**UI sequence:** Ticket details → inspect BART and Gemini categories and comparison status → supervisor selects confirmed categories → save → backend records confirmation → team recommendation is regenerated using the confirmed category → reopen/refresh to inspect the persisted decision. Supervisor Tools also provides category creation/management; support-team and client category-creation attempts are denied.
+##### Diagram 4B — Parallel AI Classification and Prediction Comparison
 
-**Data and API:** Model outputs and classification status are stored with the ticket; human decisions are recorded in `classification_confirmations` and reflected in the ticket's confirmed-category fields. The confirmation endpoint is `POST /api/tickets/{ticket_id}/confirm-classification`. Category administration is supervisor-only. A live VPN-ticket check confirmed that a supervisor-created `Network Connectivity` category appeared in Active Categories, both models predicted it, the comparison was matched, and the confirmed state persisted after refresh. This is a single-ticket runtime check, not a broad accuracy claim.
+This diagram shows the independent BART and Gemini predictions, their comparison, and the resulting classification status. A matched prediction is not automatically a human-confirmed classification.
+
+```mermaid
+flowchart TB
+    A(["Ticket Description"])
+
+    subgraph PARALLEL["PARALLEL CLASSIFICATION"]
+        direction LR
+        B["BART Classifier<br/>Zero-shot category prediction<br/>Scope detection"]
+        C["Gemini Classifier<br/>Primary and secondary categories<br/>Identified issues and reasoning"]
+    end
+
+    A --> B
+    A --> C
+    B --> D["Classification Comparison"]
+    C --> D
+    D --> E{"Compare model results"}
+
+    E -->|"Gemini unavailable"| F["VALIDATION UNAVAILABLE"]
+    E -->|"Gemini requests review"| G["REVIEW"]
+    E -->|"Both models out of scope"| H["OUT OF SCOPE"]
+    E -->|"Only one model says out of scope"| I["DISAGREEMENT"]
+    E -->|"Both in scope: primary categories match"| J["MATCHED"]
+    E -->|"Both in scope: primary categories differ"| K["DISAGREEMENT"]
+
+    subgraph RESULTS["CLASSIFICATION RESULTS"]
+        direction LR
+        F
+        G
+        I
+        K
+        J
+        H
+    end
+
+    F --> L["Persist BART and Gemini outputs<br/>Comparison and classification status"]
+    G --> L
+    I --> L
+    K --> L
+    J --> L
+    H --> L
+
+    L --> M{"Review required?"}
+    M -->|"Yes: disagreement, review,<br/>or validation unavailable"| N["Support Team / Supervisor<br/>Human review"]
+    M -->|"No: matched or out of scope"| O["Retain model classification status"]
+
+    N --> P["Classification confirmation<br/>handled in Diagram 4D"]
+    O --> Q(["Classification Processing Complete"])
+    P --> Q
+
+    classDef input fill:#E8F1FF,stroke:#3569A8,color:#17365D,stroke-width:2px
+    classDef model fill:#E9F5FF,stroke:#2878A8,color:#123B56,stroke-width:2px
+    classDef process fill:#F0ECFF,stroke:#7053A6,color:#35245E,stroke-width:2px
+    classDef decision fill:#FFF3D9,stroke:#B88628,color:#62430B,stroke-width:2px
+    classDef review fill:#FCE8E8,stroke:#B94A48,color:#702B2B,stroke-width:2px
+    classDef result fill:#E8F5E9,stroke:#43834A,color:#24552A,stroke-width:2px
+    classDef storage fill:#E8EEF2,stroke:#607D8B,color:#263943,stroke-width:2px
+
+    class A input
+    class B,C model
+    class D,L process
+    class E,M decision
+    class F,G,I,K review
+    class H,J,O,Q result
+    class N,P storage
+```
+
+##### Diagram 4C — Classification Result Processing and Persistence
+
+This diagram details the combined classification object and the classification fields mapped to the ticket record. The combined analysis object contains more information than the individual ticket-table columns shown below.
+
+```mermaid
+flowchart TB
+    A(["BART and Gemini Predictions"])
+
+    subgraph BART["BART CLASSIFICATION OUTPUT"]
+        direction TB
+        B1["Predicted primary category"]
+        B2["Category confidence score"]
+        B3["Scope status"]
+    end
+
+    subgraph GEMINI["GEMINI CLASSIFICATION OUTPUT"]
+        direction TB
+        C1["Primary category"]
+        C2["Secondary categories"]
+        C3["Identified issues"]
+        C4["Reason and classification status"]
+    end
+
+    A --> B1
+    A --> C1
+
+    B1 --> D["combine_classifications()"]
+    B2 --> D
+    B3 --> D
+    C1 --> D
+    C2 --> D
+    C3 --> D
+    C4 --> D
+
+    D --> E["Build combined classification result"]
+
+    subgraph COMBINED["COMBINED CLASSIFICATION RESULT"]
+        direction TB
+        E1["bart: original BART output"]
+        E2["gemini: original Gemini output"]
+        E3["comparison: primary_match and reason"]
+        E4["classification_status"]
+        E5["review_required"]
+        E6["confirmed_classification: initially null"]
+    end
+
+    E --> E1
+    E --> E2
+    E --> E3
+    E --> E4
+    E --> E5
+    E --> E6
+
+    E1 --> F["Ticket Service"]
+    E2 --> F
+    E3 --> F
+    E4 --> F
+    E5 --> F
+    E6 --> F
+
+    F --> G["Map classification values for storage"]
+
+    subgraph DB["POSTGRESQL — submitted_tickets"]
+        direction TB
+        G1["bart_primary_category"]
+        G2["bart_category_score"]
+        G3["gemini_primary_category"]
+        G4["gemini_secondary_categories"]
+        G5["classification_status"]
+    end
+
+    G --> G1
+    G --> G2
+    G --> G3
+    G --> G4
+    G --> G5
+
+    G1 --> H[("Persist ticket and classification data")]
+    G2 --> H
+    G3 --> H
+    G4 --> H
+    G5 --> H
+
+    H --> I(["Classification data available for ticket review"])
+
+    classDef model fill:#E8F1FF,stroke:#3569A8,color:#17365D,stroke-width:2px
+    classDef process fill:#F0ECFF,stroke:#7053A6,color:#35245E,stroke-width:2px
+    classDef data fill:#E9F5E9,stroke:#43834A,color:#24552A,stroke-width:2px
+    classDef storage fill:#E8EEF2,stroke:#607D8B,color:#263943,stroke-width:2px
+
+    class A,B1,B2,B3,C1,C2,C3,C4 model
+    class D,E,F,G process
+    class E1,E2,E3,E4,E5,E6 data
+    class G1,G2,G3,G4,G5,H storage
+    class I data
+```
+
+##### Diagram 4D — Human Review and Classification Confirmation
+
+This diagram shows the ticket-detail review interface, category selection, role and ticket-access checks, team recommendation regeneration, and persistence of the human confirmation.
+
+```mermaid
+flowchart TB
+    A(["Ticket Analysis Available"])
+    B["Ticket Details — Category Confirmation"]
+    C["Display BART and Gemini Predictions"]
+    D["Load Active Categories<br/>GET /classification-categories"]
+    E["Select Confirmed Primary Category"]
+    F["Select Secondary Categories"]
+    G["Submit Confirmation<br/>POST /tickets/{ticket_id}/confirm-classification"]
+
+    A --> B --> C
+    B --> D
+    C --> E
+    D --> E
+    E --> F --> G
+
+    G --> H{"Role authorization"}
+    H -->|Support Team or Supervisor| I["Validate category selections"]
+    H -->|Unauthorized| X["Reject Request"]
+
+    I --> J{"Valid categories?"}
+    J -->|No| Y["Return Validation Error"]
+    J -->|Yes| K["Fetch and Lock Ticket<br/>FOR UPDATE"]
+
+    K --> L{"Ticket access permitted?"}
+    L -->|No| Z["Ticket Not Found / Not Accessible"]
+    L -->|Yes| M["Generate Team Recommendation<br/>Using Confirmed Categories"]
+
+    M --> N{"Recommendation generated?"}
+    N -->|Yes| O["Recommendation Available"]
+    N -->|No| P["Recommendation Unavailable<br/>or Failed"]
+
+    O --> Q["Insert Classification Confirmation"]
+    P --> Q
+
+    Q --> R[("classification_confirmations")]
+    R --> S["Update submitted_tickets"]
+    S --> T["Save Confirmed Primary and<br/>Secondary Categories"]
+    T --> U["Set classification_status = confirmed"]
+    U --> V["Save confirmation_id and<br/>team_recommendation"]
+    V --> W(["Return Confirmation Result"])
+
+    classDef actor fill:#E8F1FF,stroke:#3569A8,color:#17365D,stroke-width:2px
+    classDef process fill:#F0ECFF,stroke:#7053A6,color:#35245E,stroke-width:2px
+    classDef decision fill:#FFF3D9,stroke:#B88628,color:#62430B,stroke-width:2px
+    classDef database fill:#E8EEF2,stroke:#607D8B,color:#263943,stroke-width:2px
+    classDef success fill:#E8F5E9,stroke:#43834A,color:#24552A,stroke-width:2px
+    classDef error fill:#FCE8E8,stroke:#B94A48,color:#702B2B,stroke-width:2px
+
+    class A,B,C,D,E,F actor
+    class G,I,K,M,Q,S,T,U,V process
+    class H,J,L,N decision
+    class R database
+    class O,W success
+    class P,X,Y,Z error
+```
+
+**UI sequence:** Open ticket details → inspect the BART and Gemini predictions → load the active category list → select the confirmed primary and any secondary categories → submit confirmation. The confirmation endpoint permits Support Team and Supervisor roles, validates the selected categories, checks ticket access, and locks the ticket while saving the decision. It then requests a team recommendation using the confirmed categories. If that recommendation call fails, the classification confirmation is still saved and the response reports the recommendation's unavailable/failed state.
+
+**Data and API:** Category administration uses `GET /api/classification-categories` and supervisor-only `POST /api/classification-categories`. Ticket confirmation uses `POST /api/tickets/{ticket_id}/confirm-classification`. The ticket stores BART and Gemini prediction fields, classification status, confirmed primary/secondary categories, confirmation ID, and team recommendation. Human confirmation history is inserted into `classification_confirmations`. The combined classification object also carries comparison and review metadata; not every field in that object is stored as a separate `submitted_tickets` column.
+
+**Important distinctions:**
+- `matched` means the BART and Gemini primary predictions agree; it does not mean a human has confirmed the category.
+- `matched` and `out_of_scope` do not require human review by default. `disagreement`, `review`, and `validation_unavailable` require review.
+- The confirmation interface is available to authorized internal users; the endpoint supports both Support Team and Supervisor roles.
+- The category configuration is managed by Supervisors, while the active category list is available to the internal ticket-review workflow.
 
 #### 7.5.4 Feature 3.3 — Sentiment analysis
 
