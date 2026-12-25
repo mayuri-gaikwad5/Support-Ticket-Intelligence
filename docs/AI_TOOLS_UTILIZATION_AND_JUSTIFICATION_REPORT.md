@@ -1,6 +1,8 @@
 # SupportIQ — AI Tools Utilization and Justification Report
 
-- **Project:** Support Ticket Intelligence & Resolution Recommendation System (SupportIQ)   **Document purpose:** Explain how AI tools support the development of SupportIQ and how AI/ML technologies operate inside the application.   **Repository baseline:** `main`, after integration of dynamic classification, hybrid retrieval, and role-aware workflows.
+**Project:** Support Ticket Intelligence & Resolution Recommendation System (SupportIQ)  
+**Document purpose:** Explain how AI tools support development and how AI/ML technologies operate inside the application.  
+**Repository baseline:** `main` after integration of dynamic classification, hybrid retrieval, and role-aware workflows.
 
 ---
 
