@@ -579,6 +579,7 @@ flowchart TB
     classDef ai fill:#EDE1F8,stroke:#8253AD,stroke-width:3px,color:#40255D,font-size:20px;
     classDef review fill:#F8E1E6,stroke:#B65B70,stroke-width:3px,color:#632A39,font-size:21px;
     classDef decision fill:#FFF0D8,stroke:#C18A31,stroke-width:3px,color:#63420E,font-size:21px;
+    classDef external fill:#FFF0D8,stroke:#C18A31,stroke-width:3px,color:#63420E,font-size:21px;
     classDef success fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:21px;
     classDef storage fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:20px;
 
