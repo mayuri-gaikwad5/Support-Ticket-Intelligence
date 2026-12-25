@@ -200,7 +200,7 @@ These measurements are calculated against the evaluation dataset's expected labe
 
 The priority engine consumes the structured impact signals and applies deterministic rules to assign Low, Medium, High, Critical, or Review. It does not use sentiment. When evidence is insufficient or unknown, the engine can return Review rather than infer a priority.
 
-### 6.2 Production evaluation
+### 6.2 Evaluation of the production rules engine
 
 The production rules were evaluated end-to-end on 120 synthetic tickets.
 
@@ -222,7 +222,7 @@ Per-priority results:
 | Critical | 0.6667 | 1.0000 | 0.8000 | 2 |
 | Review | 0.2824 | 1.0000 | 0.4404 | 24 |
 
-There were no ground-truth High examples, so High-priority performance cannot be assessed from this dataset. The engine correctly identified both Critical examples, but the support is only two.
+There were no ground-truth High examples, so High-priority performance cannot be assessed from this dataset. The engine correctly identified both Critical examples, but the support is only two. The macro-average precision, recall, and F1 scores are calculated across the four classes with ground-truth support (Low, Medium, Critical, and Review); the High class is excluded because its support is zero.
 
 ### 6.3 Error analysis
 
