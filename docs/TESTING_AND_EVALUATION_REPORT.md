@@ -302,7 +302,7 @@ Summary of the manual review:
 
 - The expected issue appeared in the top five for four of six queries (4/6). This count includes KB-02, where the correct duplicate-payment issue ranked third.
 - The expected issue ranked first in three of six cases (KB-01, KB-03, and KB-04).
-- Only KB-01 exceeded the 0.70 threshold and produced `candidate_match`. The other five queries produced `manual_review`.
+- Only KB-01 met the dense similarity threshold and the applicable source-eligibility requirements, producing `candidate_match`. The other five queries resulted in `manual_review`.
 - KB-02 retrieved the correct duplicate-payment issue at rank three, but a less-specific additional-fees issue ranked first.
 - KB-03 and KB-04 ranked the expected issue first but fell just below the threshold, so they were sent for manual review.
 - KB-05 returned a related slow-upload issue, not an exact match for a large-file upload failure.
