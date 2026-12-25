@@ -688,6 +688,17 @@ flowchart TB
 
 **Important distinction:** Human category confirmation and priority confirmation are not steps in this initial automated analysis pipeline. They are separate review workflows documented in Sections 4.6.5 and 4.6.6 and in the corresponding feature diagrams in Section 7.5.
 
+### 4.5 Data-flow boundaries
+
+- The frontend communicates with the backend through HTTP endpoints; it does not connect directly to PostgreSQL or call Gemini directly.
+- The backend validates incoming requests and coordinates the AI engine.
+- AI-engine modules return structured Python results to backend services.
+- PostgreSQL is the persistence boundary for ticket records and review history.
+- pgvector search is performed against the knowledge-base embedding data in PostgreSQL.
+- External Gemini requests leave the application boundary; credentials must be held by the backend environment and never exposed to the browser.
+
+---
+
 ### 4.6 Architecture views for technical handover
 
 The high-level diagram above explains the main runtime layers. The following views separate user interaction, application boundaries, internal processing, persistence, and operational workflows. Each diagram answers a different architecture question; they are complementary rather than duplicate drawings.
@@ -972,16 +983,6 @@ Use this order when explaining the architecture:
 
 For every diagram, explain it in four sentences: **purpose** (what question the diagram answers), **entry point** (where the flow begins), **main path** (what the arrows represent), and **boundary/exception** (what is external, optional, or can fail). Avoid reading every box aloud; focus on why each boundary exists.
  
-### 4.5 Data-flow boundaries
-
-- The frontend communicates with the backend through HTTP endpoints; it does not connect directly to PostgreSQL or call Gemini directly.
-- The backend validates incoming requests and coordinates the AI engine.
-- AI-engine modules return structured Python results to backend services.
-- PostgreSQL is the persistence boundary for ticket records and review history.
-- pgvector search is performed against the knowledge-base embedding data in PostgreSQL.
-- External Gemini requests leave the application boundary; credentials must be held by the backend environment and never exposed to the browser.
-
----
 
 ## 5. AI/ML architecture
 
