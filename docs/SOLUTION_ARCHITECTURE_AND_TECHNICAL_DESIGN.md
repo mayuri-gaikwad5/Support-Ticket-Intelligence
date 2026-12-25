@@ -674,23 +674,36 @@ The high-level diagram above explains the main runtime layers. The following vie
 
 #### 4.6.1 System context — who interacts with SupportIQ?
 
+The system-context view identifies the three user roles that interact with SupportIQ and the external AI service. Application processing, local models, and persistent storage are shown inside the SupportIQ system boundary.
+
 ```mermaid
 flowchart LR
-    OP[Support operator]
-    SYS[SupportIQ application]
-    GEM[Google Gemini API]
-    PG[(PostgreSQL + pgvector)]
-    MODEL[Local pretrained models]
-    OP -->|Submit tickets, review insights, confirm decisions| SYS
-    SYS -->|Prompt and structured inference request| GEM
-    GEM -->|Generated analysis| SYS
-    SYS -->|Read and write ticket and knowledge data| PG
-    PG -->|Ticket records and similar knowledge results| SYS
-    SYS -->|Local inference| MODEL
-    MODEL -->|Predictions, sentiment and embeddings| SYS
+    CLIENT["Client"]
+    SUPPORT["Support Team"]
+    SUPERVISOR["Supervisor"]
+
+    subgraph SYS["SUPPORTIQ SYSTEM"]
+        direction TB
+        APP["SupportIQ Web Application<br/>React + FastAPI"]
+        AI["AI / ML Processing<br/>Local Models and Analysis"]
+        DATA[("PostgreSQL + pgvector")]
+
+        APP <--> AI
+        APP <--> DATA
+        AI <--> DATA
+    end
+
+    GEMINI["Google Gemini API"]
+
+    CLIENT -->|"Submit tickets<br/>View own tickets and status"| APP
+    SUPPORT -->|"Submit and analyse tickets<br/>Manage tickets and review insights"| APP
+    SUPERVISOR -->|"Oversee tickets<br/>Review decisions and knowledge"| APP
+
+    AI -->|"Inference requests"| GEMINI
+    GEMINI -->|"Generated analysis"| AI
 ```
 
-**How to explain it:** “The operator uses SupportIQ through the web application. SupportIQ is the system boundary. It calls Gemini for language-generation tasks, uses local pretrained models for classification, sentiment and embeddings, and stores application data in PostgreSQL with pgvector. The browser does not connect directly to the database or AI provider.”
+**How to explain it:** “Clients, Support Team members and Supervisors interact with SupportIQ according to their roles. The SupportIQ system contains the web application, backend processing, local AI/ML models and PostgreSQL storage. It communicates with Google Gemini for language-based analysis and generation. Users access the application through its interface; they do not connect directly to the database or AI provider.”
 
 #### 4.6.2 Container view — what runs as separate application parts?
 
