@@ -707,44 +707,38 @@ flowchart LR
 
 #### 4.6.2 Container view — what runs as separate application parts?
 
+This view separates the browser-based frontend, backend application, database runtime, and external inference provider. The AI capabilities and local models are modules and runtime components within the backend—not independently deployed microservices.
+
 ```mermaid
-flowchart TB
-    subgraph Browser["User environment"]
-        UI["React 19 + Vite frontend"]
+flowchart LR
+    subgraph CLIENT["CLIENT ENVIRONMENT"]
+        BROWSER["Web Browser<br/>React 19 Application"]
     end
-    subgraph Server["Backend application environment"]
-        HTTP["FastAPI application and route modules"]
-        SERVICE["Ticket service"]
-        ENGINE["AI engine modules"]
-        RULES["Deterministic priority engine"]
+
+    subgraph BACKEND["BACKEND APPLICATION RUNTIME"]
+        API["FastAPI Application<br/>API Routes"]
+        SERVICE["Ticket Service<br/>Workflow Coordination"]
+        AI["AI Engine Modules<br/>Classification · Retrieval<br/>Priority · Sentiment · Summary<br/>Team Recommendation"]
+        LOCAL["Local Model Runtime<br/>BART · Sentiment Model<br/>Sentence Transformer"]
+
+        API --> SERVICE
+        SERVICE --> AI
+        AI --> LOCAL
     end
-    subgraph Data["Data environment"]
-        DB[("PostgreSQL")]
-        VECTOR[("pgvector dense embeddings")]
-        LEX["BM25 lexical retrieval"]
+
+    subgraph DATABASE["DATABASE RUNTIME"]
+        DB[("PostgreSQL<br/>pgvector Extension")]
     end
-    subgraph External["External inference provider"]
-        GEM["Gemini API"]
-    end
-    subgraph Local["Local model runtime"]
-        BART["BART classifier"]
-        SENT["Sentiment model"]
-        EMB["Sentence Transformer"]
-    end
-    UI <-->|HTTP requests and responses| HTTP
-    HTTP --> SERVICE
-    SERVICE --> ENGINE
-    ENGINE --> RULES
-    ENGINE <-->|Prompt / response| GEM
-    ENGINE --> BART
-    ENGINE --> SENT
-    ENGINE --> EMB
-    SERVICE <-->|Ticket and workflow records| DB
-    ENGINE <-->|Vector query and matches| VECTOR
-    VECTOR --- DB
+
+    GEMINI["Google Gemini API<br/>External Service"]
+
+    BROWSER <-->|"HTTP Requests / JSON Responses"| API
+    SERVICE <-->|"SQL Queries / Records"| DB
+    AI <-->|"Knowledge Retrieval / Embeddings"| DB
+    AI <-->|"Inference Requests / Responses"| GEMINI
 ```
 
-**How to explain it:** “The frontend is a separate client. FastAPI exposes the API, while the ticket service coordinates application work. The AI engine contains individual capabilities; the priority rules are deterministic and separate from Gemini. PostgreSQL stores operational records, and pgvector supports semantic retrieval. Gemini is an external dependency.”
+**How to explain it:** “The React frontend runs in the user's browser and communicates with the FastAPI backend over HTTP. FastAPI routes pass application work to the ticket service, which coordinates the AI engine modules. Local models run within backend processing, while PostgreSQL stores application data and pgvector supports vector retrieval. Gemini is called as an external inference service. BM25 is part of the retrieval implementation, not a separate container. Vite supports frontend development and builds; it is not shown as a separate production runtime.”
 
 #### 4.6.3 Component view — how is the backend divided?
 
