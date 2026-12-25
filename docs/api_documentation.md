@@ -514,7 +514,10 @@ These endpoints are defined on the FastAPI application and are not mounted under
 |---|---|
 | 201 | Ticket created successfully |
 | 400 | Invalid input or a business-rule validation error, including an invalid assignment or unsupported ticket status |
-| 401 | Missing, invalid or expired bearer token; or invalid login credentials |\n| 403 | Authenticated user does not have the required role or permission |\n| 404 | Ticket, batch, Support Team account or other requested resource not found; or no exportable batch tickets |\n| 409 | Duplicate account/category, conflicting resolution state, or another resource-state conflict |
+| 401 | Missing, invalid or expired bearer token; or invalid login credentials |
+| 403 | Authenticated user does not have the required role or permission |
+| 404 | Ticket, batch, Support Team account or other requested resource not found; or no exportable batch tickets |
+| 409 | Duplicate account/category, conflicting resolution state, or another resource-state conflict |
 | 413 | Uploaded CSV exceeds the 5 MB size limit |
 | 422 | Pydantic or FastAPI request validation failed |
 | 500 | Unexpected processing, persistence, or internal service failure |
