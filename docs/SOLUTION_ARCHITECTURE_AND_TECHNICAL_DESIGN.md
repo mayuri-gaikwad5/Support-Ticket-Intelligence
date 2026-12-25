@@ -597,42 +597,168 @@ flowchart TB
 
 ### 4.3 Ticket submission data flow
 
-```mermaid
-sequenceDiagram
-    actor Operator
-    participant UI as React frontend
-    participant API as FastAPI
-    participant TS as Ticket service
-    participant AI as AI engine
-    participant DB as PostgreSQL / pgvector
-    participant GM as Gemini API
+This section shows the role-based ticket submission and processing flow in three readable horizontal sequence-diagram parts. The sequence and technical responsibilities are preserved; the diagrams distinguish client submission, support-team submission with AI processing, and analysis of existing client tickets with role-based retrieval.
 
-    Operator->>UI: Submit ticket
-    UI->>API: POST /api/tickets
-    API->>API: Validate request with Pydantic
-    API->>TS: process_ticket(request)
-    TS->>AI: Category and knowledge-base analysis
-    AI->>GM: Classification / team recommendation calls
-    GM-->>AI: Model response
-    AI->>DB: Dense vector candidate retrieval
-    DB-->>AI: Dense candidates
-    AI->>AI: BM25 lexical retrieval
-    AI->>AI: Reciprocal Rank Fusion (RRF)
-    AI->>AI: Apply separate Dense evidence gate
-    TS->>GM: Extract priority signals and generate summary
-    GM-->>TS: Structured signals and summary
-    TS->>AI: Determine priority using deterministic rules
-    AI-->>TS: Priority, reason, and rule
-    TS->>AI: Sentiment inference
-    AI-->>TS: Sentiment and score
-    TS->>DB: Insert ticket and analysis fields
-    DB-->>TS: Saved ticket identifiers and timestamps
-    TS-->>API: Ticket, analysis, warnings
-    API-->>UI: JSON response
-    UI-->>Operator: Display ticket analysis
+#### Diagram 3A — Authentication and Client Ticket Submission
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
+sequenceDiagram
+    autonumber
+    actor C as Client
+    actor ST as Support Team
+    actor S as Supervisor
+    participant UI as React Frontend
+    participant API as FastAPI
+    participant TS as Ticket Service
+    participant DB as PostgreSQL / pgvector
+
+    rect rgb(235, 242, 250)
+        Note over C,DB: 1. Authentication and Role-Based Access
+
+        C->>UI: Login
+        ST->>UI: Login
+        S->>UI: Login
+
+        UI->>API: POST /api/auth/login
+        API->>DB: Verify user credentials and account status
+        DB-->>API: User role and account details
+        API-->>UI: JWT token and user information
+
+        UI->>UI: Identify role and display permitted navigation
+    end
+
+    rect rgb(235, 248, 241)
+        Note over C,DB: 2. Client Ticket Submission
+
+        C->>UI: Submit ticket
+        UI->>API: POST /api/tickets
+        API->>API: Validate JWT and client role
+        API->>API: Validate request using Pydantic
+        API->>TS: Save ticket (run_analysis=False)
+        TS->>DB: Insert ticket with client_id
+        DB-->>TS: Saved ticket identifier and timestamps
+        TS-->>API: Ticket details (analysis pending)
+        API-->>UI: JSON response
+        UI-->>C: Display submitted ticket
+    end
 ```
 
-*The sequence shows the logical processing flow. Individual analysis stages are guarded independently in the ticket service; actual external calls occur only for the relevant AI tasks.*
+#### Diagram 3B — Support Team Submission and AI Processing
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
+sequenceDiagram
+    autonumber
+    actor ST as Support Team
+    participant UI as React Frontend
+    participant API as FastAPI
+    participant TS as Ticket Service
+    participant AI as AI Engine
+    participant DB as PostgreSQL / pgvector
+    participant GEM as Gemini API
+
+    rect rgb(255, 247, 232)
+        Note over ST,GEM: 3. Support Team Ticket Submission and AI Processing
+
+        ST->>UI: Submit ticket
+        UI->>API: POST /api/tickets
+        API->>API: Validate JWT and support_team role
+        API->>API: Validate request using Pydantic
+        API->>TS: process_ticket(request, run_analysis=True)
+
+        TS->>AI: Category and knowledge-base analysis
+
+        AI->>GEM: Gemini classification and team recommendation
+        GEM-->>AI: Model response
+
+        AI->>DB: Dense vector candidate retrieval
+        DB-->>AI: Dense candidates
+
+        AI->>AI: BM25 lexical retrieval
+        AI->>AI: Reciprocal Rank Fusion (RRF)
+        AI->>AI: Apply separate dense evidence gate
+
+        TS->>GEM: Extract priority signals and generate summary
+        GEM-->>TS: Structured signals and summary
+
+        TS->>AI: Determine priority using deterministic rules
+        AI-->>TS: Priority, reason, and rule
+
+        TS->>AI: Sentiment inference
+        AI-->>TS: Sentiment and score
+
+        TS->>DB: Insert ticket and analysis fields
+        DB-->>TS: Saved ticket identifiers and timestamps
+
+        TS-->>API: Ticket, analysis, warnings
+        API-->>UI: JSON response
+        UI-->>ST: Display ticket analysis
+    end
+```
+
+#### Diagram 3C — Existing Ticket Analysis and Role-Based Retrieval
+
+```mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
+sequenceDiagram
+    autonumber
+    actor C as Client
+    actor ST as Support Team
+    actor S as Supervisor
+    participant UI as React Frontend
+    participant API as FastAPI
+    participant TS as Ticket Service
+    participant AI as AI Engine
+    participant DB as PostgreSQL / pgvector
+
+    rect rgb(243, 237, 250)
+        Note over ST,DB: 4. Analyse an Existing Client Ticket
+
+        ST->>UI: Open pending ticket and request analysis
+        UI->>API: POST /api/tickets/{ticket_id}/analyze
+        API->>API: Validate JWT and support_team role
+        API->>TS: Analyze existing ticket
+        TS->>AI: Run AI analysis pipeline
+        Note over TS,AI: Classification, retrieval, priority, sentiment and summary
+        AI-->>TS: Analysis results
+        TS->>DB: Save analysis fields and status
+        DB-->>TS: Updated ticket record
+        TS-->>API: Updated ticket and analysis
+        API-->>UI: JSON response
+        UI-->>ST: Display analyzed ticket
+    end
+
+    rect rgb(235, 242, 250)
+        Note over C,DB: 5. Role-Based Ticket Retrieval
+
+        C->>UI: Open My Tickets
+        UI->>API: GET /api/tickets
+        API->>API: Validate client role and filter by client_id
+        API->>DB: Retrieve own tickets
+        DB-->>API: Client ticket records
+        API-->>UI: Ticket list
+        UI-->>C: Display own tickets
+
+        ST->>UI: Open Assigned Tickets
+        UI->>API: GET /api/tickets
+        API->>API: Validate support_team role and apply ticket scope
+        API->>DB: Retrieve assigned and eligible unassigned client tickets
+        DB-->>API: Accessible ticket records
+        API-->>UI: Ticket list
+        UI-->>ST: Display accessible tickets
+
+        S->>UI: Open Tickets
+        UI->>API: GET /api/tickets
+        API->>API: Validate supervisor role
+        API->>DB: Retrieve all tickets
+        DB-->>API: All ticket records
+        API-->>UI: Ticket list
+        UI-->>S: Display all tickets
+    end
+```
+
+*The diagrams separate the role-specific entry paths while preserving the implemented ticket-processing responsibilities. Client-created tickets are saved with analysis pending; support-team submissions invoke analysis; support-team users can also analyse existing client tickets. Ticket retrieval is filtered by the authenticated role and ticket scope.*
 
 ### 4.4 AI/ML processing flow
 
