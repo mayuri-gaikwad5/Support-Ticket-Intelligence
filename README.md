@@ -19,60 +19,14 @@ The system provides analysis and recommendations; it does not autonomously resol
 
 ## Architecture overview
 
-The application is organised into presentation, API, application-orchestration, AI/ML, and data layers. The ticket service coordinates the analysis stages and persistence; individual AI modules do not write ticket records directly.
+The authoritative architecture diagrams are maintained in the [Solution Architecture and Technical Design](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md). The README links to those diagrams instead of maintaining a duplicate that could become outdated.
 
-```mermaid
-flowchart LR
-    OP["Support operator"]
-    subgraph UI["1. Presentation"]
-        FE["React 19 + Vite"]
-        REVIEW["Ticket views, analysis results<br/>and human confirmation"]
-        FE --> REVIEW
-    end
-    subgraph API["2. API"]
-        FAST["FastAPI application"]
-        ROUTES["Central API router<br/>validation and route handling"]
-        FAST --> ROUTES
-    end
-    subgraph APP["3. Application orchestration"]
-        SVC["Ticket service"]
-        STORE["Result assembly, warnings<br/>and persistence coordination"]
-        SVC --> STORE
-    end
-    subgraph AI["4. AI / ML processing"]
-        KB["Knowledge-base pipeline<br/>BART + Gemini classification<br/>embedding retrieval + team recommendation"]
-        PRI["Gemini priority-signal extraction"]
-        RULES["Deterministic priority rules"]
-        SENT["Sentiment analysis"]
-        SUM["Gemini ticket summary"]
-        PRI --> RULES
-    end
-    subgraph DATA["5. Data"]
-        PG[("PostgreSQL")]
-        VEC["pgvector<br/>knowledge-base embeddings"]
-        PG --- VEC
-    end
-    GEM["External Google Gemini API"]
+- **[Diagram 1 — Overall System Architecture](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#41-high-level-architecture):** system layers, application components, AI/ML modules, data storage, and external services.
+- **[Diagram 2 — Detailed Ticket Lifecycle and AI Processing Workflow](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#411-detailed-ticket-lifecycle-and-ai-processing-workflow):** ticket intake, analysis orchestration, human review, knowledge approval, and resolution feedback.
+- **[Architecture views](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#46-architecture-views-for-technical-handover):** system context, containers, backend components, database model, and focused operational workflows.
+- **[Role-based feature workflows](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#75-role-based-access-model-and-feature-workflows):** implementation-level diagrams and explanations for the application's features.
 
-    OP --> FE
-    REVIEW <-->|"HTTP / JSON / CSV"| FAST
-    ROUTES --> SVC
-    STORE --> KB
-    STORE --> PRI
-    STORE --> SENT
-    STORE --> SUM
-    RULES --> STORE
-    KB <-->|"Knowledge-base query"| VEC
-    STORE -->|"Save ticket and analysis"| PG
-    KB <--> GEM
-    PRI <--> GEM
-    SUM <--> GEM
-    FE -->|"Review / confirmation actions"| ROUTES
-```
-
-**Ticket-processing sequence:** the API validates a submission and passes it to the ticket service. The service runs the knowledge-base pipeline (classification, retrieval, and—when classification evidence permits—team recommendation), priority-signal extraction followed by deterministic priority assignment, sentiment analysis, and summarisation. It collects stage-level warnings, saves the ticket and available analysis results, and returns the result to the frontend. A failed analysis stage can produce a partial analysis; a failed database save prevents the submission from being reported as successful.
-
-**External boundary:** Gemini is an external service used for selected language tasks. BART classification, sentence-embedding generation, sentiment analysis, and priority-rule evaluation run through Python-side modules. Knowledge-base vector similarity is performed in PostgreSQL using pgvector.
+For the detailed component boundaries, processing decisions, persistence behaviour, and operational limitations, use the linked architecture sections as the source of truth.
 
 ## Technology stack
 
@@ -102,19 +56,41 @@ flowchart LR
 | `docs/` | Architecture, implementation, API, testing, and model-evaluation documentation |
 | `config/` | Project configuration assets |
 
+## Feature implementation guide
+
+The following sequence follows the feature numbering in the Solution Architecture document. Each link opens the corresponding implementation section, including its relevant workflow diagrams, processing details, API interactions, role boundaries, and persistence behaviour.
+
+| Sequence | Feature | Implementation details |
+|---:|---|---|
+| 3.1 | Support ticket management | [Ticket lifecycle and management](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#752-feature-31-support-ticket-management) |
+| 3.2 | Intelligent ticket classification | [Classification and human confirmation](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#753-feature-32-intelligent-ticket-classification) |
+| 3.3 | Sentiment analysis | [Sentiment processing and presentation](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#754-feature-33-sentiment-analysis) |
+| 3.4 | Automatic ticket priority detection | [Signal extraction and deterministic priority](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#755-feature-34-automatic-ticket-priority-detection) |
+| 3.5 | Support team recommendation | [AI-assisted team recommendation](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#756-feature-35-automatic-support-team-recommendation) |
+| 3.6 | Similar-ticket identification | [Hybrid similar-ticket retrieval](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#757-feature-36-similar-ticket-identification) |
+| 3.7 | Resolution recommendation and feedback | [Resolution guidance and feedback lifecycle](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#758-feature-37-resolution-recommendation-and-feedback) |
+| 3.8 | Ticket summary generation | [Summary generation and handling](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#759-feature-38-ticket-summary-generation) |
+| 3.9 | Dashboard and analytics | [Role-based dashboard and analytics](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#7510-feature-39-dashboard-and-analytics) |
+| 3.10 | Bulk ticket processing | [CSV upload, batch tracking, and export](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md#7511-feature-310-bulk-ticket-processing) |
+
 ## Documentation
 
-- [Solution Architecture and Technical Design](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md)
-- [Authentication, RBAC, and Resolution Workflow](docs/AUTHENTICATION_RBAC_RESOLUTION_WORKFLOW.md)
-- [Database Entity-Relationship Diagram](docs/DATABASE_ERD.md)
-- [AI Tools Utilization and Justification Report](docs/AI_TOOLS_UTILIZATION_AND_JUSTIFICATION_REPORT.md)
-- [Testing and Evaluation Report](docs/TESTING_AND_EVALUATION_REPORT.md)
-- [End-to-End Testing Plan and Execution Checklist](docs/END_TO_END_TESTING_PLAN_AND_EXECUTION_CHECKLIST.md)
-- [Implementation History and Verification Record](docs/IMPLEMENTATION_HISTORY_AND_VERIFICATION_RECORD.md)
-- [API Documentation](docs/api_documentation.md)
-- [Dataset preprocessing report](docs/dataset_analysis/preprocessing_report.md)
-- [Retrieval model evaluation](docs/dataset_analysis/retrieval_model_evaluation.md)
-- [Sentiment model evaluation](docs/sentiment_analysis/sentiment_model_evaluation.md)
+### Architecture, design, and implementation
+- [Solution Architecture and Technical Design](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md) — authoritative architecture diagrams, technology decisions, component design, data model overview, and feature workflows.
+- [Database Entity-Relationship Diagram](docs/DATABASE_ERD.md) — database tables, foreign-key constraints, and relationship notes.
+- [Authentication, RBAC, and Resolution Workflow](docs/AUTHENTICATION_RBAC_RESOLUTION_WORKFLOW.md) — authentication, role permissions, account management, and resolution lifecycle.
+- [Implementation History and Verification Record](docs/IMPLEMENTATION_HISTORY_AND_VERIFICATION_RECORD.md) — implementation milestones and verification history.
+
+### API and AI/ML
+- [API Documentation](docs/api_documentation.md) — endpoint methods, paths, request and response details, and error behaviour.
+- [AI Tools Utilization and Justification Report](docs/AI_TOOLS_UTILIZATION_AND_JUSTIFICATION_REPORT.md) — AI tools, model choices, responsibilities, and justification.
+- [Dataset Preprocessing Report](docs/dataset_analysis/preprocessing_report.md) — dataset preparation and preprocessing.
+- [Retrieval Model Evaluation](docs/dataset_analysis/retrieval_model_evaluation.md) — historical retrieval experiment and its evaluation scope.
+- [Sentiment Model Evaluation](docs/sentiment_analysis/sentiment_model_evaluation.md) — sentiment model evaluation evidence.
+
+### Testing and evaluation
+- [Testing and Evaluation Report](docs/TESTING_AND_EVALUATION_REPORT.md) — consolidated software testing and AI/ML evaluation results, with limitations.
+- [End-to-End Testing Plan and Execution Checklist](docs/END_TO_END_TESTING_PLAN_AND_EXECUTION_CHECKLIST.md) — detailed test scenarios, execution status, and outstanding checks.
 
 Evaluation results must be read with their dataset sizes, labelling methods, and limitations. Synthetic-set performance and model agreement are not guarantees of production accuracy.
 
