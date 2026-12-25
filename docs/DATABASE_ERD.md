@@ -80,24 +80,12 @@ erDiagram
     }
 
     KNOWLEDGE_BASE {
-        bigint id PK
-        varchar issue_id
-        text issue_title
-        vector embedding
     }
 
     SCHEMA_AUDIT_SNAPSHOTS {
-        bigint snapshot_id PK
-        varchar database_name
-        varchar schema_name
-        timestamptz captured_at
     }
 
     SUPPORT_TICKETS {
-        bigint id PK
-        text ticket_text
-        jsonb ticket_data
-        vector embedding
     }
 
     USERS ||--o{ UPLOAD_BATCHES : uploaded_by
@@ -192,4 +180,4 @@ The following relationships were returned by querying PostgreSQL's `information_
 
 ## 5. Scope and accuracy
 
-This document describes the 13 tables and 19 foreign-key constraints observed in the active `public` schema during the pgAdmin inspection. The diagram focuses on primary keys, foreign keys, and unique relationship fields so that the overall model remains readable. It is not a complete column-by-column DDL export. For exact live column definitions, constraints, indexes, and data types, the connected PostgreSQL database remains authoritative.
+This document describes the 13 tables and 19 foreign-key constraints observed in the active `public` schema during the pgAdmin inspection. The diagram focuses on primary keys, foreign keys, and unique relationship fields so that the overall model remains readable. For independent tables whose full column definitions were not confirmed in the inspected schema output, the diagram intentionally omits attributes rather than guessing. It is not a complete column-by-column DDL export. For exact live column definitions, constraints, indexes, and data types, the connected PostgreSQL database remains authoritative.
