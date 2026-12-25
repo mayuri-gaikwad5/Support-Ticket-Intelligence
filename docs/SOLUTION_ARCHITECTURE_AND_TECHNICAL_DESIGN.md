@@ -1278,7 +1278,7 @@ SupportIQ has three application roles: **Supervisor**, **Support Team**, and **C
 
 **Diagram 3A — Authentication and Client Ticket Submission**
 
-\`\`\`mermaid
+```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
 sequenceDiagram
     autonumber
@@ -1319,11 +1319,11 @@ sequenceDiagram
         API-->>UI: JSON response
         UI-->>C: Display submitted ticket
     end
-\`\`\`
+```
 
 **Diagram 3B — Support Team Submission and AI Processing**
 
-\`\`\`mermaid
+```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
 sequenceDiagram
     autonumber
@@ -1372,11 +1372,11 @@ sequenceDiagram
         API-->>UI: JSON response
         UI-->>ST: Display ticket analysis
     end
-\`\`\`
+```
 
 **Diagram 3C — Existing Ticket Analysis and Role-Based Retrieval**
 
-\`\`\`mermaid
+```mermaid
 %%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
 sequenceDiagram
     autonumber
@@ -1433,7 +1433,7 @@ sequenceDiagram
         API-->>UI: Ticket list
         UI-->>S: Display all tickets
     end
-\`\`\`
+```
 
 **UI sequence:** Sign in → role-specific ticket navigation → client submits a ticket for later analysis, or Support Team submits a ticket and triggers AI processing → Support Team can also analyse an existing client ticket → open an accessible ticket → review the permitted ticket fields → perform an authorized status transition → refresh/reopen to verify persisted status.
 
