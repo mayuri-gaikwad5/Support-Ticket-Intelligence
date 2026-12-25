@@ -175,7 +175,7 @@ The extractor is responsible for structured signal extraction, not final priorit
 
 ### 5.2 Final evaluation results
 
-The final saved prediction file contains 120 unique ticket records. Five transient API failures (SYN-044, SYN-049, SYN-093, SYN-096, and SYN-118) were retried successfully. All 120 records have a completed classification status, with zero unresolved API errors. The following metrics were recalculated directly from the final saved predictions; no additional Gemini requests were made.
+The final saved prediction file contains 120 unique ticket records. Five transient API failures (SYN-044, SYN-049, SYN-093, SYN-096, and SYN-118) were retried successfully. All 120 records have a completed extraction status, with zero unresolved API errors. The following metrics were recalculated directly from the final saved predictions; no additional Gemini requests were made.
 
 | Signal | Correct predictions | Accuracy |
 |---|---:|---:|
