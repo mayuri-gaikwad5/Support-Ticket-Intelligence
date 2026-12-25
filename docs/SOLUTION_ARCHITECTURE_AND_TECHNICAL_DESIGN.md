@@ -149,7 +149,7 @@ The pipeline isolates failures for several analysis stages: if an AI analysis st
 | Backend framework | FastAPI 0.166.0 | Typed HTTP API, request validation integration, route modularity, and API documentation support. |
 | API/schema validation | Pydantic | Validates ticket submissions and other request payloads. |
 | Database | PostgreSQL 19 | Persistent relational storage for tickets, batches, confirmations, feedback, and knowledge-base records. |
-| Vector search | pgvector 1.0.0 | Stores/searches embeddings using vector similarity operations. |
+| Vector search and hybrid retrieval | pgvector 1.0.0 + BM25 lexical retrieval + Reciprocal Rank Fusion | Combines dense semantic and lexical candidate rankings; Dense similarity remains a separate evidence threshold for resolution guidance. |
 | Python database driver | psycopg | PostgreSQL connections, parameterized queries, row mapping, and JSONB handling. |
 | LLM service | Google Gemini via `google-genai` | Category analysis, priority-signal extraction, summarization, and team recommendation. The configured default model is `gemini-3.5-flash-lite`. |
 | Zero-shot classification | Hugging Face Transformers; `facebook/bart-large-mnli` | BART-based ticket category prediction and model comparison. |
@@ -179,7 +179,7 @@ The architecture is shown from left to right to make the system boundaries and r
 
 ```mermaid
 flowchart LR
-    U["Support operator"]
+    U["Authenticated user<br/>Supervisor / Support Team / Client"]
 
     subgraph PRESENTATION["1. Presentation layer"]
         direction TB
@@ -209,7 +209,7 @@ flowchart LR
         RULES["Priority assignment<br/>Deterministic rules"]
         SENT["Sentiment analysis<br/>Pretrained sentiment model"]
         SUMMARY["Ticket summarization<br/>Gemini"]
-        RETRIEVAL["Knowledge retrieval<br/>Sentence Transformers"]
+        RETRIEVAL["Hybrid knowledge retrieval<br/>Dense + BM25 + RRF"]
         TEAM["Team recommendation<br/>Gemini"]
         SIGNALS --> RULES
     end
@@ -217,7 +217,8 @@ flowchart LR
     subgraph DATA_LAYER["5. Data layer"]
         direction TB
         DB[("PostgreSQL 19")]
-        VECTOR["pgvector extension<br/>Knowledge-base embeddings"]
+        VECTOR["pgvector extension<br/>Dense embeddings"]
+        BM25["BM25 lexical index / corpus"]
         DB --- VECTOR
     end
 
@@ -234,7 +235,10 @@ flowchart LR
     ORCH --> TEAM
     RULES -->|"Priority result"| ORCH
     ORCH -->|"Save ticket and analysis"| DB
-    RETRIEVAL <-->|"Embedding similarity search"| VECTOR
+    RETRIEVAL <-->|"Dense candidate retrieval"| VECTOR
+    RETRIEVAL <-->|"BM25 lexical candidates"| BM25
+    VECTOR --> RETRIEVAL
+    BM25 --> RETRIEVAL
     CLASS <-->|"Prompt / response"| GEMINI
     SIGNALS <-->|"Prompt / response"| GEMINI
     SUMMARY <-->|"Prompt / response"| GEMINI
@@ -245,7 +249,7 @@ flowchart LR
     class GEMINI external
 ```
 
-**Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval queries the pgvector extension in PostgreSQL, while Gemini-dependent tasks call the external Gemini API. The ticket service then persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
+**Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval combines dense candidates from pgvector with BM25 lexical candidates using Reciprocal Rank Fusion (RRF), while Gemini-dependent tasks call the external Gemini API. The frontend presents role-specific screens and actions; the API enforces record-level and operation-level authorization. The ticket service then persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
 
 **Important boundary:** The AI/ML layer does not replace the application layer or database. It supplies analysis outputs to the ticket service; the service controls orchestration, warning handling, and persistence. Human confirmation remains part of the operator workflow.
 
@@ -259,7 +263,7 @@ flowchart LR
 | Ticket service | Orchestrates ticket analysis, captures per-stage warnings, persists ticket data, and constructs the submission response. |
 | AI-engine modules | Encapsulate classification, Gemini extraction/generation, sentiment, priority rules, embeddings, retrieval, and team recommendation. |
 | PostgreSQL | Stores submitted tickets and associated outputs, upload batches, confirmation records, feedback, and knowledge-base data. |
-| pgvector | Performs vector similarity search over knowledge-base embeddings. |
+| Hybrid retrieval | Combines dense pgvector candidates and BM25 lexical candidates with Reciprocal Rank Fusion (RRF); applies the separate Dense evidence gate before exposing verified resolution guidance. |
 | Gemini service | Provides generative model outputs for the configured AI tasks. |
 
 ### 4.3 Ticket submission data flow
@@ -281,8 +285,11 @@ sequenceDiagram
     TS->>AI: Category and knowledge-base analysis
     AI->>GM: Classification / team recommendation calls
     GM-->>AI: Model response
-    AI->>DB: Embedding similarity retrieval
-    DB-->>AI: Ranked knowledge-base matches
+    AI->>DB: Dense vector candidate retrieval
+    DB-->>AI: Dense candidates
+    AI->>AI: BM25 lexical retrieval
+    AI->>AI: Reciprocal Rank Fusion (RRF)
+    AI->>AI: Apply separate Dense evidence gate
     TS->>GM: Extract priority signals and generate summary
     GM-->>TS: Structured signals and summary
     TS->>AI: Determine priority using deterministic rules
@@ -300,27 +307,41 @@ sequenceDiagram
 
 ### 4.4 AI/ML processing flow
 
+The ticket service orchestrates the following analysis stages. These are separate capabilities: a failure in one stage can produce a warning and partial analysis while other eligible stages continue.
+
 ```mermaid
 flowchart TD
-    A[Ticket description] --> B[Text validation and normalization]
-    B --> C[BART category inference]
-    B --> D[Gemini category analysis]
-    B --> E[Gemini priority signal extraction]
-    E --> F[Validate five allowed signal fields]
-    F --> G[Deterministic priority rules]
-    B --> H[Sentiment model inference]
-    B --> I[Gemini ticket summarization]
-    B --> J[Sentence Transformer embedding]
-    J --> K[pgvector cosine similarity search]
-    K --> L[Threshold and top-k recommendation]
-    C --> M[Combine analysis results]
-    D --> M
-    G --> M
-    H --> M
-    I --> M
-    L --> M
-    M --> N[Team recommendation and persistence]
+    A["Validated ticket text"] --> BART["BART category prediction"]
+    A --> GEMCAT["Gemini category analysis"]
+    A --> SENT["Sentiment model inference"]
+    A --> PRI["Gemini extracts five priority signals"]
+    PRI --> VALID["Validate allowed signal fields"]
+    VALID --> RULES["Deterministic priority rules"]
+    A --> SUM["Gemini summary generation"]
+    A --> EMB["Sentence Transformer embedding"]
+    A --> TOK["Lexical tokenization"]
+    EMB --> DENSE["Dense pgvector retrieval"]
+    TOK --> BM25["BM25 lexical retrieval"]
+    DENSE --> RRF["RRF fusion and ranking"]
+    BM25 --> RRF
+    RRF --> THRESH["Dense evidence threshold / guidance eligibility"]
+    BART --> RESULTS["Assemble available analysis"]
+    GEMCAT --> RESULTS
+    SENT --> RESULTS
+    RULES --> RESULTS
+    SUM --> RESULTS
+    THRESH --> RESULTS
+    RESULTS --> TEAM["Gemini team recommendation"]
+    TEAM --> SAVE["Persist ticket and available analysis"]
+    SAVE --> UI["Return results and warnings to role-authorized UI"]
 ```
+
+**Important distinctions**
+- BART and Gemini provide category predictions; an authorized supervisor confirms the final category.
+- Gemini extracts priority signals; deterministic Python rules assign the priority. Sentiment is not an input to the priority engine.
+- Dense and BM25 retrieval lists are fused using RRF. The 0.70 Dense threshold controls whether verified resolution guidance can be exposed; it is not the hybrid ranking method.
+- Team recommendation is generated from ticket context and, after category confirmation, the confirmed category context.
+- The service persists available outputs and reports warnings when a stage fails. It does not claim that a failed stage succeeded.
 
 ### 4.6 Architecture views for technical handover
 
@@ -361,7 +382,8 @@ flowchart TB
     end
     subgraph Data["Data environment"]
         DB[("PostgreSQL")]
-        VECTOR[("pgvector embeddings")]
+        VECTOR[("pgvector dense embeddings")]
+        LEX["BM25 lexical retrieval"]
     end
     subgraph External["External inference provider"]
         GEM["Gemini API"]
@@ -407,7 +429,7 @@ flowchart TB
         PRIORITY["Priority extraction and rules"]
         SENTIMENT["Sentiment"]
         SUMMARY["Summarization"]
-        RETRIEVAL["Embedding and retrieval"]
+        RETRIEVAL["Hybrid retrieval<br/>Dense + BM25 + RRF"]
         TEAM["Team recommendation"]
     end
     DATABASE[("PostgreSQL + pgvector")]
@@ -549,24 +571,28 @@ flowchart TD
 
 **How to explain it:** “Gemini extracts facts; it does not choose the final priority. The Python rules engine maps the five validated signals to a priority. If the evidence is missing or ambiguous, the system can return Review. A human can correct the signals and the same deterministic engine recalculates the priority. Sentiment is not part of this decision.”
 
-#### 4.6.7 Knowledge-base retrieval workflow
+#### 4.6.7 Knowledge-base retrieval workflow — hybrid production pipeline
 
 ```mermaid
 flowchart TD
-    Q[Ticket text or search query] --> E[all-MiniLM-L6-v2 embedding]
-    E --> V[Normalized 384-dimensional vector]
-    V --> DB[(pgvector knowledge_base)]
-    DB --> COS[Cosine-distance similarity search]
-    COS --> DEDUP[Rank and keep canonical issue results]
-    DEDUP --> TOP[Return top-k results, default 5]
-    TOP --> TH{Top similarity >= 0.70?}
-    TH -->|Yes| MATCH[Status: candidate_match]
-    TH -->|No| REVIEW[Status: manual_review]
-    MATCH --> OUT[Return ranked issues and scores]
-    REVIEW --> OUT
+    Q["Ticket text or search query"] --> PRE["Normalize query text"]
+    PRE --> EMB["all-MiniLM-L6-v2 embedding"]
+    PRE --> TOK["Lexical tokenization"]
+    EMB --> DENSE["Dense vector retrieval<br/>pgvector cosine similarity"]
+    TOK --> BM25["BM25 lexical retrieval"]
+    DENSE --> RRF["Reciprocal Rank Fusion (RRF)"]
+    BM25 --> RRF
+    RRF --> TOP["Rank fused candidates<br/>top_k default 5, allowed 1–10"]
+    TOP --> GATE{"Eligible evidence and Dense score >= 0.70?"}
+    GATE -->|"Verified historical resolution"| VERIFIED["Expose verified resolution guidance<br/>with source ticket and resolution metadata"]
+    GATE -->|"Draft / below threshold / no Dense score"| DISCOVERY["Discovery-only candidate or manual review<br/>do not expose unverified guidance"]
+    VERIFIED --> OUT["Return ranked results and retrieval status"]
+    DISCOVERY --> OUT
 ```
 
-**How to explain it:** “The query is converted into a vector using the same embedding model used for the knowledge base. pgvector ranks stored vectors by cosine similarity. The application returns a limited ranked list and applies a 0.70 threshold to decide whether the result is a candidate match or needs manual review. Similarity is not a guarantee that the suggested article is correct.”
+**How to explain it:** “The production retriever is hybrid-only. It runs dense semantic retrieval and BM25 lexical retrieval, then combines their ranked lists with Reciprocal Rank Fusion. The 0.70 Dense similarity threshold is a separate evidence gate for exposing resolution guidance; it is not the RRF ranking formula and does not mean BM25 scores are cosine similarity. Only eligible verified historical resolutions can expose actionable resolution guidance. Draft candidates or candidates below the Dense threshold can remain discovery-only or lead to manual review. A result is not proof that a suggested resolution is correct.”
+
+**Implementation boundary:** The application currently uses the hybrid retrieval pipeline; there is no Dense-only production mode or runtime switch. The Knowledge Base contains 864 Draft records and zero Verified curated records in the recorded database check. Those records must not be promoted merely to make recommendations appear. Verified historical ticket resolutions are a distinct source and are subject to their own metadata and threshold checks.
 
 #### 4.6.8 CSV bulk-upload workflow
 
@@ -895,6 +921,335 @@ The application uses feature-oriented screens and navigation for ticket manageme
 
 *Exact component names and screen composition can evolve independently of this architecture summary; the frontend source code is the implementation reference.*
 
+
+### 7.5 Role-based access model and feature workflows
+
+SupportIQ has three application roles: **Supervisor**, **Support Team**, and **Client**. The frontend changes navigation and available actions according to the signed-in role, while FastAPI authorization remains the security boundary. Hiding a menu item is not a substitute for backend authorization. The client-facing ticket detail response omits internal analysis fields; unauthorized access to protected operations is rejected by the API.
+
+#### 7.5.1 Role and screen access summary
+
+| Application area | Supervisor | Support Team | Client |
+|---|---|---|---|
+| Dashboard | Dashboard for the records permitted to the supervisor role | Dashboard for the records permitted to the support-team role | Dashboard for the records permitted to the client role |
+| Ticket navigation | Tickets | Assigned Tickets | My Tickets |
+| Submit ticket | Available | Available | Available |
+| Ticket details | Operational details and available AI analysis | Operational details and available AI analysis for accessible tickets | Own-ticket fields permitted by the API; internal analysis is hidden |
+| Category confirmation and category administration | Supervisor action; category management is in Supervisor Tools | Can review ticket information; cannot administer categories | No internal confirmation/administration controls |
+| Priority signal confirmation | Supervisor action | Review/read access as permitted by ticket workflow | No internal confirmation controls |
+| Team recommendation / similar issues / summary | Internal analysis views | Internal analysis views for accessible tickets | Internal analysis is not exposed in the client ticket-detail response |
+| Resolution recommendation feedback | Authorized internal workflow | Authorized internal workflow where permitted by API | Forbidden; client feedback request was verified as HTTP 403 |
+| Bulk upload and batch tools | Supervisor navigation includes Bulk Upload | Support Team navigation includes Bulk Upload | Not available |
+| Supervisor Tools / support-account and category management | Available | Not available | Not available |
+
+**Authorization evidence and boundaries:** Browser checks confirmed role-specific navigation for all three roles. API checks confirmed support-team/client roles receive HTTP 403 for category creation, client-role recommendation feedback receives HTTP 403, and a support user cannot retrieve another user's upload batch (the batch-detail endpoint returns 404 without disclosing batch data). The role matrix describes the implemented UI intent and recorded authorization checks; where a permission is not explicitly listed as tested, do not interpret the table as proof of every endpoint permutation.
+
+#### 7.5.2 Feature 3.1 — Support ticket management
+
+**Purpose:** Create, list, open, and update support tickets while enforcing role-scoped visibility. Clients work with their own requests; support agents work from their assigned-ticket workspace; supervisors use the broader ticket-management workspace. The API applies authorization and data scoping before returning records.
+
+```mermaid
+flowchart TD
+    LOGIN["User signs in"] --> ROLE{"Resolved application role"}
+    ROLE -->|"Client"| CUI["Client UI<br/>My Tickets / Submit Ticket"]
+    ROLE -->|"Support Team"| SUI["Support UI<br/>Assigned Tickets / Submit Ticket"]
+    ROLE -->|"Supervisor"| VUI["Supervisor UI<br/>Tickets / Submit Ticket"]
+    CUI --> SUB["Enter title, description and customer details"]
+    SUI --> SUB
+    VUI --> SUB
+    SUB --> POST["POST /api/tickets"]
+    POST --> VALID["Validate request and authenticate caller"]
+    VALID --> PROCESS["Ticket service processes analysis and saves ticket"]
+    PROCESS --> DB[("submitted_tickets")]
+    DB --> RESP["Return saved ticket and permitted fields"]
+    RESP --> CUI
+    RESP --> SUI
+    RESP --> VUI
+    CUI --> OWN["GET /api/tickets<br/>client-owned scope"]
+    SUI --> ASSIGNED["GET /api/tickets<br/>support-team permitted / assigned scope"]
+    VUI --> ALL["GET /api/tickets<br/>supervisor-authorized scope"]
+    OWN --> DETAIL["Open ticket details"]
+    ASSIGNED --> DETAIL
+    ALL --> DETAIL
+    DETAIL --> AUTHZ{"Can caller access this ticket?"}
+    AUTHZ -->|"No"| DENY["Return controlled 403/404"]
+    AUTHZ -->|"Yes"| VIEW["Return role-permitted ticket fields"]
+    VIEW --> STATUS{"Authorized status update?"}
+    STATUS -->|"Yes"| PATCH["PATCH /api/tickets/{ticket_id}/status"]
+    PATCH --> DB
+    STATUS -->|"No"| END["View ticket without changing status"]
+```
+
+**UI sequence:** Sign in → role-specific ticket navigation → submit a ticket or open an accessible ticket → review the permitted ticket fields → perform an authorized status transition → refresh/reopen to verify persisted status.
+
+**Data and API:** Ticket creation is handled by `POST /api/tickets`; listing and detail use the ticket routes; status changes use `PATCH /api/tickets/{ticket_id}/status`. Ticket records and their analysis are stored in `submitted_tickets`. The client detail response hides internal analysis fields. A successful status change is persisted and must remain visible after refresh.
+
+#### 7.5.3 Feature 3.2 — Intelligent ticket classification
+
+**Purpose:** Generate category suggestions using BART and Gemini, compare their outputs, and let an authorized supervisor confirm the final category. Category administration is restricted to the supervisor role.
+
+```mermaid
+flowchart TD
+    TICKET["New or existing ticket"] --> ANALYZE["Ticket service / category analysis"]
+    ANALYZE --> BART["BART zero-shot prediction"]
+    ANALYZE --> GEM["Gemini category prediction"]
+    BART --> COMPARE["Compare model categories"]
+    GEM --> COMPARE
+    COMPARE --> SAVE["Persist model outputs and match/disagreement status"]
+    SAVE --> INTERNAL["Supervisor / Support Team review UI"]
+    INTERNAL --> SUP{"Supervisor confirms category?"}
+    SUP -->|"No"| PENDING["Keep model result available for review"]
+    SUP -->|"Yes"| FORM["Select confirmed primary / secondary category"]
+    FORM --> API["POST /api/tickets/{ticket_id}/confirm-classification"]
+    API --> GUARD{"Supervisor authorized?"}
+    GUARD -->|"No"| DENY["403 Forbidden"]
+    GUARD -->|"Yes"| CONFIRM["Validate and persist confirmation"]
+    CONFIRM --> DB[("submitted_tickets + classification_confirmations")]
+    CONFIRM --> TEAM["Generate team recommendation using confirmed category"]
+    TEAM --> DB
+    DB --> REFRESH["Refresh / reopen ticket"]
+    REFRESH --> STATE["Show Confirmed category and updated recommendation"]
+    CATADMIN["Supervisor Tools: manage active categories"] --> CATAPI["Category management API"]
+    CATAPI --> ROLECHECK{"Supervisor role?"}
+    ROLECHECK -->|"No"| DENY
+    ROLECHECK -->|"Yes"| CATDB[("Classification category store")]
+```
+
+**UI sequence:** Ticket details → inspect BART and Gemini categories and comparison status → supervisor selects confirmed categories → save → backend records confirmation → team recommendation is regenerated using the confirmed category → reopen/refresh to inspect the persisted decision. Supervisor Tools also provides category creation/management; support-team and client category-creation attempts are denied.
+
+**Data and API:** Model outputs and classification status are stored with the ticket; human decisions are recorded in `classification_confirmations` and reflected in the ticket's confirmed-category fields. The confirmation endpoint is `POST /api/tickets/{ticket_id}/confirm-classification`. Category administration is supervisor-only. A live VPN-ticket check confirmed that a supervisor-created `Network Connectivity` category appeared in Active Categories, both models predicted it, the comparison was matched, and the confirmed state persisted after refresh. This is a single-ticket runtime check, not a broad accuracy claim.
+
+#### 7.5.4 Feature 3.3 — Sentiment analysis
+
+**Purpose:** Run the configured sentiment model on ticket text and store/display the sentiment result as a separate analysis signal. Sentiment informs operator understanding; it does not determine ticket priority.
+
+```mermaid
+flowchart TD
+    T["Ticket description"] --> API["Ticket submission analysis / sentiment endpoint"]
+    API --> MODEL["Horizon-Labs multilingual sentiment model"]
+    MODEL --> OUT["Sentiment label and score"]
+    OUT --> STORE["Persist sentiment with ticket analysis"]
+    STORE --> DB[("submitted_tickets")]
+    DB --> ROLE{"Signed-in role"}
+    ROLE -->|"Supervisor"| SUPUI["Ticket analysis panel"]
+    ROLE -->|"Support Team"| AGENTUI["Accessible ticket analysis panel"]
+    ROLE -->|"Client"| CLIENTUI["Client-safe ticket view<br/>internal analysis fields omitted"]
+    API --> DIRECT["POST /api/sentiment for standalone analysis"]
+    DIRECT --> MODEL
+    OUT --> INDEPENDENT["Independent of priority calculation"]
+```
+
+**UI sequence:** On ticket submission or analysis, the backend runs sentiment inference → the stored result is shown in internal ticket analysis → refresh/reopen reads the persisted value. Client ticket details do not expose internal analysis fields.
+
+**Data and API:** The configured model is `Horizon-Labs/multilingual-sentiment-small`; the standalone analysis route is `POST /api/sentiment`. Sentiment and score are persisted with ticket analysis. The priority engine consumes five impact signals and does not consume sentiment.
+
+#### 7.5.5 Feature 3.4 — Automatic ticket priority detection
+
+**Purpose:** Extract five impact signals with Gemini and use deterministic rules to assign Low, Medium, High, Critical, or Review. A supervisor can correct signals and save the recalculated priority.
+
+```mermaid
+flowchart TD
+    T["Ticket text"] --> GEM["Gemini extracts security, scope, severity, business impact, workaround"]
+    GEM --> VALID["Validate signal names and allowed values"]
+    VALID --> ENGINE["Deterministic priority engine"]
+    ENGINE --> RESULT["Priority + rule / reason + signal values"]
+    RESULT --> DB[("submitted_tickets: priority and priority_signals")]
+    DB --> INTERNAL["Supervisor / Support Team ticket details"]
+    INTERNAL --> REVIEW{"Supervisor edits or confirms signals?"}
+    REVIEW -->|"No"| KEEP["Keep extracted result for review"]
+    REVIEW -->|"Yes"| FORM["Edit five signals in priority review UI"]
+    FORM --> API["POST /api/tickets/{ticket_id}/confirm-priority"]
+    API --> GUARD{"Supervisor authorized?"}
+    GUARD -->|"No"| DENY["403 Forbidden"]
+    GUARD -->|"Yes"| REVALIDATE["Validate confirmed signals"]
+    REVALIDATE --> ENGINE
+    ENGINE --> SAVE["Persist confirmed_priority_signals and recalculated priority"]
+    SAVE --> DB
+    DB --> REFRESH["Reopen / refresh ticket"]
+    REFRESH --> VERIFY["Display saved priority and confirmed signals"]
+    SENT["Sentiment output"] -. "Not an input to priority rules" .-> ENGINE
+```
+
+**UI sequence:** Open ticket → inspect five extracted signals and calculated priority → supervisor corrects/ confirms signals → save → backend validates and recalculates using the same deterministic engine → refresh/reopen and verify both original and confirmed signals.
+
+**Data and API:** Gemini extracts Security, Scope, Severity, Business Impact, and Workaround. `priority_engine.py` assigns the final priority; sentiment is intentionally excluded. `POST /api/tickets/{ticket_id}/confirm-priority` persists confirmed signals and recalculated priority. The ticket stores both `priority_signals` and `confirmed_priority_signals` so the original extraction and human correction remain distinguishable.
+
+#### 7.5.6 Feature 3.5 — Automatic support team recommendation
+
+**Purpose:** Recommend a primary and, where appropriate, additional support team with an explanation grounded in ticket content and configured team responsibilities. Confirmed category context is used after human classification.
+
+```mermaid
+flowchart TD
+    T["Ticket text + available category context"] --> ANALYZE["Ticket service invokes team recommender"]
+    ANALYZE --> GEM["Gemini structured recommendation"]
+    GEM --> VALID["Validate team names, primary/additional structure and explanation"]
+    VALID --> SAVE["Persist recommendation or record warning / partial analysis"]
+    SAVE --> DB[("submitted_tickets.team_recommendation")]
+    DB --> ROLE{"Authorized ticket viewer"}
+    ROLE -->|"Supervisor"| SUPUI["Supervisor ticket details"]
+    ROLE -->|"Support Team"| AGENTUI["Assigned ticket details"]
+    ROLE -->|"Client"| SAFE["Client-safe ticket detail<br/>internal recommendation hidden"]
+    CONFIRM["Supervisor confirms category"] --> REGEN["Re-run recommendation using confirmed category"]
+    REGEN --> GEM
+    FAIL["Gemini unavailable / invalid output"] --> WARN["Return controlled warning or unavailable state"]
+    WARN --> DB
+    DB --> REFRESH["Refresh / reopen"]
+    REFRESH --> PERSIST["Show saved primary team and explanation"]
+```
+
+**UI sequence:** Open ticket → inspect Team Recommendation Details → review primary/additional team and explanation → after category confirmation, inspect the regenerated recommendation → refresh/reopen to verify persistence. If Gemini fails, the UI must not present a fabricated successful recommendation; the saved ticket/category confirmation remains intact and the recommendation can be unavailable or partial.
+
+**Data and API:** Team recommendation is stored with the ticket. The team recommender uses Gemini and configured `TEAM_RESPONSIBILITIES`. A recorded VPN-ticket check showed Infrastructure / DevOps as primary and verified that its explanation remained visible after refresh. This does not establish correctness across every category or issue type.
+
+#### 7.5.7 Feature 3.6 — Similar ticket identification
+
+**Purpose:** Find relevant issues using the production hybrid retrieval pipeline. The retrieval engine combines dense semantic and BM25 lexical results using Reciprocal Rank Fusion. The separate Dense threshold governs whether resolution guidance is eligible to be exposed.
+
+```mermaid
+flowchart TD
+    T["Ticket description / Similar Issues panel"] --> Q["Normalize query"]
+    Q --> EMB["all-MiniLM-L6-v2 embedding"]
+    Q --> TOK["BM25 tokenization"]
+    EMB --> DENSE["Dense pgvector candidates"]
+    TOK --> LEX["BM25 lexical candidates"]
+    DENSE --> RRF["Reciprocal Rank Fusion"]
+    LEX --> RRF
+    RRF --> RANK["Rank fused candidates / top_k"]
+    RANK --> FILTER["Apply source, self-match and evidence rules"]
+    FILTER --> RESULTS["Return similar issues, source metadata and scores"]
+    RESULTS --> DB[("Knowledge Base + historical ticket/resolution data")]
+    RESULTS --> ROLE{"Authorized ticket viewer"}
+    ROLE -->|"Supervisor"| SUPUI["Similar Issues and Historical Resolutions"]
+    ROLE -->|"Support Team"| AGENTUI["Similar Issues and Historical Resolutions"]
+    ROLE -->|"Client"| HIDE["Internal analysis hidden"]
+    FILTER --> GATE{"Verified historical resolution and Dense >= 0.70?"}
+    GATE -->|"Yes"| GUIDANCE["Resolution guidance may be exposed"]
+    GATE -->|"No"| MANUAL["Discovery-only result / manual investigation"]
+```
+
+**UI sequence:** Internal user opens ticket → Similar Issues & Historical Resolutions loads → inspect ranked candidates, source type, similarity metadata and status → if a verified historical resolution satisfies the Dense evidence gate, show its guidance; otherwise show a manual-investigation or discovery-only state. A ticket must not recommend its own resolution.
+
+**Data and API:** `POST /api/knowledge-base/recommend` uses hybrid Dense + BM25 + RRF retrieval; default `top_k=5`, accepted range 1–10. Dense similarity and RRF rank are distinct values. The Dense threshold is 0.70. BM25-only candidates without a Dense score cannot expose resolution guidance. Verified historical results require verified metadata and source ticket/resolution identifiers. Client-facing ticket details omit internal analysis.
+
+#### 7.5.8 Feature 3.7 — Resolution recommendation and feedback
+
+**Purpose:** Present eligible resolution guidance as decision support, record accept/decline feedback, and keep feedback separate from ticket lifecycle status. SupportIQ does not automatically execute a fix or resolve the ticket when a recommendation is accepted.
+
+```mermaid
+flowchart TD
+    T["Internal user opens ticket"] --> RETRIEVE["Load hybrid similar issues and resolution candidates"]
+    RETRIEVE --> ELIGIBLE{"Verified historical resolution<br/>and Dense score >= 0.70?"}
+    ELIGIBLE -->|"No"| EMPTY["Show manual investigation / no eligible guidance"]
+    ELIGIBLE -->|"Yes"| CARD["Show source ticket, status, verification and guidance"]
+    CARD --> DECIDE{"Authorized internal user decision"}
+    DECIDE -->|"Accept"| ACCEPT["Accept recommendation"]
+    DECIDE -->|"Decline"| DECLINE["Decline recommendation"]
+    ACCEPT --> API["Recommendation feedback API"]
+    DECLINE --> API
+    API --> GUARD{"Role authorized?"}
+    GUARD -->|"Client / unauthorized"| DENY["403 Forbidden"]
+    GUARD -->|"Authorized"| SAVE["Persist feedback"]
+    SAVE --> DB[("recommendation_feedback / ticket feedback state")]
+    DB --> REFRESH["Reopen ticket"]
+    REFRESH --> VERIFY["Accepted / Declined decision remains visible"]
+    VERIFY --> STATUS["Ticket status remains unchanged"]
+    SELF["Own ticket's resolution"] --> REJECT["Reject self-recommendation (400)"]
+```
+
+**UI sequence:** Internal user opens ticket → inspect source and eligibility of recommendation → accept or decline → backend checks role and persists feedback → reopen ticket to verify the decision. Accepting a recommendation does not mark the current ticket Resolved. A client feedback request is denied; a self-recommendation is rejected.
+
+**Data and API:** Feedback is persisted in the recommendation feedback workflow. Recorded checks confirmed accept/decline persistence, independent decisions, unchanged Open status after acceptance, HTTP 400 for self-recommendation, and HTTP 403 for client feedback. AI-RES-01 remains blocked because the curated Knowledge Base contained 864 Draft records and zero Verified curated records; verified historical resolutions are a separate source. No synthetic Draft records should be promoted to Verified to bypass this limitation.
+
+#### 7.5.9 Feature 3.8 — Ticket summary generation
+
+**Purpose:** Generate a concise factual summary from the original ticket and available context. The summary is decision support, not a diagnosis or claim that the issue is resolved.
+
+```mermaid
+flowchart TD
+    T["Ticket description + permitted context"] --> GEM["Gemini summarization"]
+    GEM --> VALID["Validate non-empty output and factual consistency"]
+    VALID -->|Valid| SAVE["Persist summary with ticket"]
+    VALID -->|Invalid / provider error| WARN["Record warning / summary unavailable"]
+    SAVE --> DB[("submitted_tickets.summary")]
+    WARN --> DB
+    DB --> ROLE{"Authorized ticket viewer"}
+    ROLE -->|"Supervisor"| SUPUI["Summary section in ticket details"]
+    ROLE -->|"Support Team"| AGENTUI["Summary section in accessible ticket details"]
+    ROLE -->|"Client"| HIDE["Internal analysis omitted from client detail"]
+    SAVE --> REFRESH["Refresh / reopen"]
+    REFRESH --> CHECK["Display persisted summary"]
+```
+
+**UI sequence:** Internal user opens ticket → reads generated summary alongside original description → compares facts and uncertainty → refreshes/reopens to verify persistence. If summarization fails or returns invalid output, the ticket remains saved where the rest of the submission succeeds and the summary is reported unavailable rather than invented.
+
+**Data and API:** `POST /api/summarize-ticket` supports standalone summarization; ticket submission also invokes summarization through the ticket service. The result is stored in the ticket summary field. The original Feature 3.8 test set has five cases: AI-SUM-01, AI-SUM-02, AI-SUM-03, AI-SUM-04 and AI-SUM-06; no AI-SUM-05 case exists.
+
+#### 7.5.10 Feature 3.9 — Dashboard and analytics
+
+**Purpose:** Display operational counts, charts and filters over the records the signed-in role is allowed to access. The dashboard must not broaden a user's ticket visibility through aggregate charts or search/filter endpoints.
+
+```mermaid
+flowchart TD
+    LOGIN["User opens Dashboard"] --> ROLE{"Authenticated role"}
+    ROLE -->|"Supervisor"| SCOPE["Supervisor-authorized ticket population"]
+    ROLE -->|"Support Team"| ASCOPE["Support-team permitted / assigned ticket population"]
+    ROLE -->|"Client"| CSCOPE["Client-owned ticket population"]
+    SCOPE --> QUERY["Dashboard metrics and chart queries"]
+    ASCOPE --> QUERY
+    CSCOPE --> QUERY
+    QUERY --> API["FastAPI dashboard / ticket data endpoints"]
+    API --> AUTHZ["Apply role scope before aggregation"]
+    AUTHZ --> DB[("submitted_tickets")]
+    DB --> AGG["Calculate totals, status, category, priority, sentiment and team distributions"]
+    AGG --> UI["Render cards, charts, search and filters"]
+    UI --> FILTER["Apply individual / combined filters"]
+    FILTER --> API
+    API --> AUTHZ
+    AUTHZ --> SAFE["Return only permitted aggregate and ticket data"]
+    SAFE --> UI
+```
+
+**UI sequence:** Sign in → open Dashboard → load role-scoped metrics and charts → apply search and individual/combined filters → open permitted ticket results → verify counts and charts reflect the same permitted filtered population. Empty results should display an explicit empty state and a clear-filters action.
+
+**Data and API:** Dashboard figures are derived from ticket data available to the caller. Role scoping must occur in the backend query or authorization layer before aggregation, not only in the React presentation. Recorded browser checks exercised dashboard totals, status/priority filters, combined filters, search and the empty state. The exact set of dashboard fields visible to each role should remain aligned with the active API response and role guards.
+
+#### 7.5.11 Feature 3.10 — Bulk ticket processing
+
+**Purpose:** Allow authorized internal users to process CSV batches, inspect row outcomes, open created tickets, return to the same batch, and export results. Batch ownership is enforced independently of navigation visibility.
+
+```mermaid
+flowchart TD
+    LOGIN["User opens Bulk Upload"] --> ROLE{"Authenticated role"}
+    ROLE -->|"Supervisor / Support Team"| PAGE["Bulk Upload page and batch history"]
+    ROLE -->|"Client"| HIDE["Bulk Upload navigation not available"]
+    PAGE --> FILE["Select CSV"]
+    FILE --> FILECHECK["Validate extension, size <= 5 MB, UTF-8"]
+    FILECHECK --> STRUCT["Validate required columns and <= 100 rows"]
+    STRUCT --> BATCH["Create upload_batches record"]
+    BATCH --> ROWS["Process each row"]
+    ROWS --> CHECK{"Row valid and not duplicate?"}
+    CHECK -->|"No"| SKIP["Record failed / skipped reason"]
+    CHECK -->|"Yes"| TICKET["Call shared ticket processing service"]
+    TICKET --> SAVE["Save ticket with batch ID and source row"]
+    SAVE --> DB[("submitted_tickets + upload_batches")]
+    SKIP --> NEXT{"More rows?"}
+    SAVE --> NEXT
+    NEXT -->|"Yes"| ROWS
+    NEXT -->|"No"| SUMMARY["Save total / successful / failed / skipped counts"]
+    SUMMARY --> HISTORY["Refresh batch history"]
+    HISTORY --> OPEN["Open selected batch"]
+    OPEN --> OWNER{"Caller authorized for this batch?"}
+    OWNER -->|"No"| DENY["404 / access denied without batch data"]
+    OWNER -->|"Yes"| DETAIL["Show batch rows and row outcomes"]
+    DETAIL --> TICKETNAV["Open created ticket"]
+    TICKETNAV --> BACK["Return to same batch context"]
+    DETAIL --> EXPORT["Export batch CSV"]
+    EXPORT --> AUTH["Recheck batch authorization"]
+    AUTH --> OUT["Download CSV export"]
+```
+
+**UI sequence:** Authorized internal user → Bulk Upload → choose CSV → review file-level validation → inspect batch history → open batch details → inspect created/failed/skipped rows → open a created ticket → return to the same batch → export CSV. A client does not receive the bulk-upload navigation. A user cannot access another uploader's batch simply by guessing its ID.
+
+**Data and API:** Required CSV columns are `title, description, customer_name, customer_email`; maximum file size is 5 MB and maximum data rows are 100. The batch records uploader, source filename, counts and timestamps. Each created ticket stores the batch ID and source row number. Routes include `POST /api/tickets/bulk-upload`, `GET /api/tickets/batches`, `GET /api/tickets/batches/{batch_id}`, and `GET /api/tickets/batches/{batch_id}/export`. The batch-detail authorization test confirmed that a support user cannot access another user's batch (404, no batch data returned).
 ---
 
 ## 8. Deployment and execution
@@ -1018,7 +1373,7 @@ No cloud provider, production URL, container orchestration platform, or producti
 - Use controlled worker pools or task queues for expensive model calls.
 - Cache reusable embeddings and avoid unnecessary repeated inference where safe.
 - Monitor database connection usage and vector-search latency as the knowledge base grows.
-- Add role-based access control, secure authentication, audit logging, encrypted transport, and managed secret storage before exposing the system beyond a trusted development environment.
+- Continue strengthening and expanding role-based authorization tests, audit logging, encrypted transport, and managed secret storage before exposing the system beyond a trusted development environment. Role-specific navigation and backend authorization already exist; frontend visibility alone must never be treated as the access-control boundary.
 - Establish load, resilience, and recovery tests before production rollout.
 
 ---
