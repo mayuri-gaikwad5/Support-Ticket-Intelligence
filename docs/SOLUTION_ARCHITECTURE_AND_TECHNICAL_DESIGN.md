@@ -1276,41 +1276,168 @@ SupportIQ has three application roles: **Supervisor**, **Support Team**, and **C
 
 **Purpose:** Create, list, open, and update support tickets while enforcing role-scoped visibility. Clients work with their own requests; support agents work from their assigned-ticket workspace; supervisors use the broader ticket-management workspace. The API applies authorization and data scoping before returning records.
 
-```mermaid
-flowchart TD
-    LOGIN["User signs in"] --> ROLE{"Resolved application role"}
-    ROLE -->|"Client"| CUI["Client UI<br/>My Tickets / Submit Ticket"]
-    ROLE -->|"Support Team"| SUI["Support UI<br/>Assigned Tickets / Submit Ticket"]
-    ROLE -->|"Supervisor"| VUI["Supervisor UI<br/>Tickets / Submit Ticket"]
-    CUI --> SUB["Enter title, description and customer details"]
-    SUI --> SUB
-    VUI --> SUB
-    SUB --> POST["POST /api/tickets"]
-    POST --> VALID["Validate request and authenticate caller"]
-    VALID --> PROCESS["Ticket service processes analysis and saves ticket"]
-    PROCESS --> DB[("submitted_tickets")]
-    DB --> RESP["Return saved ticket and permitted fields"]
-    RESP --> CUI
-    RESP --> SUI
-    RESP --> VUI
-    CUI --> OWN["GET /api/tickets<br/>client-owned scope"]
-    SUI --> ASSIGNED["GET /api/tickets<br/>support-team permitted / assigned scope"]
-    VUI --> ALL["GET /api/tickets<br/>supervisor-authorized scope"]
-    OWN --> DETAIL["Open ticket details"]
-    ASSIGNED --> DETAIL
-    ALL --> DETAIL
-    DETAIL --> AUTHZ{"Can caller access this ticket?"}
-    AUTHZ -->|"No"| DENY["Return controlled 403/404"]
-    AUTHZ -->|"Yes"| VIEW["Return role-permitted ticket fields"]
-    VIEW --> STATUS{"Authorized status update?"}
-    STATUS -->|"Yes"| PATCH["PATCH /api/tickets/{ticket_id}/status"]
-    PATCH --> DB
-    STATUS -->|"No"| END["View ticket without changing status"]
-```
+**Diagram 3A — Authentication and Client Ticket Submission**
 
-**UI sequence:** Sign in → role-specific ticket navigation → submit a ticket or open an accessible ticket → review the permitted ticket fields → perform an authorized status transition → refresh/reopen to verify persisted status.
+\`\`\`mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
+sequenceDiagram
+    autonumber
+    actor C as Client
+    actor ST as Support Team
+    actor S as Supervisor
+    participant UI as React Frontend
+    participant API as FastAPI
+    participant TS as Ticket Service
+    participant DB as PostgreSQL / pgvector
 
-**Data and API:** Ticket creation is handled by `POST /api/tickets`; listing and detail use the ticket routes; status changes use `PATCH /api/tickets/{ticket_id}/status`. Ticket records and their analysis are stored in `submitted_tickets`. The client detail response hides internal analysis fields. A successful status change is persisted and must remain visible after refresh.
+    rect rgb(235, 242, 250)
+        Note over C,DB: 1. Authentication and Role-Based Access
+
+        C->>UI: Login
+        ST->>UI: Login
+        S->>UI: Login
+
+        UI->>API: POST /api/auth/login
+        API->>DB: Verify user credentials and account status
+        DB-->>API: User role and account details
+        API-->>UI: JWT token and user information
+
+        UI->>UI: Identify role and display permitted navigation
+    end
+
+    rect rgb(235, 248, 241)
+        Note over C,DB: 2. Client Ticket Submission
+
+        C->>UI: Submit ticket
+        UI->>API: POST /api/tickets
+        API->>API: Validate JWT and client role
+        API->>API: Validate request using Pydantic
+        API->>TS: Save ticket (run_analysis=False)
+        TS->>DB: Insert ticket with client_id
+        DB-->>TS: Saved ticket identifier and timestamps
+        TS-->>API: Ticket details (analysis pending)
+        API-->>UI: JSON response
+        UI-->>C: Display submitted ticket
+    end
+\`\`\`
+
+**Diagram 3B — Support Team Submission and AI Processing**
+
+\`\`\`mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
+sequenceDiagram
+    autonumber
+    actor ST as Support Team
+    participant UI as React Frontend
+    participant API as FastAPI
+    participant TS as Ticket Service
+    participant AI as AI Engine
+    participant DB as PostgreSQL / pgvector
+    participant GEM as Gemini API
+
+    rect rgb(255, 247, 232)
+        Note over ST,GEM: 3. Support Team Ticket Submission and AI Processing
+
+        ST->>UI: Submit ticket
+        UI->>API: POST /api/tickets
+        API->>API: Validate JWT and support_team role
+        API->>API: Validate request using Pydantic
+        API->>TS: process_ticket(request, run_analysis=True)
+
+        TS->>AI: Category and knowledge-base analysis
+
+        AI->>GEM: Gemini classification and team recommendation
+        GEM-->>AI: Model response
+
+        AI->>DB: Dense vector candidate retrieval
+        DB-->>AI: Dense candidates
+
+        AI->>AI: BM25 lexical retrieval
+        AI->>AI: Reciprocal Rank Fusion (RRF)
+        AI->>AI: Apply separate dense evidence gate
+
+        TS->>GEM: Extract priority signals and generate summary
+        GEM-->>TS: Structured signals and summary
+
+        TS->>AI: Determine priority using deterministic rules
+        AI-->>TS: Priority, reason, and rule
+
+        TS->>AI: Sentiment inference
+        AI-->>TS: Sentiment and score
+
+        TS->>DB: Insert ticket and analysis fields
+        DB-->>TS: Saved ticket identifiers and timestamps
+
+        TS-->>API: Ticket, analysis, warnings
+        API-->>UI: JSON response
+        UI-->>ST: Display ticket analysis
+    end
+\`\`\`
+
+**Diagram 3C — Existing Ticket Analysis and Role-Based Retrieval**
+
+\`\`\`mermaid
+%%{init: {'theme':'base','themeVariables':{'fontSize':'20px','actorFontSize':'20px','messageFontSize':'18px','noteFontSize':'18px'},'sequence':{'actorMargin':100,'width':220,'height':85,'boxMargin':20,'messageMargin':45,'noteMargin':25}}}%%
+sequenceDiagram
+    autonumber
+    actor C as Client
+    actor ST as Support Team
+    actor S as Supervisor
+    participant UI as React Frontend
+    participant API as FastAPI
+    participant TS as Ticket Service
+    participant AI as AI Engine
+    participant DB as PostgreSQL / pgvector
+
+    rect rgb(243, 237, 250)
+        Note over ST,DB: 4. Analyse an Existing Client Ticket
+
+        ST->>UI: Open pending ticket and request analysis
+        UI->>API: POST /api/tickets/{ticket_id}/analyze
+        API->>API: Validate JWT and support_team role
+        API->>TS: Analyze existing ticket
+        TS->>AI: Run AI analysis pipeline
+        Note over TS,AI: Classification, retrieval, priority, sentiment and summary
+        AI-->>TS: Analysis results
+        TS->>DB: Save analysis fields and status
+        DB-->>TS: Updated ticket record
+        TS-->>API: Updated ticket and analysis
+        API-->>UI: JSON response
+        UI-->>ST: Display analyzed ticket
+    end
+
+    rect rgb(235, 242, 250)
+        Note over C,DB: 5. Role-Based Ticket Retrieval
+
+        C->>UI: Open My Tickets
+        UI->>API: GET /api/tickets
+        API->>API: Validate client role and filter by client_id
+        API->>DB: Retrieve own tickets
+        DB-->>API: Client ticket records
+        API-->>UI: Ticket list
+        UI-->>C: Display own tickets
+
+        ST->>UI: Open Assigned Tickets
+        UI->>API: GET /api/tickets
+        API->>API: Validate support_team role and apply ticket scope
+        API->>DB: Retrieve assigned and eligible unassigned client tickets
+        DB-->>API: Accessible ticket records
+        API-->>UI: Ticket list
+        UI-->>ST: Display accessible tickets
+
+        S->>UI: Open Tickets
+        UI->>API: GET /api/tickets
+        API->>API: Validate supervisor role
+        API->>DB: Retrieve all tickets
+        DB-->>API: All ticket records
+        API-->>UI: Ticket list
+        UI-->>S: Display all tickets
+    end
+\`\`\`
+
+**UI sequence:** Sign in → role-specific ticket navigation → client submits a ticket for later analysis, or Support Team submits a ticket and triggers AI processing → Support Team can also analyse an existing client ticket → open an accessible ticket → review the permitted ticket fields → perform an authorized status transition → refresh/reopen to verify persisted status.
+
+**Data and API:** Ticket creation is handled by `POST /api/tickets`. Client submissions are saved with analysis pending; Support Team submissions invoke the shared ticket-processing service with analysis enabled. Support Team can analyse an existing ticket through `POST /api/tickets/{ticket_id}/analyze`. Listing and detail use the ticket routes; status changes use `PATCH /api/tickets/{ticket_id}/status`. Ticket records and available analysis are stored in `submitted_tickets`. The client detail response hides internal analysis fields. A successful status change is persisted and must remain visible after refresh.
 
 #### 7.5.3 Feature 3.2 — Intelligent ticket classification
 
