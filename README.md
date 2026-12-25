@@ -147,11 +147,46 @@ DB_USER=your_database_user
 DB_PASSWORD=your_database_password
 ```
 
-The committed `.env.example` uses the same five `DB_*` variables read by the active PostgreSQL connection modules. Copy the template, then provide local database credentials and a valid Gemini API key in `.env`. Never commit the populated file.
+The committed `.env.example` uses the same five `DB_*` variables read by the active PostgreSQL connection modules. Copy the template, then provide local database credentials, a unique `JWT_SECRET_KEY` (at least 32 characters), and a valid Gemini API key in `.env`. Never commit the populated file.
 
-Ensure the target PostgreSQL database has the required schema and pgvector extension before starting the backend. The embedding model is currently named in the retrieval module as `sentence-transformers/all-MiniLM-L6-v2`.
+Install the spaCy English model required by the application:
 
-### 4. Start the backend
+```powershell
+python -m spacy download en_core_web_sm
+```
+
+### 4. Initialize the PostgreSQL database
+
+Use PostgreSQL 19 with the pgvector extension installed for that PostgreSQL instance. The extension must be available on the server before running the schema script.
+
+Create the database (use the same name configured in `.env`):
+
+```powershell
+psql -h localhost -p 5432 -U postgres -d postgres -c "CREATE DATABASE support_ticket_intelligence;"
+```
+
+Initialize the complete current schema:
+
+```powershell
+psql -h localhost -p 5432 -U postgres -d support_ticket_intelligence -v ON_ERROR_STOP=1 -f database/init.sql
+```
+
+`database/init.sql` creates the current application tables, indexes, constraints, and the pgvector extension. It was validated by importing it into a clean PostgreSQL 19 database. For a fresh installation, use this complete schema script; do not replay the historical numbered migration scripts on top of it.
+
+### 5. Generate and load the knowledge base
+
+The knowledge-base CSV is included in the repository. The generated embedding file (`knowledge_base_embeddings.npz`) is a local model artifact and is not tracked by Git, so generate it after cloning:
+
+```powershell
+python -m ai_engine.knowledge_base.embedding_generator
+python -m ai_engine.knowledge_base.migrate
+```
+
+The first command downloads `sentence-transformers/all-MiniLM-L6-v2` if it is not already cached, then generates normalized 384-dimensional embeddings. The second command validates the CSV and embedding file and inserts the knowledge-base records into the empty `knowledge_base` table. Both commands require the database connection in `.env`; the initial model download requires internet access.
+
+Run the migration only once against an empty knowledge-base table. It intentionally stops if records already exist, to prevent duplicate inserts.
+
+### 6. Start the backend
 
 From the repository root, with the virtual environment activated:
 
@@ -163,7 +198,7 @@ python -m uvicorn backend.app.main:app --reload --host 127.0.0.1 --port 8000
 - Swagger UI: http://127.0.0.1:8000/docs
 - Health check: http://127.0.0.1:8000/health
 
-### 5. Start the frontend
+### 7. Start the frontend
 
 Open a second terminal:
 
