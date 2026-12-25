@@ -105,7 +105,6 @@ flowchart LR
 ## Documentation
 
 - [Solution Architecture and Technical Design](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md)
-- [Project Technical Documentation](docs/PROJECT_TECHNICAL_DOCUMENTATION.md)
 - [AI Tools Utilization and Justification Report](docs/AI_TOOLS_UTILIZATION_AND_JUSTIFICATION_REPORT.md)
 - [Testing and Evaluation Report](docs/TESTING_AND_EVALUATION_REPORT.md)
 - [API Documentation](docs/api_documentation.md)
