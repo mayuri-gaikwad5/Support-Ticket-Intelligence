@@ -833,26 +833,13 @@ After the confirmed categories are saved, the backend requests a support-team re
 The detailed role-based review, validation, confirmation, persistence, and recommendation sequence is documented in **Diagram 4D — Human Review and Classification Confirmation** under [Section 7.5.3 — Feature 3.2: Intelligent ticket classification](#753-feature-32-intelligent-ticket-classification).
 #### 4.6.6 Priority decision workflow
 
-```mermaid
-flowchart TD
-    A[Ticket text] --> B[Gemini extracts five signals]
-    B --> C{All fields valid and in allowed values?}
-    C -->|No| D[Mark analysis incomplete / require review]
-    C -->|Yes| E[Priority rules engine]
-    E --> F{Evidence sufficient and rule matched?}
-    F -->|No| G[Priority = Review]
-    F -->|Yes| H[Assign Low / Medium / High / Critical]
-    D --> I[Show result to operator]
-    G --> I
-    H --> I
-    I --> J{Operator confirms or edits signals?}
-    J -->|Yes| K[Validate confirmed signals]
-    K --> E
-    J -->|No| L[Retain prediction for review]
-    E --> M[Persist confirmed values and recalculated priority]
-```
+Priority detection separates evidence extraction from the final priority decision:
 
-**How to explain it:** “Gemini extracts facts; it does not choose the final priority. The Python rules engine maps the five validated signals to a priority. If the evidence is missing or ambiguous, the system can return Review. A human can correct the signals and the same deterministic engine recalculates the priority. Sentiment is not part of this decision.”
+- **Signal extraction:** Gemini extracts five evidence-based signals from the ticket: Security, Scope, Severity, Business Impact and Workaround. Gemini does not assign the priority.
+- **Deterministic decision:** The Python priority engine evaluates the validated signals and determines Critical, High, Medium or Low. If the available evidence is insufficient or ambiguous, the result is Review. Sentiment is not used in this calculation.
+- **Human review and confirmation:** Support Team members and Supervisors can review and correct the extracted signals. The FastAPI confirmation endpoint validates the user's role and ticket access, recalculates the priority using the same deterministic engine, and persists the confirmed signals, priority and confirmation status in `submitted_tickets`. Support Team members can confirm tickets assigned to them; Supervisors can confirm any ticket. Clients do not have access to the priority review controls.
+
+The detailed extraction and decision flow, followed by the human review and persistence flow, are shown in **Diagrams 6A and 6B in Section 7.5.5**.
 
 #### 4.6.7 Knowledge-base retrieval workflow — hybrid production pipeline
 
