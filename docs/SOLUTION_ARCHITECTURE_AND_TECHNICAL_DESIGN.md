@@ -1683,27 +1683,105 @@ flowchart TB
 
 #### 7.5.4 Feature 3.3 — Sentiment analysis
 
-**Purpose:** Run the configured sentiment model on ticket text and store/display the sentiment result as a separate analysis signal. Sentiment informs operator understanding; it does not determine ticket priority.
+**Purpose:** Analyse ticket text using the configured multilingual sentiment model, identify clause-level sentiment where possible, and persist the result for internal ticket review and dashboard analytics. Sentiment is an independent analysis signal; it does not determine ticket priority.
+
+**Diagram 5A — Sentiment Analysis Processing Architecture**
+
+The same ticket description is first evaluated as a whole. spaCy then parses the description and extracts independent clauses; the sentiment model evaluates those clauses individually. The final label is based on the clause labels when clauses are available, while the reported confidence score remains the whole-ticket model score.
 
 ```mermaid
-flowchart TD
-    T["Ticket description"] --> API["Ticket submission analysis / sentiment endpoint"]
-    API --> MODEL["Horizon-Labs multilingual sentiment model"]
-    MODEL --> OUT["Sentiment label and score"]
-    OUT --> STORE["Persist sentiment with ticket analysis"]
-    STORE --> DB[("submitted_tickets")]
-    DB --> ROLE{"Signed-in role"}
-    ROLE -->|"Supervisor"| SUPUI["Ticket analysis panel"]
-    ROLE -->|"Support Team"| AGENTUI["Accessible ticket analysis panel"]
-    ROLE -->|"Client"| CLIENTUI["Client-safe ticket view<br/>internal analysis fields omitted"]
-    API --> DIRECT["POST /api/sentiment for standalone analysis"]
-    DIRECT --> MODEL
-    OUT --> INDEPENDENT["Independent of priority calculation"]
+flowchart TB
+    A(["Ticket Description"])
+    A --> B["Horizon Multilingual Sentiment Model<br/>Whole-ticket prediction"]
+    B --> C["spaCy NLP Parser<br/>en_core_web_sm"]
+    C --> D["Sentence and Dependency Analysis"]
+    D --> E["Extract Independent Clauses<br/>ROOT + conj / advcl / parataxis"]
+    E --> F{"Were valid clauses extracted?"}
+
+    F -->|"Yes"| G["Process Each Extracted Clause"]
+    G --> H["Horizon Multilingual Sentiment Model<br/>Clause-level predictions"]
+    H --> I["Collect Clause Sentiment Labels"]
+    I --> J{"Do clause labels differ?"}
+    J -->|"Yes"| K["Final Sentiment: Mixed"]
+    J -->|"No"| L["Final Sentiment: Shared Clause Label"]
+
+    F -->|"No"| M["Use Whole-ticket Sentiment"]
+
+    K --> N["Build Final Sentiment Result"]
+    L --> N
+    M --> N
+
+    N --> O["Sentiment Label<br/>Whole-ticket Confidence Score<br/>Overall Prediction<br/>Clause Results<br/>Model Name"]
+    O --> P(["Sentiment Analysis Complete"])
 ```
 
-**UI sequence:** On ticket submission or analysis, the backend runs sentiment inference → the stored result is shown in internal ticket analysis → refresh/reopen reads the persisted value. Client ticket details do not expose internal analysis fields.
+**Processing details:**
+- The configured model is `Horizon-Labs/multilingual-sentiment-small`, loaded lazily through a Hugging Face Transformers text-classification pipeline and executed on CPU.
+- The whole-ticket prediction is generated before spaCy clause extraction. The model input is trimmed and truncated to a maximum of 512 tokens.
+- spaCy uses `en_core_web_sm` and dependency relations to identify independent clauses. Each extracted clause is evaluated by the same sentiment model.
+- If clause labels differ, the final sentiment is `Mixed`; if they agree, their shared label is used. If no clauses are extracted, the whole-ticket label is used.
+- The returned score is the whole-ticket prediction score, including when the final label is `Mixed`. Clause-level scores are included separately in the clause results.
 
-**Data and API:** The configured model is `Horizon-Labs/multilingual-sentiment-small`; the standalone analysis route is `POST /api/sentiment`. Sentiment and score are persisted with ticket analysis. The priority engine consumes five impact signals and does not consume sentiment.
+**Diagram 5B — Sentiment Analysis Integration and Persistence**
+
+This diagram shows the common ticket-processing path after AI analysis has been triggered. It applies to both newly submitted tickets processed immediately and existing tickets sent for analysis; the diagram intentionally focuses on their shared processing sequence rather than duplicating the entry paths.
+
+```mermaid
+flowchart TB
+    A(["Ticket AI Analysis Triggered"])
+    A --> B["Retrieve Ticket Description"]
+    B --> C["Run Classification and Priority Analysis"]
+    C --> D["Run Sentiment Analysis"]
+    D --> E{"Sentiment Analysis Successful?"}
+
+    E -->|"Yes"| F["Extract Sentiment Label<br/>and Whole-ticket Score"]
+    E -->|"No"| G["Log Error<br/>Add Sentiment Unavailable Warning"]
+
+    F --> H[("PostgreSQL<br/>submitted_tickets<br/>sentiment + sentiment_score")]
+    G --> I["Continue Remaining Processing"]
+
+    H --> J["Determine Analysis Status<br/>from Processing Warnings"]
+    I --> J
+
+    J --> K["Prepare Ticket Analysis Response"]
+    K --> L(["Analysis Processing Complete"])
+```
+
+**Integration details:**
+- The ticket service runs sentiment as an independent stage after classification and priority analysis.
+- On success, the sentiment label and whole-ticket score are stored in `submitted_tickets.sentiment` and `submitted_tickets.sentiment_score`, and the sentiment result is included in the analysis response.
+- If sentiment inference fails, the service logs the exception, adds a sentiment-unavailable warning, and continues the remaining ticket-processing stages. A sentiment failure alone does not discard the ticket.
+- The overall analysis status is `partial` when processing warnings exist and `analyzed` when the analysis completes without warnings. Tickets submitted with analysis deferred remain `pending` until analysis is run.
+- Existing-ticket analysis follows the same sentiment integration and persistence behaviour.
+
+**Diagram 5C — Sentiment Result Delivery and Presentation**
+
+The ticket API provides the sentiment result to the React application. Ticket Details presents the sentiment label in the internal AI Analysis Overview subject to role-based visibility. The Dashboard uses sentiment values from ticket data for filtering and distribution analytics.
+
+```mermaid
+flowchart TB
+    A(["Ticket Sentiment Result"])
+    A --> B["Ticket API Response"]
+    B --> C["React Frontend"]
+    C --> D["useTicketAnalysis.js<br/>Receives and Stores Sentiment Result"]
+    D --> E["Ticket Details"]
+    C --> F["Dashboard<br/>Loads Ticket Sentiment Data"]
+
+    E --> G{"Role-Based Visibility"}
+    G -->|"Support Team / Supervisor"| H["AI Analysis Overview<br/>Displays Sentiment Label"]
+    G -->|"Client"| I["AI Analysis Section Hidden"]
+
+    F --> J["Sentiment Filter"]
+    F --> K["Sentiment Distribution Chart"]
+```
+
+**UI and API details:**
+- The ticket submission workflow reads the sentiment result from `data.analysis.sentiment` and stores it in frontend state through `useTicketAnalysis.js`.
+- Ticket Details displays the ticket's sentiment label in the AI Analysis Overview for Support Team and Supervisor roles. The AI Analysis section is not displayed to Clients.
+- The Dashboard reads sentiment values from ticket data and uses them for the sentiment filter and sentiment distribution chart.
+- The standalone `POST /api/analyze-sentiment` endpoint is restricted to Support Team and Supervisor roles. The ticket submission UI uses the ticket-processing response rather than calling this standalone endpoint.
+- The `SentimentCard` component is not included in this workflow because it is not currently rendered by the active ticket pages.
+
 
 #### 7.5.5 Feature 3.4 — Automatic ticket priority detection
 
