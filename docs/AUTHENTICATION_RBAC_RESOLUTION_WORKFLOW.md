@@ -48,7 +48,7 @@ The workflow is deliberately human-controlled. A model suggestion or an operator
 - `POST /api/auth/register` creates a Client account. Email input is trimmed and normalised to lowercase; password length is validated (8–128 characters).
 - `POST /api/auth/login` validates the supplied credentials and returns a bearer access token and public user details.
 - `GET /api/auth/me` returns the currently authenticated user.
-- `POST /api/auth/support-users` and `GET /api/auth/support-users` are Supervisor-only operations.
+- `POST /api/auth/support-users` and `GET /api/auth/support-users` are Supervisor-only operations. Supervisors can also activate or deactivate a Support Team account through `PATCH /api/auth/support-users/{user_id}/status`.
 - Passwords are stored as password hashes using the configured password-hashing library; plaintext passwords are not stored or returned.
 - JWT signing uses the `JWT_SECRET_KEY` environment variable. `ACCESS_TOKEN_EXPIRE_MINUTES` configures token lifetime (60 minutes in the example configuration).
 - Do not commit real secrets. Generate a unique secret of at least 32 characters for each environment.
@@ -114,8 +114,10 @@ All routes below are mounted under `/api`.
 | POST | `/auth/register` | Public; creates Client |
 | POST | `/auth/login` | Public |
 | GET | `/auth/me` | Authenticated |
+| POST | `/auth/token` | Public; OAuth2 form for Swagger UI |
 | POST | `/auth/support-users` | Supervisor |
 | GET | `/auth/support-users` | Supervisor |
+| PATCH | `/auth/support-users/{user_id}/status` | Supervisor |
 
 ### Resolution and knowledge review
 
