@@ -1929,33 +1929,44 @@ flowchart TB
 **API and implementation notes:** The main ticket submission and existing-ticket analysis flows invoke the same retrieval pipeline and store its results with the ticket. The separate `POST /api/knowledge-base/recommend` endpoint also exposes hybrid recommendations and is restricted to Support Team members and Supervisors. Dense similarity and RRF ranking are distinct values and must not be interpreted interchangeably.
 #### 7.5.8 Feature 3.7 — Resolution recommendation and feedback
 
-**Purpose:** Present eligible resolution guidance as decision support, record accept/decline feedback, and keep feedback separate from ticket lifecycle status. SupportIQ does not automatically execute a fix or resolve the ticket when a recommendation is accepted.
+**Purpose:** Present similar-issue results as decision support and allow authorized internal users to record whether a recommendation is useful. Recommendation feedback is separate from the current ticket's resolution workflow: accepting or declining a suggestion does not execute a fix or change the current ticket's status.
 
 ```mermaid
-flowchart TD
-    T["Internal user opens ticket"] --> RETRIEVE["Load hybrid similar issues and resolution candidates"]
-    RETRIEVE --> ELIGIBLE{"Verified historical resolution<br/>and Dense score >= 0.70?"}
-    ELIGIBLE -->|"No"| EMPTY["Show manual investigation / no eligible guidance"]
-    ELIGIBLE -->|"Yes"| CARD["Show source ticket, status, verification and guidance"]
-    CARD --> DECIDE{"Authorized internal user decision"}
-    DECIDE -->|"Accept"| ACCEPT["Accept recommendation"]
-    DECIDE -->|"Decline"| DECLINE["Decline recommendation"]
-    ACCEPT --> API["Recommendation feedback API"]
-    DECLINE --> API
-    API --> GUARD{"Role authorized?"}
-    GUARD -->|"Client / unauthorized"| DENY["403 Forbidden"]
-    GUARD -->|"Authorized"| SAVE["Persist feedback"]
-    SAVE --> DB[("recommendation_feedback / ticket feedback state")]
-    DB --> REFRESH["Reopen ticket"]
-    REFRESH --> VERIFY["Accepted / Declined decision remains visible"]
-    VERIFY --> STATUS["Ticket status remains unchanged"]
-    SELF["Own ticket's resolution"] --> REJECT["Reject self-recommendation (400)"]
+flowchart TB
+    A["Internal User Opens Ticket Details"] --> B["Load Saved Similar Ticket Results"]
+    B --> C["Display Recommendation Cards"]
+
+    C --> D{"Verified and<br/>Guidance Eligible?"}
+    D -->|"Yes"| E["Display Resolution Steps"]
+    D -->|"No"| F["Hide Resolution Steps<br/>Show Eligibility Message"]
+
+    C --> G["Support Team / Supervisor<br/>Accept or Decline"]
+    G --> H["POST Resolution Feedback API"]
+
+    H --> I{"Validate Role, Ticket Access<br/>and Source Reference"}
+    I -->|"Invalid"| J["Reject Request"]
+    I -->|"Valid"| K["Check Self-Recommendation"]
+    K -->|"Same Ticket"| J
+    K -->|"Valid Source"| L["Save or Update Feedback"]
+
+    L --> M[("ticket_resolution_feedback")]
+    M --> N["Return Saved Decision"]
+    N --> O["Update Recommendation Status in UI"]
+    O --> P["Reload Saved Decision When Ticket Reopens"]
+
+    P --> Q["Current Ticket Status Remains Unchanged"]
 ```
 
-**UI sequence:** Internal user opens ticket → inspect source and eligibility of recommendation → accept or decline → backend checks role and persists feedback → reopen ticket to verify the decision. Accepting a recommendation does not mark the current ticket Resolved. A client feedback request is denied; a self-recommendation is rejected.
+**Processing workflow:**
 
-**Data and API:** Feedback is persisted in the recommendation feedback workflow. Recorded checks confirmed accept/decline persistence, independent decisions, unchanged Open status after acceptance, HTTP 400 for self-recommendation, and HTTP 403 for client feedback. AI-RES-01 remains blocked because the curated Knowledge Base contained 864 Draft records and zero Verified curated records; verified historical resolutions are a separate source. No synthetic Draft records should be promoted to Verified to bypass this limitation.
+1. **Load and display recommendations:** Ticket Details uses the similar-issue results saved with the ticket in `submitted_tickets.similar_tickets`. The section is shown to Support Team members and Supervisors after ticket analysis; Clients do not see this AI-generated section or its feedback controls.
+2. **Apply the display rule:** The interface displays resolution steps only when the result is marked `verified` and `guidance_eligible` is not false. Other candidates can still be shown for issue discovery, but their resolution steps remain hidden with an eligibility message. The backend may mark a qualifying Draft candidate as guidance-eligible, but the current interface still hides its steps because it is not verified.
+3. **Record a decision:** An internal user can Accept or Decline each recommendation. The frontend sends the ticket ID, source issue ID, optional source ticket and resolution IDs, and the decision to `POST /api/tickets/{ticket_id}/resolution-feedback`.
+4. **Validate access and source:** The endpoint is restricted to Support Team and Supervisor roles. Supervisors can act on any ticket; Support Team members must be assigned to the ticket. The backend rejects a recommendation sourced from the current ticket itself. It also validates that a curated Knowledge Base issue exists, or that a historical ticket resolution is an approved and verified source with matching identifiers.
+5. **Persist and reload feedback:** Valid feedback is inserted into `ticket_resolution_feedback`. If a decision already exists for the same ticket and source issue, the existing record is updated rather than creating a duplicate. The response updates the UI immediately; the frontend also loads saved decisions through `GET /api/tickets/{ticket_id}/resolution-feedback` when the ticket is opened again.
+6. **Keep ticket lifecycle independent:** The decision records whether the recommendation was accepted or declined as guidance. It does not close, resolve, or otherwise change the current ticket.
 
+**API and data notes:** The feedback endpoints are `GET /api/tickets/{ticket_id}/resolution-feedback` and `POST /api/tickets/{ticket_id}/resolution-feedback`. Role restrictions are enforced by the API; inaccessible ticket records return not-found responses, invalid source references and self-recommendations are rejected, and the feedback record stores the acting user and update timestamp. The feedback table is `ticket_resolution_feedback`, not the separate team-recommendation feedback data.
 #### 7.5.9 Feature 3.8 — Ticket summary generation
 
 **Purpose:** Generate a concise factual summary from the original ticket and available context. The summary is decision support, not a diagnosis or claim that the issue is resolved.
