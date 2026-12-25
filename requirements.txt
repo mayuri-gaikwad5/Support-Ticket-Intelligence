@@ -1,10 +1,22 @@
-# SupportIQ backend, AI/ML, data-processing, and test dependencies.
-# Install with: python -m pip install -r requirements.txt
+# SupportIQ Python dependencies
+# Supported Python version: 3.12.x
+#
+# Install the Python packages from the repository root:
+#   python -m pip install --upgrade pip
+#   python -m pip install -r requirements.txt
+#
+# Required spaCy English parser model (installed separately):
+#   python -m spacy download en_core_web_sm
+#
+# Hugging Face models are downloaded automatically the first time the
+# corresponding AI/ML feature is used. A working internet connection is
+# required for the initial download.
 
 # API and backend
-fastapi>=0.115
+fastapi>=0.115,<1.0
 uvicorn[standard]>=0.30
-sqlalchemy>=2.0
+sqlalchemy>=2.0,<3.0
+pydantic>=2.7,<3.0
 psycopg[binary]>=3.2
 pgvector>=0.3
 python-dotenv>=1.0
@@ -21,12 +33,12 @@ torch>=2.2
 transformers>=4.40
 sentence-transformers>=2.7
 
-# Data processing and evaluation
+# Data processing and retrieval
 numpy>=1.24
 pandas>=2.0
 scikit-learn>=1.3
+rank-bm25==0.2.2
 
-# API testing
+# API and automated testing
 httpx>=0.27
 pytest>=7.4
-rank-bm25==0.2.2
