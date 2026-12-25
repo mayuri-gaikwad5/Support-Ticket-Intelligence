@@ -1888,34 +1888,45 @@ flowchart TB
 
 #### 7.5.7 Feature 3.6 — Similar ticket identification
 
-**Purpose:** Find relevant issues using the production hybrid retrieval pipeline. The retrieval engine combines dense semantic and BM25 lexical results using Reciprocal Rank Fusion. The separate Dense threshold governs whether resolution guidance is eligible to be exposed.
+**Purpose:** Identify relevant existing issues for an analyzed ticket using hybrid semantic and keyword retrieval. The system combines both retrieval methods through Reciprocal Rank Fusion (RRF), then applies a separate evidence check to determine whether resolution guidance can be made available.
 
 ```mermaid
-flowchart TD
-    T["Ticket description / Similar Issues panel"] --> Q["Normalize query"]
-    Q --> EMB["all-MiniLM-L6-v2 embedding"]
-    Q --> TOK["BM25 tokenization"]
-    EMB --> DENSE["Dense pgvector candidates"]
-    TOK --> LEX["BM25 lexical candidates"]
-    DENSE --> RRF["Reciprocal Rank Fusion"]
-    LEX --> RRF
-    RRF --> RANK["Rank fused candidates / top_k"]
-    RANK --> FILTER["Apply source, self-match and evidence rules"]
-    FILTER --> RESULTS["Return similar issues, source metadata and scores"]
-    RESULTS --> DB[("Knowledge Base + historical ticket/resolution data")]
-    RESULTS --> ROLE{"Authorized ticket viewer"}
-    ROLE -->|"Supervisor"| SUPUI["Similar Issues and Historical Resolutions"]
-    ROLE -->|"Support Team"| AGENTUI["Similar Issues and Historical Resolutions"]
-    ROLE -->|"Client"| HIDE["Internal analysis hidden"]
-    FILTER --> GATE{"Verified historical resolution and Dense >= 0.70?"}
-    GATE -->|"Yes"| GUIDANCE["Resolution guidance may be exposed"]
-    GATE -->|"No"| MANUAL["Discovery-only result / manual investigation"]
+flowchart TB
+    A["Ticket Description"] --> B["Classification-Based Scope Check"]
+
+    B -->|"In Scope"| C["Hybrid Retrieval"]
+    B -->|"Out of Scope / Review"| X["No Retrieval Results"]
+
+    C --> D["Dense Search<br/>MiniLM + pgvector"]
+    C --> E["BM25 Keyword Search"]
+
+    D --> F["RRF Fusion and Ranking"]
+    E --> F
+
+    F --> G["Ranked Similar Issues"]
+    G --> H{"Dense Score ≥ 0.70<br/>and Source Eligibility Met?"}
+
+    H -->|"Yes"| I["Mark Resolution Guidance Eligible"]
+    H -->|"No"| J["Discovery Only<br/>No Resolution Steps"]
+
+    I --> K["Save Similar Ticket Results"]
+    J --> K
+
+    K --> L[("submitted_tickets.similar_tickets")]
+    L --> M["Display to Support Team / Supervisor"]
+    M --> N["Accept or Decline as Guidance"]
 ```
 
-**UI sequence:** Internal user opens ticket → Similar Issues & Historical Resolutions loads → inspect ranked candidates, source type, similarity metadata and status → if a verified historical resolution satisfies the Dense evidence gate, show its guidance; otherwise show a manual-investigation or discovery-only state. A ticket must not recommend its own resolution.
+**Processing workflow:**
 
-**Data and API:** `POST /api/knowledge-base/recommend` uses hybrid Dense + BM25 + RRF retrieval; default `top_k=5`, accepted range 1–10. Dense similarity and RRF rank are distinct values. The Dense threshold is 0.70. BM25-only candidates without a Dense score cannot expose resolution guidance. Verified historical results require verified metadata and source ticket/resolution identifiers. Client-facing ticket details omit internal analysis.
+1. **Scope check:** The ticket's classification results determine whether retrieval proceeds. Tickets identified as out of scope, or cases requiring manual review because of classification disagreement, do not proceed to hybrid retrieval.
+2. **Hybrid candidate retrieval:** For an in-scope ticket, the same description is sent to the Dense and BM25 retrievers. Dense retrieval uses `sentence-transformers/all-MiniLM-L6-v2` embeddings with pgvector cosine similarity. BM25 performs lexical matching over normalized query tokens.
+3. **Fusion and ranking:** The two candidate lists are combined using Reciprocal Rank Fusion. The retriever considers a candidate pool of up to 10 results from each method; RRF uses `rrf_k=60` and returns the requested `top_k` results (default 5, accepted range 1–10). RRF determines ranking; it does not decide whether resolution guidance is safe to expose.
+4. **Resolution-guidance eligibility:** A Dense similarity score of at least 0.70 is required, along with eligible source metadata. Eligible sources include verified historical resolutions with their source ticket and resolution identifiers, or qualifying curated Draft knowledge-base entries. Candidates without a Dense score, below-threshold candidates, and candidates that fail the source rules remain discovery-only; their resolution steps are removed from the retrieval result.
+5. **Persistence and display:** The resulting similar-ticket records are saved in `submitted_tickets.similar_tickets` during ticket analysis. The Similar Issues & Historical Resolutions section is available to Support Team members and Supervisors, not Clients. The current Ticket Details interface displays resolution steps only for verified results; unverified Draft candidates remain hidden there even if the retrieval pipeline marks them guidance-eligible.
+6. **Feedback:** Internal users can accept or decline a suggestion as guidance. This records feedback on the recommendation; it does not automatically resolve or change the status of the current ticket.
 
+**API and implementation notes:** The main ticket submission and existing-ticket analysis flows invoke the same retrieval pipeline and store its results with the ticket. The separate `POST /api/knowledge-base/recommend` endpoint also exposes hybrid recommendations and is restricted to Support Team members and Supervisors. Dense similarity and RRF ranking are distinct values and must not be interpreted interchangeably.
 #### 7.5.8 Feature 3.7 — Resolution recommendation and feedback
 
 **Purpose:** Present eligible resolution guidance as decision support, record accept/decline feedback, and keep feedback separate from ticket lifecycle status. SupportIQ does not automatically execute a fix or resolve the ticket when a recommendation is accepted.
