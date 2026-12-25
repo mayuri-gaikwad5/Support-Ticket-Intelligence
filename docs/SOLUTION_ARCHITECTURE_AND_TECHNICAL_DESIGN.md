@@ -2017,33 +2017,66 @@ flowchart TB
 
 #### 7.5.10 Feature 3.9 — Dashboard and analytics
 
-**Purpose:** Display operational counts, charts and filters over the records the signed-in role is allowed to access. The dashboard must not broaden a user's ticket visibility through aggregate charts or search/filter endpoints.
+**Purpose:** Provide role-appropriate ticket visibility and, for internal users, an analytics overview calculated from the tickets they are authorized to retrieve. The dashboard does not use a separate analytics endpoint: it loads ticket records through the existing ticket-list API and derives its metrics and visualizations in the React frontend.
 
 ```mermaid
-flowchart TD
-    LOGIN["User opens Dashboard"] --> ROLE{"Authenticated role"}
-    ROLE -->|"Supervisor"| SCOPE["Supervisor-authorized ticket population"]
-    ROLE -->|"Support Team"| ASCOPE["Support-team permitted / assigned ticket population"]
-    ROLE -->|"Client"| CSCOPE["Client-owned ticket population"]
-    SCOPE --> QUERY["Dashboard metrics and chart queries"]
-    ASCOPE --> QUERY
-    CSCOPE --> QUERY
-    QUERY --> API["FastAPI dashboard / ticket data endpoints"]
-    API --> AUTHZ["Apply role scope before aggregation"]
-    AUTHZ --> DB[("submitted_tickets")]
-    DB --> AGG["Calculate totals, status, category, priority, sentiment and team distributions"]
-    AGG --> UI["Render cards, charts, search and filters"]
-    UI --> FILTER["Apply individual / combined filters"]
-    FILTER --> API
-    API --> AUTHZ
-    AUTHZ --> SAFE["Return only permitted aggregate and ticket data"]
-    SAFE --> UI
+flowchart TB
+    A["Authenticated User Opens Dashboard"] --> B{"User Role"}
+
+    B -->|"Supervisor"| C["Retrieve All Tickets"]
+    B -->|"Support Team"| D["Retrieve Client-Owned Tickets<br/>and Tickets Assigned to User"]
+    B -->|"Client"| E["Retrieve Own Tickets"]
+
+    C --> F["GET /api/tickets"]
+    D --> F
+    E --> F
+
+    F --> G["Apply Backend Role-Based Data Scope"]
+    G --> H["Return Paginated Ticket Records<br/>(100 per request)"]
+    H --> I["React Loads All Accessible Pages"]
+
+    I --> J{"User Role"}
+
+    J -->|"Client"| K["Display My Tickets<br/>Status and Submission Details"]
+
+    J -->|"Supervisor / Support Team"| L["Dashboard Analytics"]
+
+    L --> M["Search and Apply Filters<br/>Category, Priority, Sentiment,<br/>Team and Status"]
+    M --> N["Calculate Filtered Metrics<br/>and Ticket Distributions"]
+
+    N --> O["Render KPI Cards and Charts"]
+    O --> P["Category, Priority, Sentiment<br/>and Status Distributions"]
+    O --> Q["Team Workload and<br/>Repeated Ticket Titles"]
+    O --> R["Daily Submission Trend<br/>and Resolution Rate"]
+
+    N --> S["Display Recent Matching Tickets<br/>(Up to Five)"]
+
+    S --> T["Open Ticket Details"]
+    K --> T
 ```
 
-**UI sequence:** Sign in → open Dashboard → load role-scoped metrics and charts → apply search and individual/combined filters → open permitted ticket results → verify counts and charts reflect the same permitted filtered population. Empty results should display an explicit empty state and a clear-filters action.
+**Role-based retrieval and API:**
 
-**Data and API:** Dashboard figures are derived from ticket data available to the caller. Role scoping must occur in the backend query or authorization layer before aggregation, not only in the React presentation. Recorded browser checks exercised dashboard totals, status/priority filters, combined filters, search and the empty state. The exact set of dashboard fields visible to each role should remain aligned with the active API response and role guards.
+- The frontend calls `GET /api/tickets` with pagination parameters. The `useTickets` hook requests records in pages of 100 and continues until the API-reported total has been retrieved.
+- The backend applies the role scope in the ticket-list database query:
+  - **Supervisor:** retrieves all submitted tickets.
+  - **Support Team:** retrieves client-owned tickets and tickets assigned to the signed-in support user.
+  - **Client:** retrieves only tickets whose `client_id` matches the signed-in user. The API also limits the returned client record fields to the client-facing ticket information.
+- There is no dedicated dashboard aggregation endpoint or server-side chart calculation. The dashboard uses the records returned by the ticket-list API.
 
+**Frontend analytics and filtering:**
+
+- Internal users receive KPI cards for Total Tickets, Open, In Progress and Resolved, plus the Resolution Rate.
+- Donut charts show category, priority, sentiment and ticket-status distributions. Additional charts show team workload, repeated ticket titles and daily ticket-submission trends.
+- Search matches ticket ID, title, customer name, customer email and status. The category, priority, sentiment, team and status filters can be combined. These filters are applied in React to the already retrieved, role-scoped ticket collection; clearing filters restores that collection.
+- Category reporting uses the confirmed primary category when available, otherwise Gemini's prediction, then BART's prediction; records without a category are grouped as Unclassified. Missing priority is grouped as Needs Review, and missing sentiment as Not analyzed.
+- Team workload is grouped by the recommended primary team, falling back to a Primary entry in the recommended-team list, or Unassigned. It represents the recommended team, not necessarily the ticket's actual assigned support user.
+- Repeated ticket titles are exact case-insensitive title matches, not semantic issue grouping. Submission trends count tickets by their recorded creation date.
+- Resolution Rate counts tickets with status Resolved or Closed divided by the filtered ticket count. The dashboard also displays up to five recent tickets from the filtered collection and allows an authorized user to open ticket details.
+
+**Client dashboard:** Clients do not receive the internal analytics view. They see their own support requests, including ticket ID, title, status and submission date, with an option to open a ticket or submit a new request.
+
+**Empty and loading states:** The dashboard displays loading indicators while ticket records are being retrieved. If no tickets match the current search and filters, it displays an empty state and offers Clear filters when filters are active.
 #### 7.5.11 Feature 3.10 — Bulk ticket processing
 
 **Purpose:** Allow authorized internal users to process CSV batches, inspect row outcomes, open created tickets, return to the same batch, and export results. Batch ownership is enforced independently of navigation visibility.
