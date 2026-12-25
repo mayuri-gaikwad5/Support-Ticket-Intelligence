@@ -1854,30 +1854,37 @@ The priority review controls are displayed to Support Team members and Superviso
 
 #### 7.5.6 Feature 3.5 — Automatic support team recommendation
 
-**Purpose:** Recommend a primary and, where appropriate, additional support team with an explanation grounded in ticket content and configured team responsibilities. Confirmed category context is used after human classification.
+**Purpose:** Recommend a primary support team and, where appropriate, additional teams based on the ticket content, available category context, and configured team responsibilities. The recommendation is advisory; it does not assign the ticket.
 
 ```mermaid
-flowchart TD
-    T["Ticket text + available category context"] --> ANALYZE["Ticket service invokes team recommender"]
-    ANALYZE --> GEM["Gemini structured recommendation"]
-    GEM --> VALID["Validate team names, primary/additional structure and explanation"]
-    VALID --> SAVE["Persist recommendation or record warning / partial analysis"]
-    SAVE --> DB[("submitted_tickets.team_recommendation")]
-    DB --> ROLE{"Authorized ticket viewer"}
-    ROLE -->|"Supervisor"| SUPUI["Supervisor ticket details"]
-    ROLE -->|"Support Team"| AGENTUI["Assigned ticket details"]
-    ROLE -->|"Client"| SAFE["Client-safe ticket detail<br/>internal recommendation hidden"]
-    CONFIRM["Supervisor confirms category"] --> REGEN["Re-run recommendation using confirmed category"]
-    REGEN --> GEM
-    FAIL["Gemini unavailable / invalid output"] --> WARN["Return controlled warning or unavailable state"]
-    WARN --> DB
-    DB --> REFRESH["Refresh / reopen"]
-    REFRESH --> PERSIST["Show saved primary team and explanation"]
+flowchart TB
+    A["Ticket Description"] --> B["AI Classification"]
+    B --> C["Gemini Classification Available?"]
+
+    C -->|Yes| D["Initial Recommendation Context"]
+    D --> F["Team Recommendation Engine"]
+
+    B --> G["Human Category Review<br/>(Diagram 4D)"]
+    G --> H["Confirmed Categories"]
+    H --> F
+
+    F --> I["Gemini + Configured Team Responsibilities"]
+    I --> J["Validate Team Recommendations"]
+    J -->|Valid| K["Save Recommendation"]
+    K --> L[("submitted_tickets.team_recommendation")]
+
+    J -->|Failed| M["Save Confirmation;<br/>Recommendation Unavailable"]
 ```
 
-**UI sequence:** Open ticket → inspect Team Recommendation Details → review primary/additional team and explanation → after category confirmation, inspect the regenerated recommendation → refresh/reopen to verify persistence. If Gemini fails, the UI must not present a fabricated successful recommendation; the saved ticket/category confirmation remains intact and the recommendation can be unavailable or partial.
+**Processing flow:**
+- During ticket analysis, the initial recommendation is generated when Gemini classification is available. The recommendation context includes the ticket description and the available Gemini category information.
+- Support Team members and Supervisors can review the AI category predictions and confirm the primary and optional secondary categories through the human-review workflow in Diagram 4D.
+- After category confirmation, the backend invokes the team recommender again using the confirmed category context. The recommender uses Gemini together with the configured `TEAM_RESPONSIBILITIES` to produce the recommended primary and additional teams with explanations.
+- The backend validates the recommendation before saving it in `submitted_tickets.team_recommendation`. If recommendation generation or validation fails after category confirmation, the category confirmation remains saved and the recommendation is reported as unavailable; the ticket is not assigned automatically.
 
-**Data and API:** Team recommendation is stored with the ticket. The team recommender uses Gemini and configured `TEAM_RESPONSIBILITIES`. A recorded VPN-ticket check showed Infrastructure / DevOps as primary and verified that its explanation remained visible after refresh. This does not establish correctness across every category or issue type.
+**Presentation and access:** The saved recommendation is presented in the ticket details for authorized internal users. Client-facing ticket details do not expose this internal recommendation. The Supervisor's manual team-assignment control is a separate operation from the AI recommendation.
+
+**Verification note:** A recorded VPN-ticket check showed Infrastructure / DevOps as the recommended primary team and verified that the explanation remained visible after refresh. This is a specific functional check, not evidence that recommendations are correct for every category or issue type.
 
 #### 7.5.7 Feature 3.6 — Similar ticket identification
 
