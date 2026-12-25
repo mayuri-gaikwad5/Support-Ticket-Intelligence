@@ -2079,42 +2079,78 @@ flowchart TB
 **Empty and loading states:** The dashboard displays loading indicators while ticket records are being retrieved. If no tickets match the current search and filters, it displays an empty state and offers Clear filters when filters are active.
 #### 7.5.11 Feature 3.10 — Bulk ticket processing
 
-**Purpose:** Allow authorized internal users to process CSV batches, inspect row outcomes, open created tickets, return to the same batch, and export results. Batch ownership is enforced independently of navigation visibility.
+**Purpose:** Allow the Support Team to submit multiple support tickets through a CSV file, process each row independently through the existing ticket-analysis pipeline, and review or export the resulting batch. Supervisors can view batch history, details and exports. Clients do not have access to the Bulk Upload workspace.
 
 ```mermaid
-flowchart TD
-    LOGIN["User opens Bulk Upload"] --> ROLE{"Authenticated role"}
-    ROLE -->|"Supervisor / Support Team"| PAGE["Bulk Upload page and batch history"]
-    ROLE -->|"Client"| HIDE["Bulk Upload navigation not available"]
-    PAGE --> FILE["Select CSV"]
-    FILE --> FILECHECK["Validate extension, size <= 5 MB, UTF-8"]
-    FILECHECK --> STRUCT["Validate required columns and <= 100 rows"]
-    STRUCT --> BATCH["Create upload_batches record"]
-    BATCH --> ROWS["Process each row"]
-    ROWS --> CHECK{"Row valid and not duplicate?"}
-    CHECK -->|"No"| SKIP["Record failed / skipped reason"]
-    CHECK -->|"Yes"| TICKET["Call shared ticket processing service"]
-    TICKET --> SAVE["Save ticket with batch ID and source row"]
-    SAVE --> DB[("submitted_tickets + upload_batches")]
-    SKIP --> NEXT{"More rows?"}
-    SAVE --> NEXT
-    NEXT -->|"Yes"| ROWS
-    NEXT -->|"No"| SUMMARY["Save total / successful / failed / skipped counts"]
-    SUMMARY --> HISTORY["Refresh batch history"]
-    HISTORY --> OPEN["Open selected batch"]
-    OPEN --> OWNER{"Caller authorized for this batch?"}
-    OWNER -->|"No"| DENY["404 / access denied without batch data"]
-    OWNER -->|"Yes"| DETAIL["Show batch rows and row outcomes"]
-    DETAIL --> TICKETNAV["Open created ticket"]
-    TICKETNAV --> BACK["Return to same batch context"]
-    DETAIL --> EXPORT["Export batch CSV"]
-    EXPORT --> AUTH["Recheck batch authorization"]
-    AUTH --> OUT["Download CSV export"]
+flowchart TB
+    A["Authenticated User Opens Bulk Upload"] --> B{"User Role"}
+
+    B -->|"Client"| C["Bulk Upload Not Available"]
+    B -->|"Supervisor"| H["View All Batch History"]
+    B -->|"Support Team"| D["Select CSV File"]
+
+    D --> E["Frontend File Checks<br/>CSV Extension and 5 MB Limit"]
+    E --> F["POST /api/tickets/bulk-upload"]
+    F --> G["Backend Upload Authorization<br/>Support Team Only"]
+    G --> I["Validate CSV Structure<br/>UTF-8, Required Columns,<br/>1–100 Data Rows"]
+
+    I --> J["Create Upload Batch<br/>Status: Processing"]
+    J --> K["Process CSV Rows Individually"]
+
+    K --> L{"Row Valid?"}
+    L -->|"No"| M["Record Row Failure"]
+    L -->|"Yes"| N{"Duplicate Ticket?"}
+
+    N -->|"Yes"| O["Skip Duplicate Row"]
+    N -->|"No"| P["Shared Ticket Processing Service<br/>Full AI Analysis"]
+
+    P --> Q["Save Ticket with<br/>Batch ID and CSV Row Number"]
+    Q --> R["Record Successful Row"]
+
+    M --> S{"More Rows?"}
+    O --> S
+    R --> S
+
+    S -->|"Yes"| K
+    S -->|"No"| T["Update Batch Counts<br/>Successful, Failed, Skipped"]
+
+    T --> U["Set Final Batch Status<br/>Completed / Partial / Failed"]
+    U --> V["Refresh Upload History"]
+
+    H --> W["Open Authorized Batch"]
+    V --> W
+    W --> X["View Batch Details<br/>and Created Tickets"]
+
+    X --> Y["Open Ticket for Review"]
+    Y --> Z["Return to Same Batch"]
+
+    X --> AA["Export Analysed Batch CSV"]
+    AA --> AB["Verify Batch Access<br/>and Download CSV"]
 ```
 
-**UI sequence:** Authorized internal user → Bulk Upload → choose CSV → review file-level validation → inspect batch history → open batch details → inspect created/failed/skipped rows → open a created ticket → return to the same batch → export CSV. A client does not receive the bulk-upload navigation. A user cannot access another uploader's batch simply by guessing its ID.
+**Upload access and validation:**
 
-**Data and API:** Required CSV columns are `title, description, customer_name, customer_email`; maximum file size is 5 MB and maximum data rows are 100. The batch records uploader, source filename, counts and timestamps. Each created ticket stores the batch ID and source row number. Routes include `POST /api/tickets/bulk-upload`, `GET /api/tickets/batches`, `GET /api/tickets/batches/{batch_id}`, and `GET /api/tickets/batches/{batch_id}/export`. The batch-detail authorization test confirmed that a support user cannot access another user's batch (404, no batch data returned).
+- The Bulk Upload navigation is available to Support Team and Supervisor roles, but the upload endpoint `POST /api/tickets/bulk-upload` explicitly requires the Support Team role. A Supervisor can inspect batches but cannot submit a CSV through this endpoint. Clients do not receive the Bulk Upload navigation.
+- The frontend checks the `.csv` extension and the 5 MB file-size limit. The backend independently validates the file extension, size, UTF-8 encoding, header row, required columns and data-row count.
+- Required columns are `title`, `description`, `customer_name` and `customer_email`. A file must contain at least one data row and no more than 100.
+
+**Row processing and batch tracking:**
+
+- After file-level validation, the backend creates an `upload_batches` record with the filename, uploader, total row count and initial `processing` status.
+- Each data row is validated against the ticket submission schema. Duplicate detection checks both repeated rows within the current CSV and identical tickets already stored in `submitted_tickets`, using the normalized title, description and customer email.
+- Invalid rows are recorded as failed; duplicate rows are recorded as skipped. Each remaining row is passed to the shared `process_ticket()` service with `submission_source="csv"`, the batch ID, original CSV row number and the uploader as the assigned support user. The normal ticket analysis pipeline runs for each accepted row.
+- Successfully processed tickets retain their `upload_batch_id` and `source_row_number`. The batch record is updated with successful, failed and skipped counts and a completion timestamp.
+- Final batch status is `completed` when there are no failed rows, `partial` when failures occur alongside at least one successful or skipped row, and `failed` when all rows fail without any successful or skipped rows. Therefore, a batch with skipped duplicates and no failures can still be marked completed.
+
+**Batch history, details and export:**
+
+- `GET /api/tickets/batches` returns paginated batch history. Supervisors can view all batches; Support Team users can view batches they uploaded, with a fallback scope for legacy batches without an uploader when they have an assigned ticket in that batch.
+- `GET /api/tickets/batches/{batch_id}` returns the authorized batch record and its stored tickets, ordered by original CSV row number. Batch access is checked by the backend; Support Team ticket rows are further restricted to tickets assigned to the requesting user.
+- The frontend displays batch totals, classification-review status, priority-review status and ticket status. A user can open a created ticket for review and return to the selected batch context.
+- `GET /api/tickets/batches/{batch_id}/export` checks batch access again and streams a CSV containing ticket details and available analysis fields, including BART, Gemini and confirmed categories, priority signals, priority, sentiment, summary, team recommendation, similar tickets and accepted resolutions. The five extracted priority signals are exported as separate columns.
+- Failed and skipped rows are represented in the immediate upload results; batch details list successfully stored tickets associated with the batch.
+
+**Relevant API routes:** `POST /api/tickets/bulk-upload`, `GET /api/tickets/batches`, `GET /api/tickets/batches/{batch_id}` and `GET /api/tickets/batches/{batch_id}/export`.
 ---
 
 ## 8. Deployment and execution
