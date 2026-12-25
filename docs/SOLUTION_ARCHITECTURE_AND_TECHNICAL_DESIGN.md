@@ -1969,27 +1969,51 @@ flowchart TB
 **API and data notes:** The feedback endpoints are `GET /api/tickets/{ticket_id}/resolution-feedback` and `POST /api/tickets/{ticket_id}/resolution-feedback`. Role restrictions are enforced by the API; inaccessible ticket records return not-found responses, invalid source references and self-recommendations are rejected, and the feedback record stores the acting user and update timestamp. The feedback table is `ticket_resolution_feedback`, not the separate team-recommendation feedback data.
 #### 7.5.9 Feature 3.8 — Ticket summary generation
 
-**Purpose:** Generate a concise factual summary from the original ticket and available context. The summary is decision support, not a diagnosis or claim that the issue is resolved.
+**Purpose:** Generate a concise, factual summary of the original ticket for internal support review. The summary is decision-support information; it is not a diagnosis, a verified root cause, or confirmation that the issue is resolved.
 
 ```mermaid
-flowchart TD
-    T["Ticket description + permitted context"] --> GEM["Gemini summarization"]
-    GEM --> VALID["Validate non-empty output and factual consistency"]
-    VALID -->|Valid| SAVE["Persist summary with ticket"]
-    VALID -->|Invalid / provider error| WARN["Record warning / summary unavailable"]
-    SAVE --> DB[("submitted_tickets.summary")]
-    WARN --> DB
-    DB --> ROLE{"Authorized ticket viewer"}
-    ROLE -->|"Supervisor"| SUPUI["Summary section in ticket details"]
-    ROLE -->|"Support Team"| AGENTUI["Summary section in accessible ticket details"]
-    ROLE -->|"Client"| HIDE["Internal analysis omitted from client detail"]
-    SAVE --> REFRESH["Refresh / reopen"]
-    REFRESH --> CHECK["Display persisted summary"]
+flowchart TB
+    A["New Ticket Submission"] --> C["Ticket Analysis"]
+    B["Existing Ticket Analysis"] --> C
+
+    C --> D["Prepare Summarization Input"]
+
+    E["Original Ticket Description<br/>(Only factual source)"] --> D
+    F["Classification Context<br/>(Auxiliary information only)"] --> D
+
+    D --> G["Gemini Ticket Summarizer"]
+    G --> H["Generate 2–3 Sentence<br/>Factual Summary"]
+
+    H --> I{"Non-empty Summary Returned?"}
+
+    I -->|"Yes"| J["Save Generated Summary"]
+    I -->|"No / Error"| K["Add Summary Unavailable Warning"]
+
+    J --> L[("submitted_tickets.ticket_summary")]
+    L --> M["Return Summary in<br/>Ticket Analysis Response"]
+
+    K --> N["Continue Ticket Processing<br/>with Summary Unavailable"]
+
+    M --> O{"Internal User?"}
+    N --> P["Return Analysis Result<br/>with Summary Unavailable"]
+
+    O -->|"Yes: Support Team / Supervisor"| Q["Display Saved Summary<br/>in Ticket Details"]
+    O -->|"No: Client"| R["Summary Not Displayed"]
+
+    P --> O
 ```
 
-**UI sequence:** Internal user opens ticket → reads generated summary alongside original description → compares facts and uncertainty → refreshes/reopens to verify persistence. If summarization fails or returns invalid output, the ticket remains saved where the rest of the submission succeeds and the summary is reported unavailable rather than invented.
+**Processing workflow:**
 
-**Data and API:** `POST /api/summarize-ticket` supports standalone summarization; ticket submission also invokes summarization through the ticket service. The result is stored in the ticket summary field. The original Feature 3.8 test set has five cases: AI-SUM-01, AI-SUM-02, AI-SUM-03, AI-SUM-04 and AI-SUM-06; no AI-SUM-05 case exists.
+1. **Entry points:** New ticket submission and existing-ticket analysis both invoke the same summarization stage through the ticket service.
+2. **Input preparation:** The original ticket description is the sole factual source. Primary/secondary categories and identified issues may be included as auxiliary context, but the summarizer is explicitly instructed not to treat those fields as verified facts or use them to introduce details absent from the original description.
+3. **Summary generation:** Gemini is prompted to produce 2–3 concise sentences covering only facts stated in the ticket. The prompt prohibits invented root causes, diagnoses, severity, urgency, business impact, affected users, technical details, attempted fixes, and recommendations. Uncertainty in the original ticket must be preserved.
+4. **Output handling:** The implementation checks that the model returned non-empty text. There is no separate post-generation factual-consistency validator; factual grounding is enforced through the prompt instructions.
+5. **Persistence and response:** A generated summary is saved in `submitted_tickets.ticket_summary` and returned within the ticket analysis result.
+6. **Failure handling:** If summarization fails or returns an empty result, the ticket service adds a summary-unavailable warning and continues the remaining ticket-processing and persistence workflow. No warning text is written into the summary column; the summary remains unavailable.
+7. **Display and access:** Ticket Details displays the saved summary in the internal AI-analysis section for Support Team members and Supervisors after analysis is no longer pending. Clients do not receive this internal summary section.
+
+**API and data notes:** The main submission and existing-ticket analysis flows generate and persist the summary through the ticket service. The separate `POST /api/summarize-ticket` endpoint supports standalone summarization and is restricted to Support Team and Supervisor roles; it returns the generated summary directly rather than performing the ticket-service persistence workflow described above. The persisted ticket field is `ticket_summary` in `submitted_tickets`.
 
 #### 7.5.10 Feature 3.9 — Dashboard and analytics
 
