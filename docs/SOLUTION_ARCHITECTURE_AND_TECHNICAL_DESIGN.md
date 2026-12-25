@@ -826,30 +826,11 @@ erDiagram
 
 #### 4.6.5 Category review and human confirmation workflow
 
-```mermaid
-sequenceDiagram
-    actor Agent as Support operator
-    participant UI as React UI
-    participant API as FastAPI route
-    participant DB as PostgreSQL
-    participant REC as Team recommender
-    participant GM as Gemini API
-    Agent->>UI: Review BART and Gemini categories
-    Agent->>UI: Select confirmed primary and secondary categories
-    UI->>API: POST /api/tickets/{ticket_id}/confirm-classification
-    API->>DB: Load ticket and save confirmation
-    DB-->>API: Confirmation persisted
-    API->>REC: Recommend team using confirmed categories
-    REC->>GM: Generate structured team recommendation
-    GM-->>REC: Recommendation response
-    REC-->>API: Validated recommendation or unavailable result
-    API->>DB: Update ticket recommendation
-    API-->>UI: Confirmation result and recommendation status
-    UI-->>Agent: Display confirmed category and team result
-```
+The classification review interface allows authorized Support Team members and Supervisors to inspect the BART and Gemini predictions and submit the final primary and secondary categories. The FastAPI confirmation endpoint validates the selected categories and the user's access to the ticket, then records the human decision in `classification_confirmations` and updates the corresponding ticket in `submitted_tickets`.
 
-**How to explain it:** “The model prediction is not silently treated as the final human decision. The operator reviews the category and submits a confirmation. The backend stores that confirmation and then uses the confirmed category context for team recommendation. The recommendation can be unavailable if the external model fails, without undoing the saved confirmation.”
+After the confirmed categories are saved, the backend requests a support-team recommendation using that confirmed category context. Team recommendation is advisory rather than an automatic ticket assignment. If the recommendation service is unavailable or fails, the classification confirmation remains saved and the response reports the recommendation status.
 
+The detailed role-based review, validation, confirmation, persistence, and recommendation sequence is documented in **Diagram 4D — Human Review and Classification Confirmation** under [Section 7.5.3 — Feature 3.2: Intelligent ticket classification](#753-feature-32-intelligent-ticket-classification).
 #### 4.6.6 Priority decision workflow
 
 ```mermaid
