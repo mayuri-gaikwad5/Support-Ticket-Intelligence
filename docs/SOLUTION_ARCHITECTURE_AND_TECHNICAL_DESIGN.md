@@ -423,32 +423,34 @@ flowchart TB
     subgraph PROCESSING["2. SHARED TICKET PROCESSING — process_ticket()"]
         direction TB
         PIPELINE["AI ANALYSIS PIPELINE"]
+
         subgraph AI_ANALYSIS["AI / ML ANALYSIS"]
             direction LR
+
             subgraph CLASSIFICATION["CATEGORY CLASSIFICATION & TEAM RECOMMENDATION"]
                 direction TB
-                BART["BART<br/>Zero-Shot Classification"]
+                BART["BART<br/>Scope Check + Category"]
                 GEMINI["Gemini<br/>Category Classification"]
                 COMPARE["Compare Predictions<br/>Match / Disagreement / Review"]
-                CONFIRM_CAT["Support Team / Supervisor<br/>Confirm Category"]
-                CATEGORY_SOURCE["Usable Category<br/>Gemini or Confirmed Category"]
-                TEAM["Gemini<br/>Support Team Recommendation"]
+                TEAM["Gemini<br/>Provisional Team Recommendation"]
+
                 BART --> COMPARE
                 GEMINI --> COMPARE
-                COMPARE -.->|"When confirmation is needed"| CONFIRM_CAT
-                GEMINI --> CATEGORY_SOURCE
-                CONFIRM_CAT --> CATEGORY_SOURCE
-                CATEGORY_SOURCE --> TEAM
+                GEMINI --> TEAM
             end
+
+            SCOPE{"BART identifies<br/>ticket as in scope?"}
+
             subgraph RETRIEVAL["KNOWLEDGE RETRIEVAL"]
                 direction TB
                 DENSE["Dense Retrieval<br/>MiniLM Embeddings"]
                 BM25["Keyword Retrieval<br/>BM25"]
                 RRF["Rank Fusion<br/>RRF"]
-                FILTER["Relevance Checks<br/>Dense Similarity ≥ 0.70"]
+                FILTER["Guidance Eligibility<br/>Dense Similarity ≥ 0.70<br/>+ Source Verification"]
                 VERIFIED["Verified Historical<br/>Resolution Candidates"]
                 DRAFT["Curated Draft<br/>Unverified Candidates"]
                 RESULTS["Similar Issues &<br/>Eligible Resolution Guidance"]
+
                 DENSE --> RRF
                 BM25 --> RRF
                 RRF --> FILTER
@@ -457,6 +459,12 @@ flowchart TB
                 VERIFIED --> RESULTS
                 DRAFT --> RESULTS
             end
+
+            BART --> SCOPE
+            SCOPE -->|"Yes"| DENSE
+            SCOPE -->|"Yes"| BM25
+            SCOPE -->|"No"| MANUAL_REVIEW["Manual Review Required<br/>No Knowledge Retrieval"]
+
             subgraph PRIORITY["PRIORITY DETECTION"]
                 direction TB
                 EXTRACT["Gemini Extracts Five Signals<br/>Security • Scope • Severity<br/>Business Impact • Workaround"]
@@ -465,24 +473,27 @@ flowchart TB
                 EXTRACT --> ENGINE
                 ENGINE --> PRIORITY_RESULT
             end
+
             subgraph OTHER["ADDITIONAL ANALYSIS"]
                 direction TB
                 SENTIMENT["Sentiment Analysis<br/>Multilingual Model + spaCy"]
                 SUMMARY["Gemini<br/>Ticket Summary"]
             end
         end
+
         PIPELINE --> BART
         PIPELINE --> GEMINI
-        PIPELINE --> DENSE
-        PIPELINE --> BM25
         PIPELINE --> EXTRACT
         PIPELINE --> SENTIMENT
         PIPELINE --> SUMMARY
+
         TEAM --> OUTPUT
         RESULTS --> OUTPUT
+        MANUAL_REVIEW --> OUTPUT
         PRIORITY_RESULT --> OUTPUT
         SENTIMENT --> OUTPUT
         SUMMARY --> OUTPUT
+
         OUTPUT["COMBINED ANALYSIS RESULTS"]
         OUTPUT --> PERSIST["Save Ticket & Analysis<br/>to PostgreSQL + pgvector"]
         PERSIST --> STATUS{"Analysis Status"}
@@ -497,6 +508,7 @@ flowchart TB
         PRIORITY_REVIEW["Review / Confirm<br/>Priority Signals"]
         TEAM_REVIEW["Review Recommended<br/>Support Team"]
         KB_REVIEW["Review Similar Tickets<br/>& Resolution Guidance"]
+
         REVIEW_TICKET --> CATEGORY_REVIEW
         REVIEW_TICKET --> PRIORITY_REVIEW
         REVIEW_TICKET --> TEAM_REVIEW
@@ -505,6 +517,10 @@ flowchart TB
 
     READY --> REVIEW_TICKET
     WARNING --> REVIEW_TICKET
+
+    CATEGORY_REVIEW --> CATEGORY_CONFIRM["Submit Human<br/>Category Confirmation"]
+    CATEGORY_CONFIRM --> CONFIRM_API["Confirmation API<br/>Validate Confirmed Categories"]
+    CONFIRM_API --> FRESH_TEAM["Generate Fresh Team Recommendation<br/>Using Confirmed Categories"]
 
     subgraph RESOLUTION["4. RESOLUTION LIFECYCLE"]
         direction TB
@@ -521,6 +537,7 @@ flowchart TB
         CLIENT_FEEDBACK{"Client Confirms<br/>Resolution?"}
         CONFIRMED["Resolution Confirmed"]
         REOPEN["Return Ticket to<br/>In Progress"]
+
         RECORD --> OUTCOME
         OUTCOME -->|"No"| UNSUCCESSFUL
         UNSUCCESSFUL --> RECORD
@@ -550,7 +567,7 @@ flowchart TB
     end
 
     PERSIST --> TICKETS_DB
-    CATEGORY_REVIEW --> CONFIRM_DB
+    CATEGORY_CONFIRM --> CONFIRM_DB
     PRIORITY_REVIEW --> CONFIRM_DB
     CSV_PROCESS --> BATCH_DB
     APPROVED --> KNOWLEDGE_DB
@@ -564,13 +581,16 @@ flowchart TB
     classDef decision fill:#FFF0D8,stroke:#C18A31,stroke-width:3px,color:#63420E,font-size:21px;
     classDef success fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:21px;
     classDef storage fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:20px;
+
     class START,CLIENT,SUPPORT,CSV entry;
     class CLIENT_SAVE,SUPPORT_PROCESS,CSV_PROCESS,QUEUE,ANALYZE,WAIT,PIPELINE,OUTPUT,PERSIST process;
-    class BART,GEMINI,COMPARE,CONFIRM_CAT,CATEGORY_SOURCE,TEAM,DENSE,BM25,RRF,FILTER,VERIFIED,DRAFT,RESULTS,EXTRACT,ENGINE,PRIORITY_RESULT,SENTIMENT,SUMMARY ai;
-    class REVIEW_TICKET,CATEGORY_REVIEW,PRIORITY_REVIEW,TEAM_REVIEW,KB_REVIEW,RECORD,VERIFY,CANDIDATE,SUP_REVIEW review;
-    class ROLE,MANUAL,STATUS,OUTCOME,DECISION,CLIENT_FEEDBACK decision;
+    class BART,GEMINI,COMPARE,TEAM,DENSE,BM25,RRF,FILTER,VERIFIED,DRAFT,RESULTS,EXTRACT,ENGINE,PRIORITY_RESULT,SENTIMENT,SUMMARY ai;
+    class REVIEW_TICKET,CATEGORY_REVIEW,PRIORITY_REVIEW,TEAM_REVIEW,KB_REVIEW,CATEGORY_CONFIRM,CONFIRM_API,FRESH_TEAM,RECORD,VERIFY,CANDIDATE,SUP_REVIEW review;
+    class ROLE,MANUAL,SCOPE,STATUS,OUTCOME,DECISION,CLIENT_FEEDBACK decision;
+    class MANUAL_REVIEW external;
     class READY,CONFIRMED,APPROVED,RESOLVED success;
     class TICKETS_DB,CONFIRM_DB,KNOWLEDGE_DB,BATCH_DB,FEEDBACK_DB storage;
+
     style SUBMISSION fill:#EAF2FF,stroke:#356AC3,stroke-width:3px
     style PROCESSING fill:#F4EDFB,stroke:#8253AD,stroke-width:3px
     style AI_ANALYSIS fill:#FAF7FD,stroke:#A68BC0,stroke-width:2px
@@ -581,14 +601,13 @@ flowchart TB
     style REVIEW fill:#FDF0F2,stroke:#B65B70,stroke-width:3px
     style RESOLUTION fill:#FFF7E9,stroke:#C18A31,stroke-width:3px
     style STORAGE fill:#ECF7EF,stroke:#3D8A59,stroke-width:3px
+
     linkStyle default stroke:#53677D,stroke-width:2px
 ```
 
+**Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval combines dense candidates from pgvector with BM25 lexical candidates using Reciprocal Rank Fusion (RRF). The BART scope decision determines whether retrieval proceeds; after RRF ranking, dense similarity and source-verification checks determine which candidates can provide resolution guidance. Gemini-dependent tasks call the external Gemini API. The frontend presents role-specific screens and actions; the API enforces record-level and operation-level authorization. The ticket service persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
 
-
-**Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval combines dense candidates from pgvector with BM25 lexical candidates using Reciprocal Rank Fusion (RRF), while Gemini-dependent tasks call the external Gemini API. The frontend presents role-specific screens and actions; the API enforces record-level and operation-level authorization. The ticket service then persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
-
-**Important boundary:** The AI/ML layer does not replace the application layer or database. It supplies analysis outputs to the ticket service; the service controls orchestration, warning handling, and persistence. Human confirmation remains part of the operator workflow.
+**Important boundary:** The AI/ML layer does not replace the application layer or database. It supplies analysis outputs to the ticket service; the service controls orchestration, warning handling, and persistence. Human category and priority confirmations remain separate operator workflows after initial analysis.
 
 ### 4.2 Major components and responsibilities
 
