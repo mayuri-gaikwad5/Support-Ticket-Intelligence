@@ -6,7 +6,7 @@
 
 ## 1. Entity relationship diagram
 
-The diagram below represents the 13 tables visible in the active database. The nine connected tables are linked using the foreign-key constraints returned by PostgreSQL. Four tables are intentionally shown as independent because no foreign-key constraints connect them to the other tables.
+The diagram below represents the 13 tables visible in the active database. The ERD marks foreign keys with `FK`, primary keys with `PK`, and unique identifiers with `UK`; the `resolution_id` fields in the two resolution-extension tables are also unique, as described in the relationship notes below. The nine connected tables are linked using the foreign-key constraints returned by PostgreSQL. Four tables are intentionally shown as independent because no foreign-key constraints connect them to the other tables.
 
 ```mermaid
 erDiagram
@@ -47,14 +47,14 @@ erDiagram
 
     RESOLVED_TICKET_KNOWLEDGE {
         bigint id PK
-        bigint resolution_id FK_UK
+        bigint resolution_id FK
         bigint reviewed_by FK
         varchar approval_status
     }
 
     APPROVED_TICKET_RESOLUTIONS {
         bigint id PK
-        bigint resolution_id FK_UK
+        bigint resolution_id FK
         varchar source_ticket_id FK
         bigint approved_by FK
     }
