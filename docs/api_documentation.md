@@ -24,10 +24,21 @@ All application endpoints listed in Sections 3–8 are mounted under the `/api` 
 
 \nFor authentication, role permissions, ticket ownership/assignment, resolution lifecycle, knowledge-candidate review and feature-specific test coverage, see the [Authentication, RBAC and Resolution Workflow guide](AUTHENTICATION_RBAC_RESOLUTION_WORKFLOW.md).\n\n## 2. API endpoint index
 
-The endpoint index below lists the core ticket, analysis, human-review, and bulk-processing routes. Resolution-lifecycle routes are listed in Section 3.6 and the linked workflow guide.
+The endpoint index below lists the core ticket, analysis, human-review, and bulk-processing routes. Resolution-lifecycle routes are listed in Section 3.9 and the linked workflow guide.
 
 | Method | Path | Purpose |
 |---|---|---|
+| POST | `/api/auth/register` | Register a Client account |
+| POST | `/api/auth/login` | Sign in with email and password |
+| POST | `/api/auth/token` | Obtain an OAuth2 bearer token for Swagger UI |
+| GET | `/api/auth/me` | Retrieve the authenticated user |
+| POST | `/api/auth/support-users` | Create a Support Team account (Supervisor) |
+| GET | `/api/auth/support-users` | List Support Team accounts (Supervisor) |
+| PATCH | `/api/auth/support-users/{user_id}/status` | Activate/deactivate a Support Team account (Supervisor) |
+| PATCH | `/api/tickets/{ticket_id}/assign` | Assign or unassign a ticket (Supervisor) |
+| POST | `/api/tickets/{ticket_id}/analyze` | Re-run analysis on an existing ticket (assigned Support Team) |
+| GET | `/api/classification-categories` | List configured classification categories |
+| POST | `/api/classification-categories` | Create a classification category (Supervisor) |
 | POST | `/api/tickets` | Submit and analyse a ticket |
 | GET | `/api/tickets` | List tickets with pagination and optional filters |
 | GET | `/api/tickets/{ticket_id}` | Retrieve ticket details |
@@ -155,6 +166,27 @@ Request body:
 The `resolution` field must be a non-empty object. The endpoint appends the resolution to the ticket's accepted-resolution list unless the same object is already present.
 
 The response contains `success`, a message, `ticket_id`, and the saved `accepted_resolutions`. Returns HTTP 404 if the ticket does not exist.
+
+### 3.5 Assign a ticket to a Support Team member
+
+```http
+PATCH /api/tickets/{ticket_id}/assign
+```
+
+Access: Supervisor only.
+
+Request body:
+
+```json
+{
+  "assigned_to": 12
+}
+```
+
+`assigned_to` is the ID of an active Support Team account. Set it to `null` to unassign the ticket.
+
+Returns `success` and a `ticket` object containing `ticket_id`, `assigned_to` and `updated_at`. An invalid or inactive Support Team account returns HTTP 400; a missing ticket returns HTTP 404.
+
 
 ## 4. AI-assisted analysis
 
@@ -481,12 +513,12 @@ These endpoints are defined on the FastAPI application and are not mounted under
 | HTTP status | Meaning in this API |
 |---|---|
 | 201 | Ticket created successfully |
-| 400 | Invalid input or a business-rule validation error |
-| 404 | Ticket or upload batch not found; or no exportable batch tickets |
+| 400 | Invalid input or a business-rule validation error, including an invalid assignment or unsupported ticket status |
+| 401 | Missing, invalid or expired bearer token; or invalid login credentials |\n| 403 | Authenticated user does not have the required role or permission |\n| 404 | Ticket, batch, Support Team account or other requested resource not found; or no exportable batch tickets |\n| 409 | Duplicate account/category, conflicting resolution state, or another resource-state conflict |
 | 413 | Uploaded CSV exceeds the 5 MB size limit |
 | 422 | Pydantic or FastAPI request validation failed |
 | 500 | Unexpected processing, persistence, or internal service failure |
-| 503 | Priority analysis service or Gemini dependency temporarily unavailable |
+| 503 | Priority analysis service, Gemini dependency, or classification-category storage temporarily unavailable |
 
 The exact error body depends on the endpoint and FastAPI exception handler. Do not assume every endpoint returns an identical error schema.
 
@@ -520,7 +552,157 @@ http://127.0.0.1:8000/docs
 Swagger UI is generated from the active FastAPI route definitions and should be used to inspect the live request schemas and response models. This Markdown document summarises the route implementation; when the implementation changes, update this reference and verify it against Swagger UI and the route modules.
 
 
-### 3.6 Resolution lifecycle and similar-ticket feedback
+### 3.6 Re-run analysis on an existing ticket
+
+```http
+POST /api/tickets/{ticket_id}/analyze
+```
+
+Access: authenticated Support Team member. The backend service checks that the ticket is assigned to the requesting Support Team member before processing it.
+
+This endpoint reruns the existing-ticket analysis workflow and returns the result produced by the ticket analysis service. It does not create a new ticket. A ticket that is not accessible to the requesting Support Team member is reported as not found.
+
+### 3.7 Classification category management
+
+#### List configured categories
+
+```http
+GET /api/classification-categories
+```
+
+Access: Supervisor or Support Team.
+
+Returns `success` and `categories`, an array of objects containing `name` and `description`. Returns HTTP 503 if the configured category list cannot be loaded.
+
+#### Create a category
+
+```http
+POST /api/classification-categories
+```
+
+Access: Supervisor only.
+
+Request body:
+
+```json
+{
+  "name": "New Category",
+  "description": "A clear description of the type of support issue covered."
+}
+```
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| name | string | Yes | 2–100 characters |
+| description | string | Yes | 10–1000 characters |
+
+Returns HTTP 201 with `success`, a message, and the created `category` record. Blank values are rejected with HTTP 400, duplicate names with HTTP 409, and category-storage failures with HTTP 503.
+
+### 3.8 Authentication and Support Team account management
+
+Protected endpoints use a bearer access token in the `Authorization: Bearer <token>` header. Tokens are signed with HS256 and use the configured `ACCESS_TOKEN_EXPIRE_MINUTES` lifetime (60 minutes by default). A valid token is required for protected routes; role restrictions are enforced by the backend.
+
+#### Register a Client account
+
+```http
+POST /api/auth/register
+```
+
+Access: Public. Registration always creates a `client` account.
+
+Request body:
+
+```json
+{
+  "name": "Example Customer",
+  "email": "customer@example.com",
+  "password": "example-password"
+}
+```
+
+`name` must contain 2–150 characters, `email` 5–255 characters and match a basic email format, and `password` 8–128 characters. Email is trimmed and normalised to lowercase.
+
+Returns HTTP 201 with `success`, `access_token`, `token_type` (`bearer`) and the created `user`. Duplicate email addresses return HTTP 409.
+
+#### Sign in
+
+```http
+POST /api/auth/login
+```
+
+Access: Public.
+
+Request body:
+
+```json
+{
+  "email": "customer@example.com",
+  "password": "example-password"
+}
+```
+
+Returns `success`, `access_token`, `token_type` and public `user` details. Invalid credentials and inactive accounts return HTTP 401.
+
+#### Obtain an OAuth2 token for Swagger UI
+
+```http
+POST /api/auth/token
+```
+
+Access: Public. Accepts `application/x-www-form-urlencoded` fields `username` and `password`; supply the account email as `username`. This endpoint supports the OAuth2 password form used by Swagger UI.
+
+Returns `access_token` and `token_type` (`bearer`). Invalid credentials and inactive accounts return HTTP 401.
+
+#### Get the current user
+
+```http
+GET /api/auth/me
+```
+
+Access: Authenticated.
+
+Returns `success` and the authenticated `user` details. Missing, invalid or expired tokens return HTTP 401.
+
+#### Create a Support Team account
+
+```http
+POST /api/auth/support-users
+```
+
+Access: Supervisor only. Uses the same `name`, `email` and `password` fields and validation as Client registration, but creates a `support_team` account. Returns HTTP 201 with `success`, `user` and `created_by`.
+
+#### List Support Team accounts
+
+```http
+GET /api/auth/support-users
+```
+
+Access: Supervisor only. Returns `success` and a `users` array containing account ID, name, email, active status and creation timestamp.
+
+#### Activate or deactivate a Support Team account
+
+```http
+PATCH /api/auth/support-users/{user_id}/status
+```
+
+Access: Supervisor only.
+
+Request body:
+
+```json
+{
+  "is_active": false
+}
+```
+
+| Field | Type | Required | Validation |
+|---|---|---|---|
+| is_active | boolean | Yes | Whether the account is active |
+| new_password | string or null | No | 8–128 characters when supplied; required when reactivating |
+
+Returns `success`, the updated `user` and a status message. Returns HTTP 404 if the Support Team account does not exist. Reactivation without a new password returns HTTP 422.
+
+### 3.9 Resolution lifecycle and similar-ticket feedback
 
 The current resolution workflow keeps historical recommendations separate from resolutions created for the ticket being handled.
 
