@@ -24,7 +24,7 @@ All application endpoints listed in Sections 3–8 are mounted under the `/api` 
 
 \nFor authentication, role permissions, ticket ownership/assignment, resolution lifecycle, knowledge-candidate review and feature-specific test coverage, see the [Authentication, RBAC and Resolution Workflow guide](AUTHENTICATION_RBAC_RESOLUTION_WORKFLOW.md).\n\n## 2. API endpoint index
 
-The endpoint index below lists the core ticket, analysis, human-review, and bulk-processing routes. Resolution-lifecycle routes are listed in Section 3.9 and the linked workflow guide.
+The endpoint index below lists the core ticket, analysis, human-review, and bulk-processing routes. Resolution-lifecycle routes are listed in Section 3.10 and the linked workflow guide.
 
 | Method | Path | Purpose |
 |---|---|---|
@@ -167,7 +167,7 @@ The `resolution` field must be a non-empty object. The endpoint appends the reso
 
 The response contains `success`, a message, `ticket_id`, and the saved `accepted_resolutions`. Returns HTTP 404 if the ticket does not exist.
 
-### 3.5 Assign a ticket to a Support Team member
+### 3.6 Assign a ticket to a Support Team member
 
 ```http
 PATCH /api/tickets/{ticket_id}/assign
@@ -555,7 +555,7 @@ http://127.0.0.1:8000/docs
 Swagger UI is generated from the active FastAPI route definitions and should be used to inspect the live request schemas and response models. This Markdown document summarises the route implementation; when the implementation changes, update this reference and verify it against Swagger UI and the route modules.
 
 
-### 3.6 Re-run analysis on an existing ticket
+### 3.7 Re-run analysis on an existing ticket
 
 ```http
 POST /api/tickets/{ticket_id}/analyze
@@ -565,7 +565,7 @@ Access: authenticated Support Team member. The backend service checks that the t
 
 This endpoint reruns the existing-ticket analysis workflow and returns the result produced by the ticket analysis service. It does not create a new ticket. A ticket that is not accessible to the requesting Support Team member is reported as not found.
 
-### 3.7 Classification category management
+### 3.8 Classification category management
 
 #### List configured categories
 
@@ -601,7 +601,7 @@ Request body:
 
 Returns HTTP 201 with `success`, a message, and the created `category` record. Blank values are rejected with HTTP 400, duplicate names with HTTP 409, and category-storage failures with HTTP 503.
 
-### 3.8 Authentication and Support Team account management
+### 3.9 Authentication and Support Team account management
 
 Protected endpoints use a bearer access token in the `Authorization: Bearer <token>` header. Tokens are signed with HS256 and use the configured `ACCESS_TOKEN_EXPIRE_MINUTES` lifetime (60 minutes by default). A valid token is required for protected routes; role restrictions are enforced by the backend.
 
@@ -705,7 +705,7 @@ Request body:
 
 Returns `success`, the updated `user` and a status message. Returns HTTP 404 if the Support Team account does not exist. Reactivation without a new password returns HTTP 422.
 
-### 3.9 Resolution lifecycle and similar-ticket feedback
+### 3.10 Resolution lifecycle and similar-ticket feedback
 
 The current resolution workflow keeps historical recommendations separate from resolutions created for the ticket being handled.
 
