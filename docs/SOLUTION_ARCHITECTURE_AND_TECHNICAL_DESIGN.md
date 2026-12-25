@@ -31,15 +31,16 @@ A system that combines these tasks in one workflow can help operators understand
 
 SupportIQ processes a submitted ticket through a coordinated pipeline:
 1. Validate the ticket fields.
-2. Run category analysis using BART and Gemini through the knowledge-base analysis pipeline.
-3. Retrieve similar knowledge-base issues using sentence embeddings and pgvector.
+2. Run category analysis using BART and Gemini through the knowledge-base analysis pipeline. When Gemini classification is available, generate an initial team recommendation using the ticket context and configured team responsibilities.
+3. Retrieve similar knowledge-base issues using sentence embeddings and pgvector when the ticket is eligible for retrieval.
 4. Ask Gemini to extract five priority-impact signals.
 5. Apply deterministic business rules to assign a priority or request review.
 6. Analyse sentiment using the configured sentiment model.
 7. Generate a concise ticket summary using Gemini.
-8. Generate a team recommendation using Gemini and configured team responsibilities.
-9. Persist the ticket and available analysis results in PostgreSQL.
-10. Return the saved ticket, analysis results, and any warnings to the frontend.
+8. Persist the ticket and available analysis results in PostgreSQL.
+9. Return the saved ticket, analysis results, and any warnings to the frontend.
+
+If a Support Team member or Supervisor later confirms the ticket categories, the backend generates a fresh team recommendation using the confirmed categories.
 
 The pipeline isolates failures for several analysis stages: if an AI analysis stage fails, the service records a warning and can still attempt to save the ticket with partial analysis. A database persistence failure is treated as a request failure.
 
@@ -1027,7 +1028,7 @@ For every diagram, explain it in four sentences: **purpose** (what question the 
 - PostgreSQL/pgvector performs cosine-distance retrieval.
 - The knowledge base contains 864 query-variation rows in the evaluated project dataset.
 - Retrieval defaults to top 5; the API accepts top_k from 1 through 10.
-- The pipeline uses a configured similarity threshold of 0.70 to distinguish a candidate match from manual review. Similarity is a ranking signal, not proof that a result is correct.
+- A Dense similarity threshold of 0.70, together with source-eligibility rules, determines whether a retrieved candidate can provide resolution guidance. It does not control RRF ranking or independently determine whether a ticket requires manual review.
 
 **Team recommendation**
 - Gemini receives the ticket description and category/issue context together with configured team responsibility information.
@@ -1920,10 +1921,10 @@ flowchart TB
 
 ```mermaid
 flowchart TB
-    A["Ticket Description"] --> B["Classification-Based Scope Check"]
+    A["Ticket Description"] --> B["BART Scope Check<br/>and Classification Review Status"]
 
-    B -->|"In Scope"| C["Hybrid Retrieval"]
-    B -->|"Out of Scope / Review"| X["No Retrieval Results"]
+    B -->|"In Scope and eligible for retrieval"| C["Hybrid Retrieval"]
+    B -->|"BART out of scope or<br/>classification requires manual review"| X["Skip Hybrid Retrieval<br/>No Retrieval Results"]
 
     C --> D["Dense Search<br/>MiniLM + pgvector"]
     C --> E["BM25 Keyword Search"]
@@ -1947,7 +1948,7 @@ flowchart TB
 
 **Processing workflow:**
 
-1. **Scope check:** The ticket's classification results determine whether retrieval proceeds. Tickets identified as out of scope, or cases requiring manual review because of classification disagreement, do not proceed to hybrid retrieval.
+1. **Scope check:** BART provides the scope decision before retrieval. Hybrid retrieval proceeds only when the ticket is in scope and its classification state permits retrieval. A BART out-of-scope result, or an unresolved classification disagreement/review state requiring human review, skips hybrid retrieval.
 2. **Hybrid candidate retrieval:** For an in-scope ticket, the same description is sent to the Dense and BM25 retrievers. Dense retrieval uses `sentence-transformers/all-MiniLM-L6-v2` embeddings with pgvector cosine similarity. BM25 performs lexical matching over normalized query tokens.
 3. **Fusion and ranking:** The two candidate lists are combined using Reciprocal Rank Fusion. The retriever considers a candidate pool of up to 10 results from each method; RRF uses `rrf_k=60` and returns the requested `top_k` results (default 5, accepted range 1–10). RRF determines ranking; it does not decide whether resolution guidance is safe to expose.
 4. **Resolution-guidance eligibility:** A Dense similarity score of at least 0.70 is required, along with eligible source metadata. Eligible sources include verified historical resolutions with their source ticket and resolution identifiers, or qualifying curated Draft knowledge-base entries. Candidates without a Dense score, below-threshold candidates, and candidates that fail the source rules remain discovery-only; their resolution steps are removed from the retrieval result.
