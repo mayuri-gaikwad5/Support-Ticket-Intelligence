@@ -617,41 +617,56 @@ The three diagrams in Section 7.5.2 are the detailed workflow reference; this se
 
 ### 4.4 AI/ML processing flow
 
-The ticket service orchestrates the following analysis stages. These are separate capabilities: a failure in one stage can produce a warning and partial analysis while other eligible stages continue.
+The ticket service coordinates the AI/ML workflow for Support Team ticket submissions and for existing client-submitted tickets when an authorized Support Team member triggers analysis. The stages execute in the order shown below. The classification and knowledge-base pipeline groups several related operations; priority, sentiment and summary analysis then run as separate stages. Each stage has its own error handling, so a failure can produce partial analysis while later eligible stages continue.
 
 ```mermaid
-flowchart TD
-    A["Validated ticket text"] --> BART["BART category prediction"]
-    A --> GEMCAT["Gemini category analysis"]
-    A --> SENT["Sentiment model inference"]
-    A --> PRI["Gemini extracts five priority signals"]
-    PRI --> VALID["Validate allowed signal fields"]
-    VALID --> RULES["Deterministic priority rules"]
-    A --> SUM["Gemini summary generation"]
-    A --> EMB["Sentence Transformer embedding"]
-    A --> TOK["Lexical tokenization"]
-    EMB --> DENSE["Dense pgvector retrieval"]
-    TOK --> BM25["BM25 lexical retrieval"]
-    DENSE --> RRF["RRF fusion and ranking"]
-    BM25 --> RRF
-    RRF --> THRESH["Dense evidence threshold / guidance eligibility"]
-    BART --> RESULTS["Assemble available analysis"]
-    GEMCAT --> RESULTS
-    SENT --> RESULTS
-    RULES --> RESULTS
-    SUM --> RESULTS
-    THRESH --> RESULTS
-    RESULTS --> TEAM["Gemini team recommendation"]
-    TEAM --> SAVE["Persist ticket and available analysis"]
-    SAVE --> UI["Return results and warnings to role-authorized UI"]
+flowchart TB
+    A["Ticket Description"] --> B
+
+    subgraph S1["1. Classification and Knowledge-Base Pipeline"]
+        B["BART: Scope Detection and Category Prediction"]
+        B --> C["Gemini: Category Analysis"]
+        C --> D["Compare Predictions and Determine Classification Status"]
+        D --> E["Team Recommendation<br/>Only when Gemini returns classified"]
+        E --> F{"BART identifies ticket as in scope?"}
+        F -->|"Yes"| G["Dense Retrieval + BM25 Retrieval"]
+        G --> H["RRF Fusion and Candidate Ranking"]
+        H --> I["Dense Threshold and Guidance Eligibility"]
+        F -->|"No"| J["Skip Knowledge-Base Retrieval"]
+    end
+
+    I --> K
+    J --> K
+
+    subgraph S2["2. Priority Analysis"]
+        K["Gemini Extracts Five Impact Signals"]
+        K --> L["Validate Signals"]
+        L --> M["Deterministic Python Priority Engine"]
+    end
+
+    M --> N
+
+    subgraph S3["3. Sentiment and Summary"]
+        N["Local Sentiment Model"]
+        N --> O["Gemini Summary Generation"]
+    end
+
+    O --> P["Collect Available Results and Warnings"]
+    P --> Q[("Persist Ticket and Analysis in PostgreSQL")]
+    Q --> R["Return Analysis Results"]
 ```
 
-**Important distinctions**
-- BART and Gemini provide category predictions; an authorized supervisor confirms the final category.
-- Gemini extracts priority signals; deterministic Python rules assign the priority. Sentiment is not an input to the priority engine.
-- Dense and BM25 retrieval lists are fused using RRF. The 0.70 Dense threshold controls whether verified resolution guidance can be exposed; it is not the hybrid ranking method.
-- Team recommendation is generated from ticket context and, after category confirmation, the confirmed category context.
-- The service persists available outputs and reports warnings when a stage fails. It does not claim that a failed stage succeeded.
+**Processing details and implementation boundaries:**
+
+1. **Classification:** BART first performs scope detection and, for in-scope requests, predicts a category. Gemini then analyses the ticket and returns its category result. The pipeline compares the model outputs and records a classification status such as matched, disagreement, out of scope, or unavailable/review. These are model predictions; an authorized human confirmation is a separate workflow described in Diagram 4D.
+2. **Team recommendation:** When Gemini returns a classified result, the pipeline requests a provisional team recommendation using the Gemini category context, identified issues and ticket description. The recommendation is advisory, not an automatic ticket assignment. After a human category confirmation, the confirmation workflow can request an updated recommendation using the confirmed categories.
+3. **Knowledge-base retrieval:** Retrieval proceeds when BART identifies the ticket as in scope. Dense retrieval uses sentence embeddings and pgvector; BM25 performs lexical retrieval. Reciprocal Rank Fusion (RRF) combines and ranks the candidate lists. RRF determines candidate ordering; it does not apply the resolution-guidance threshold. The Dense similarity threshold (0.70) and source eligibility rules determine whether a candidate can expose resolution guidance. If BART identifies the ticket as out of scope, retrieval is skipped. When model scope results disagree, the pipeline can return a manual-review result without retrieval candidates.
+4. **Priority analysis:** Gemini extracts five evidence-based signals: Security, Scope, Severity, Business Impact and Workaround. The application validates the signal fields and values, then the deterministic Python priority engine assigns Critical, High, Medium or Low, or returns Review when evidence is insufficient or conflicting. Gemini does not assign the priority, and sentiment is not an input to the priority engine.
+5. **Sentiment and summary:** The configured local sentiment model analyses the ticket description. Gemini then generates a concise summary using the original description and available classification context. These are separate stages and neither determines the ticket priority.
+6. **Failure handling and persistence:** The service catches failures in the classification/knowledge-base, priority, sentiment and summary stages independently, logs the exception and adds a warning. It then persists the ticket with the available analysis fields. The analysis status is `analyzed` when no warnings were recorded, `partial` when one or more stages failed, and `pending` when analysis was not run. A database insertion failure prevents successful completion of the request.
+7. **Role-specific entry points:** Support Team submissions run the analysis pipeline during ticket creation. Client submissions are initially stored without AI analysis and returned with `pending` status; an authorized Support Team member can trigger analysis later for an eligible existing ticket. CSV rows accepted by the bulk-upload workflow also use the shared ticket-processing service with analysis enabled.
+
+**Important distinction:** Human category confirmation and priority confirmation are not steps in this initial automated analysis pipeline. They are separate review workflows documented in Sections 4.6.5 and 4.6.6 and in the corresponding feature diagrams in Section 7.5.
 
 ### 4.6 Architecture views for technical handover
 
