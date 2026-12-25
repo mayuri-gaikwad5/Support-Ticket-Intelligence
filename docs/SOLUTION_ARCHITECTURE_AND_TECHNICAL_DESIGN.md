@@ -178,76 +178,582 @@ The pipeline isolates failures for several analysis stages: if an AI analysis st
 The architecture is shown from left to right to make the system boundaries and request flow clear. Each column represents a logical layer, from the support operator and browser interface through the backend and AI/ML processing to persistent storage. Gemini is shown separately because it is an external inference service; it is not hosted inside the SupportIQ backend.
 
 ```mermaid
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "background": "#F3F6FC",
+    "fontFamily": "Arial",
+    "fontSize": "25px",
+    "lineColor": "#53677D",
+    "textColor": "#172B4D"
+  },
+  "flowchart": {
+    "htmlLabels": true,
+    "nodeSpacing": 35,
+    "rankSpacing": 55,
+    "padding": 35,
+    "curve": "linear",
+    "useMaxWidth": true
+  }
+}}%%
+
 flowchart LR
-    U["Authenticated user<br/>Supervisor / Support Team / Client"]
 
-    subgraph PRESENTATION["1. Presentation layer"]
+    subgraph USERS["USER ROLES"]
         direction TB
-        FE["React 19 + Vite frontend"]
-        SCREENS["Ticket submission, ticket views<br/>AI insights and human review"]
-        FE --> SCREENS
+        CLIENT["CLIENT"]
+        SUPPORT["SUPPORT TEAM"]
+        SUPERVISOR["SUPERVISOR"]
     end
 
-    subgraph API_LAYER["2. API layer"]
+    subgraph FRONTEND["PRESENTATION LAYER — REACT 19 + VITE"]
         direction TB
-        API["FastAPI application"]
-        ROUTER["Central API router<br/>Request validation and routing"]
-        API --> ROUTER
+        UI["SUPPORTIQ WEB APPLICATION"]
+        TS["Ticket Submission"]
+        TM["Ticket Management"]
+        HR["Review Screens"]
+        BU["CSV Bulk Upload"]
+        DBR["Dashboard & Analytics"]
+        UI --> TS
+        UI --> TM
+        UI --> HR
+        UI --> BU
+        UI --> DBR
     end
 
-    subgraph APPLICATION["3. Application layer"]
+    subgraph BACKEND["APPLICATION LAYER — FASTAPI"]
         direction TB
-        SVC["Ticket service"]
-        ORCH["Analysis orchestration<br/>Warnings, result assembly"]
-        SVC --> ORCH
+        ROUTER["Central API Router"]
+        AUTH["Authentication & RBAC"]
+        TICKET["Ticket Management Routes"]
+        ANALYSIS["AI Analysis Routes"]
+        BATCH["Bulk Upload Routes"]
+        SERVICE["Ticket Processing Service"]
+        WORKFLOW["Confirmation & Resolution Workflows"]
+        ROUTER --> AUTH
+        AUTH --> TICKET
+        AUTH --> ANALYSIS
+        AUTH --> BATCH
+        TICKET --> SERVICE
+        ANALYSIS --> SERVICE
+        BATCH --> SERVICE
+        SERVICE --> WORKFLOW
     end
 
-    subgraph AI_LAYER["4. AI / ML processing layer"]
+    subgraph AI["AI / ML INTELLIGENCE LAYER"]
         direction TB
-        CLASS["Category classification<br/>BART + Gemini"]
-        SIGNALS["Priority signal extraction<br/>Gemini"]
-        RULES["Priority assignment<br/>Deterministic rules"]
-        SENT["Sentiment analysis<br/>Pretrained sentiment model"]
-        SUMMARY["Ticket summarization<br/>Gemini"]
-        RETRIEVAL["Hybrid knowledge retrieval<br/>Dense + BM25 + RRF"]
-        TEAM["Team recommendation<br/>Gemini"]
-        SIGNALS --> RULES
+        subgraph CLASS["CLASSIFICATION & TEAM"]
+            direction TB
+            BART["BART Classifier"]
+            GEMCLASS["Gemini Classification"]
+            COMPARE["Classification Comparison"]
+            TEAM["Gemini Team Recommendation"]
+            BART --> COMPARE
+            GEMCLASS --> COMPARE
+            COMPARE --> TEAM
+        end
+        subgraph PRIORITY["PRIORITY ASSESSMENT"]
+            direction TB
+            SIGNALS["Gemini Impact Signal Extraction"]
+            RULES["Python Deterministic Priority Engine"]
+            SIGNALS --> RULES
+        end
+        SENTIMENT["Sentiment Analysis<br/>Multilingual Model + spaCy"]
+        KNOWLEDGE["Hybrid Knowledge Retrieval<br/>MiniLM + BM25 + RRF"]
+        SUMMARY["Gemini Ticket Summary"]
     end
 
-    subgraph DATA_LAYER["5. Data layer"]
+    subgraph EXTERNAL["EXTERNAL / LOCAL MODEL DEPENDENCIES"]
         direction TB
-        DB[("PostgreSQL 19")]
-        VECTOR["pgvector extension<br/>Dense embeddings"]
-        BM25["BM25 lexical index / corpus"]
-        DB --- VECTOR
+        GEMINI["Google Gemini API"]
+        MODELS["Local Pretrained Models<br/>BART • Sentiment • MiniLM"]
+        SPACY["spaCy NLP"]
     end
 
-    GEMINI["External Google Gemini API"]
+    subgraph DATA["DATA LAYER — POSTGRESQL + PGVECTOR"]
+        direction TB
+        DB[("POSTGRESQL DATABASE")]
+        USERS_DATA["Users & Role Records"]
+        TICKETS_DATA["Tickets & AI Results"]
+        CONFIRM["Confirmations & Feedback"]
+        BATCH_DATA["Upload Batches"]
+        KB["Knowledge Base & Resolutions"]
+        VECTOR[("pgvector Embeddings")]
+        DB --> USERS_DATA
+        DB --> TICKETS_DATA
+        DB --> CONFIRM
+        DB --> BATCH_DATA
+        DB --> KB
+        KB <--> VECTOR
+    end
 
-    U -->|"Ticket details / review actions"| FE
-    SCREENS <-->|"HTTP JSON / CSV"| API
-    ROUTER -->|"Validated request"| SVC
-    ORCH --> CLASS
-    ORCH --> SIGNALS
-    ORCH --> SENT
-    ORCH --> SUMMARY
-    ORCH --> RETRIEVAL
-    ORCH --> TEAM
-    RULES -->|"Priority result"| ORCH
-    ORCH -->|"Save ticket and analysis"| DB
-    RETRIEVAL <-->|"Dense candidate retrieval"| VECTOR
-    RETRIEVAL <-->|"BM25 lexical candidates"| BM25
-    VECTOR --> RETRIEVAL
-    BM25 --> RETRIEVAL
-    CLASS <-->|"Prompt / response"| GEMINI
-    SIGNALS <-->|"Prompt / response"| GEMINI
-    SUMMARY <-->|"Prompt / response"| GEMINI
-    TEAM <-->|"Prompt / response"| GEMINI
-    FE -->|"Displayed results"| U
+    subgraph HUMAN["HUMAN REVIEW & CONTROL"]
+        direction TB
+        STAFF["SUPPORT TEAM<br/>Review & Confirmation"]
+        RESOLUTION["Resolution Recording<br/>& Verification"]
+        APPROVAL["SUPERVISOR<br/>Knowledge Approval / Rejection"]
+        CLIENT_FEEDBACK["CLIENT<br/>Resolution Confirmation"]
+        STAFF --> RESOLUTION
+        RESOLUTION --> APPROVAL
+        APPROVAL --> CLIENT_FEEDBACK
+    end
 
-    classDef external fill:#fff4e5,stroke:#c58b35,color:#5b3b0a
-    class GEMINI external
+    CLIENT --> UI
+    SUPPORT --> UI
+    SUPERVISOR --> UI
+    TS --> ROUTER
+    TM --> ROUTER
+    HR --> ROUTER
+    BU --> BATCH
+    DBR --> TICKET
+    SERVICE --> CLASS
+    SERVICE --> PRIORITY
+    SERVICE --> SENTIMENT
+    SERVICE --> KNOWLEDGE
+    SERVICE --> SUMMARY
+    GEMCLASS --> GEMINI
+    TEAM --> GEMINI
+    SIGNALS --> GEMINI
+    SUMMARY --> GEMINI
+    BART --> MODELS
+    SENTIMENT --> MODELS
+    KNOWLEDGE --> MODELS
+    SENTIMENT --> SPACY
+    SERVICE <--> DB
+    WORKFLOW <--> DB
+    KNOWLEDGE <--> KB
+    COMPARE -. "When required" .-> STAFF
+    RULES -. "When required" .-> STAFF
+    KNOWLEDGE -. "Recommendation review" .-> STAFF
+    STAFF --> WORKFLOW
+    RESOLUTION --> WORKFLOW
+    APPROVAL --> WORKFLOW
+    CLIENT_FEEDBACK --> WORKFLOW
+
+    classDef user fill:#DCEBFF,stroke:#356AC3,stroke-width:3px,color:#17345B,font-size:24px;
+    classDef frontend fill:#D8F0F1,stroke:#27838A,stroke-width:3px,color:#12464C,font-size:23px;
+    classDef backend fill:#E1E8F8,stroke:#5269A5,stroke-width:3px,color:#26375F,font-size:23px;
+    classDef ai fill:#EDE1F8,stroke:#8253AD,stroke-width:3px,color:#40255D,font-size:22px;
+    classDef external fill:#FFF0D8,stroke:#C18A31,stroke-width:3px,color:#63420E,font-size:22px;
+    classDef data fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:22px;
+    classDef human fill:#F8E1E6,stroke:#B65B70,stroke-width:3px,color:#632A39,font-size:22px;
+    class CLIENT,SUPPORT,SUPERVISOR user;
+    class UI,TS,TM,HR,BU,DBR frontend;
+    class ROUTER,AUTH,TICKET,ANALYSIS,BATCH,SERVICE,WORKFLOW backend;
+    class BART,GEMCLASS,COMPARE,TEAM,SIGNALS,RULES,SENTIMENT,KNOWLEDGE,SUMMARY ai;
+    class GEMINI,MODELS,SPACY external;
+    class DB,USERS_DATA,TICKETS_DATA,CONFIRM,BATCH_DATA,KB,VECTOR data;
+    class STAFF,RESOLUTION,APPROVAL,CLIENT_FEEDBACK human;
+    style USERS fill:#EAF2FF,stroke:#356AC3,stroke-width:3px
+    style FRONTEND fill:#EAF8F8,stroke:#27838A,stroke-width:3px
+    style BACKEND fill:#EDF1FC,stroke:#5269A5,stroke-width:3px
+    style AI fill:#F4EDFB,stroke:#8253AD,stroke-width:3px
+    style EXTERNAL fill:#FFF7E9,stroke:#C18A31,stroke-width:3px
+    style DATA fill:#ECF7EF,stroke:#3D8A59,stroke-width:3px
+    style HUMAN fill:#FDF0F2,stroke:#B65B70,stroke-width:3px
+    linkStyle default stroke:#53677D,stroke-width:2.5px
+```**Diagram 1 — SupportIQ Overall System Architecture**
+
+The following approved architecture view captures the role-aware React interface, FastAPI application layer, AI/ML capabilities, model dependencies, PostgreSQL/pgvector persistence, and human review controls.
+
+```mermaid
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "background": "#F3F6FC",
+    "fontFamily": "Arial",
+    "fontSize": "25px",
+    "lineColor": "#53677D",
+    "textColor": "#172B4D"
+  },
+  "flowchart": {
+    "htmlLabels": true,
+    "nodeSpacing": 35,
+    "rankSpacing": 55,
+    "padding": 35,
+    "curve": "linear",
+    "useMaxWidth": true
+  }
+}}%%
+
+flowchart LR
+
+    subgraph USERS["USER ROLES"]
+        direction TB
+        CLIENT["CLIENT"]
+        SUPPORT["SUPPORT TEAM"]
+        SUPERVISOR["SUPERVISOR"]
+    end
+
+    subgraph FRONTEND["PRESENTATION LAYER — REACT 19 + VITE"]
+        direction TB
+        UI["SUPPORTIQ WEB APPLICATION"]
+        TS["Ticket Submission"]
+        TM["Ticket Management"]
+        HR["Review Screens"]
+        BU["CSV Bulk Upload"]
+        DBR["Dashboard & Analytics"]
+        UI --> TS
+        UI --> TM
+        UI --> HR
+        UI --> BU
+        UI --> DBR
+    end
+
+    subgraph BACKEND["APPLICATION LAYER — FASTAPI"]
+        direction TB
+        ROUTER["Central API Router"]
+        AUTH["Authentication & RBAC"]
+        TICKET["Ticket Management Routes"]
+        ANALYSIS["AI Analysis Routes"]
+        BATCH["Bulk Upload Routes"]
+        SERVICE["Ticket Processing Service"]
+        WORKFLOW["Confirmation & Resolution Workflows"]
+        ROUTER --> AUTH
+        AUTH --> TICKET
+        AUTH --> ANALYSIS
+        AUTH --> BATCH
+        TICKET --> SERVICE
+        ANALYSIS --> SERVICE
+        BATCH --> SERVICE
+        SERVICE --> WORKFLOW
+    end
+
+    subgraph AI["AI / ML INTELLIGENCE LAYER"]
+        direction TB
+        subgraph CLASS["CLASSIFICATION & TEAM"]
+            direction TB
+            BART["BART Classifier"]
+            GEMCLASS["Gemini Classification"]
+            COMPARE["Classification Comparison"]
+            TEAM["Gemini Team Recommendation"]
+            BART --> COMPARE
+            GEMCLASS --> COMPARE
+            COMPARE --> TEAM
+        end
+        subgraph PRIORITY["PRIORITY ASSESSMENT"]
+            direction TB
+            SIGNALS["Gemini Impact Signal Extraction"]
+            RULES["Python Deterministic Priority Engine"]
+            SIGNALS --> RULES
+        end
+        SENTIMENT["Sentiment Analysis<br/>Multilingual Model + spaCy"]
+        KNOWLEDGE["Hybrid Knowledge Retrieval<br/>MiniLM + BM25 + RRF"]
+        SUMMARY["Gemini Ticket Summary"]
+    end
+
+    subgraph EXTERNAL["EXTERNAL / LOCAL MODEL DEPENDENCIES"]
+        direction TB
+        GEMINI["Google Gemini API"]
+        MODELS["Local Pretrained Models<br/>BART • Sentiment • MiniLM"]
+        SPACY["spaCy NLP"]
+    end
+
+    subgraph DATA["DATA LAYER — POSTGRESQL + PGVECTOR"]
+        direction TB
+        DB[("POSTGRESQL DATABASE")]
+        USERS_DATA["Users & Role Records"]
+        TICKETS_DATA["Tickets & AI Results"]
+        CONFIRM["Confirmations & Feedback"]
+        BATCH_DATA["Upload Batches"]
+        KB["Knowledge Base & Resolutions"]
+        VECTOR[("pgvector Embeddings")]
+        DB --> USERS_DATA
+        DB --> TICKETS_DATA
+        DB --> CONFIRM
+        DB --> BATCH_DATA
+        DB --> KB
+        KB <--> VECTOR
+    end
+
+    subgraph HUMAN["HUMAN REVIEW & CONTROL"]
+        direction TB
+        STAFF["SUPPORT TEAM<br/>Review & Confirmation"]
+        RESOLUTION["Resolution Recording<br/>& Verification"]
+        APPROVAL["SUPERVISOR<br/>Knowledge Approval / Rejection"]
+        CLIENT_FEEDBACK["CLIENT<br/>Resolution Confirmation"]
+        STAFF --> RESOLUTION
+        RESOLUTION --> APPROVAL
+        APPROVAL --> CLIENT_FEEDBACK
+    end
+
+    CLIENT --> UI
+    SUPPORT --> UI
+    SUPERVISOR --> UI
+    TS --> ROUTER
+    TM --> ROUTER
+    HR --> ROUTER
+    BU --> BATCH
+    DBR --> TICKET
+    SERVICE --> CLASS
+    SERVICE --> PRIORITY
+    SERVICE --> SENTIMENT
+    SERVICE --> KNOWLEDGE
+    SERVICE --> SUMMARY
+    GEMCLASS --> GEMINI
+    TEAM --> GEMINI
+    SIGNALS --> GEMINI
+    SUMMARY --> GEMINI
+    BART --> MODELS
+    SENTIMENT --> MODELS
+    KNOWLEDGE --> MODELS
+    SENTIMENT --> SPACY
+    SERVICE <--> DB
+    WORKFLOW <--> DB
+    KNOWLEDGE <--> KB
+    COMPARE -. "When required" .-> STAFF
+    RULES -. "When required" .-> STAFF
+    KNOWLEDGE -. "Recommendation review" .-> STAFF
+    STAFF --> WORKFLOW
+    RESOLUTION --> WORKFLOW
+    APPROVAL --> WORKFLOW
+    CLIENT_FEEDBACK --> WORKFLOW
+
+    classDef user fill:#DCEBFF,stroke:#356AC3,stroke-width:3px,color:#17345B,font-size:24px;
+    classDef frontend fill:#D8F0F1,stroke:#27838A,stroke-width:3px,color:#12464C,font-size:23px;
+    classDef backend fill:#E1E8F8,stroke:#5269A5,stroke-width:3px,color:#26375F,font-size:23px;
+    classDef ai fill:#EDE1F8,stroke:#8253AD,stroke-width:3px,color:#40255D,font-size:22px;
+    classDef external fill:#FFF0D8,stroke:#C18A31,stroke-width:3px,color:#63420E,font-size:22px;
+    classDef data fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:22px;
+    classDef human fill:#F8E1E6,stroke:#B65B70,stroke-width:3px,color:#632A39,font-size:22px;
+    class CLIENT,SUPPORT,SUPERVISOR user;
+    class UI,TS,TM,HR,BU,DBR frontend;
+    class ROUTER,AUTH,TICKET,ANALYSIS,BATCH,SERVICE,WORKFLOW backend;
+    class BART,GEMCLASS,COMPARE,TEAM,SIGNALS,RULES,SENTIMENT,KNOWLEDGE,SUMMARY ai;
+    class GEMINI,MODELS,SPACY external;
+    class DB,USERS_DATA,TICKETS_DATA,CONFIRM,BATCH_DATA,KB,VECTOR data;
+    class STAFF,RESOLUTION,APPROVAL,CLIENT_FEEDBACK human;
+    style USERS fill:#EAF2FF,stroke:#356AC3,stroke-width:3px
+    style FRONTEND fill:#EAF8F8,stroke:#27838A,stroke-width:3px
+    style BACKEND fill:#EDF1FC,stroke:#5269A5,stroke-width:3px
+    style AI fill:#F4EDFB,stroke:#8253AD,stroke-width:3px
+    style EXTERNAL fill:#FFF7E9,stroke:#C18A31,stroke-width:3px
+    style DATA fill:#ECF7EF,stroke:#3D8A59,stroke-width:3px
+    style HUMAN fill:#FDF0F2,stroke:#B65B70,stroke-width:3px
+    linkStyle default stroke:#53677D,stroke-width:2.5px
 ```
+
+### 4.1.1 Detailed ticket lifecycle and AI processing workflow
+
+**Diagram 2 — Detailed Ticket Lifecycle and AI Processing Workflow**
+
+This workflow expands the overall architecture into the implemented ticket lifecycle: role-based intake, deferred analysis for client-submitted tickets, shared processing for support-team and CSV submissions, independent AI analysis stages, human review, supervised knowledge approval, and client resolution feedback.
+
+```mermaid
+%%{init: {
+  "theme": "base",
+  "themeVariables": {
+    "background": "#F3F6FC",
+    "fontFamily": "Arial",
+    "fontSize": "23px",
+    "lineColor": "#53677D",
+    "textColor": "#172B4D"
+  },
+  "flowchart": {
+    "htmlLabels": true,
+    "nodeSpacing": 35,
+    "rankSpacing": 50,
+    "padding": 28,
+    "curve": "linear",
+    "useMaxWidth": true
+  }
+}}%%
+
+flowchart TB
+    START(["USER LOGIN"])
+    ROLE{"Identify User Role"}
+    START --> ROLE
+
+    subgraph SUBMISSION["1. TICKET INTAKE"]
+        direction LR
+        CLIENT["CLIENT<br/>Submit Ticket"]
+        SUPPORT["SUPPORT TEAM<br/>Create Ticket"]
+        CSV["SUPPORT TEAM<br/>Upload CSV"]
+        CLIENT_SAVE["Save Ticket<br/>Analysis Pending"]
+        SUPPORT_PROCESS["process_ticket()<br/>Analysis Enabled"]
+        CSV_PROCESS["Validate CSV<br/>Process Each Row"]
+        CLIENT --> CLIENT_SAVE
+        SUPPORT --> SUPPORT_PROCESS
+        CSV --> CSV_PROCESS
+    end
+
+    ROLE --> CLIENT
+    ROLE --> SUPPORT
+    ROLE --> CSV
+    CLIENT_SAVE --> QUEUE["Ticket Available<br/>for Support Team"]
+    QUEUE --> MANUAL{"Support Team<br/>Starts Analysis?"}
+    MANUAL -->|"Yes"| ANALYZE["Analyze Existing Ticket"]
+    MANUAL -->|"Not yet"| WAIT["Ticket Remains<br/>Pending Analysis"]
+    WAIT --> MANUAL
+    SUPPORT_PROCESS --> PIPELINE
+    CSV_PROCESS --> PIPELINE
+    ANALYZE --> PIPELINE
+
+    subgraph PROCESSING["2. SHARED TICKET PROCESSING — process_ticket()"]
+        direction TB
+        PIPELINE["AI ANALYSIS PIPELINE"]
+        subgraph AI_ANALYSIS["AI / ML ANALYSIS"]
+            direction LR
+            subgraph CLASSIFICATION["CATEGORY CLASSIFICATION & TEAM RECOMMENDATION"]
+                direction TB
+                BART["BART<br/>Zero-Shot Classification"]
+                GEMINI["Gemini<br/>Category Classification"]
+                COMPARE["Compare Predictions<br/>Match / Disagreement / Review"]
+                CONFIRM_CAT["Support Team / Supervisor<br/>Confirm Category"]
+                CATEGORY_SOURCE["Usable Category<br/>Gemini or Confirmed Category"]
+                TEAM["Gemini<br/>Support Team Recommendation"]
+                BART --> COMPARE
+                GEMINI --> COMPARE
+                COMPARE -.->|"When confirmation is needed"| CONFIRM_CAT
+                GEMINI --> CATEGORY_SOURCE
+                CONFIRM_CAT --> CATEGORY_SOURCE
+                CATEGORY_SOURCE --> TEAM
+            end
+            subgraph RETRIEVAL["KNOWLEDGE RETRIEVAL"]
+                direction TB
+                DENSE["Dense Retrieval<br/>MiniLM Embeddings"]
+                BM25["Keyword Retrieval<br/>BM25"]
+                RRF["Rank Fusion<br/>RRF"]
+                FILTER["Relevance Checks<br/>Dense Similarity ≥ 0.70"]
+                VERIFIED["Verified Historical<br/>Resolution Candidates"]
+                DRAFT["Curated Draft<br/>Unverified Candidates"]
+                RESULTS["Similar Issues &<br/>Eligible Resolution Guidance"]
+                DENSE --> RRF
+                BM25 --> RRF
+                RRF --> FILTER
+                FILTER --> VERIFIED
+                FILTER --> DRAFT
+                VERIFIED --> RESULTS
+                DRAFT --> RESULTS
+            end
+            subgraph PRIORITY["PRIORITY DETECTION"]
+                direction TB
+                EXTRACT["Gemini Extracts Five Signals<br/>Security • Scope • Severity<br/>Business Impact • Workaround"]
+                ENGINE["Python Deterministic<br/>Priority Engine"]
+                PRIORITY_RESULT["Priority Result"]
+                EXTRACT --> ENGINE
+                ENGINE --> PRIORITY_RESULT
+            end
+            subgraph OTHER["ADDITIONAL ANALYSIS"]
+                direction TB
+                SENTIMENT["Sentiment Analysis<br/>Multilingual Model + spaCy"]
+                SUMMARY["Gemini<br/>Ticket Summary"]
+            end
+        end
+        PIPELINE --> BART
+        PIPELINE --> GEMINI
+        PIPELINE --> DENSE
+        PIPELINE --> BM25
+        PIPELINE --> EXTRACT
+        PIPELINE --> SENTIMENT
+        PIPELINE --> SUMMARY
+        TEAM --> OUTPUT
+        RESULTS --> OUTPUT
+        PRIORITY_RESULT --> OUTPUT
+        SENTIMENT --> OUTPUT
+        SUMMARY --> OUTPUT
+        OUTPUT["COMBINED ANALYSIS RESULTS"]
+        OUTPUT --> PERSIST["Save Ticket & Analysis<br/>to PostgreSQL + pgvector"]
+        PERSIST --> STATUS{"Analysis Status"}
+        STATUS -->|"Complete"| READY["Analysis Ready"]
+        STATUS -->|"Partial / Errors"| WARNING["Save Available Results<br/>and Analysis Warnings"]
+    end
+
+    subgraph REVIEW["3. SUPPORT TEAM REVIEW"]
+        direction TB
+        REVIEW_TICKET["Review Ticket & AI Results"]
+        CATEGORY_REVIEW["Review / Confirm<br/>Classification"]
+        PRIORITY_REVIEW["Review / Confirm<br/>Priority Signals"]
+        TEAM_REVIEW["Review Recommended<br/>Support Team"]
+        KB_REVIEW["Review Similar Tickets<br/>& Resolution Guidance"]
+        REVIEW_TICKET --> CATEGORY_REVIEW
+        REVIEW_TICKET --> PRIORITY_REVIEW
+        REVIEW_TICKET --> TEAM_REVIEW
+        REVIEW_TICKET --> KB_REVIEW
+    end
+
+    READY --> REVIEW_TICKET
+    WARNING --> REVIEW_TICKET
+
+    subgraph RESOLUTION["4. RESOLUTION LIFECYCLE"]
+        direction TB
+        RECORD["Support Team Records<br/>Resolution Attempt"]
+        OUTCOME{"Resolution<br/>Successful?"}
+        UNSUCCESSFUL["Mark Attempt Unsuccessful<br/>Add Notes"]
+        VERIFY["Support Team Verifies<br/>Resolution Attempt"]
+        CANDIDATE["Create Pending<br/>Knowledge Candidate"]
+        SUP_REVIEW["Supervisor Reviews<br/>Knowledge Candidate"]
+        DECISION{"Approve Candidate?"}
+        APPROVED["Approve & Publish to<br/>Historical Retrieval Corpus"]
+        REJECTED["Reject Candidate<br/>Mark Unsuccessful"]
+        RESOLVED["Ticket Marked Resolved<br/>Verified Current Resolution"]
+        CLIENT_FEEDBACK{"Client Confirms<br/>Resolution?"}
+        CONFIRMED["Resolution Confirmed"]
+        REOPEN["Return Ticket to<br/>In Progress"]
+        RECORD --> OUTCOME
+        OUTCOME -->|"No"| UNSUCCESSFUL
+        UNSUCCESSFUL --> RECORD
+        OUTCOME -->|"Yes"| VERIFY
+        VERIFY --> CANDIDATE
+        CANDIDATE --> SUP_REVIEW
+        SUP_REVIEW --> DECISION
+        DECISION -->|"Approve"| APPROVED
+        DECISION -->|"Reject"| REJECTED
+        APPROVED --> RESOLVED
+        REJECTED --> RECORD
+        RESOLVED --> CLIENT_FEEDBACK
+        CLIENT_FEEDBACK -->|"Yes"| CONFIRMED
+        CLIENT_FEEDBACK -->|"No"| REOPEN
+    end
+
+    KB_REVIEW --> RECORD
+    REOPEN --> RECORD
+
+    subgraph STORAGE["5. PERSISTENCE"]
+        direction LR
+        TICKETS_DB[("Tickets & Analysis")]
+        CONFIRM_DB[("Classification & Priority<br/>Confirmations")]
+        KNOWLEDGE_DB[("Knowledge Base &<br/>Approved Resolutions")]
+        BATCH_DB[("Upload Batches &<br/>Row Results")]
+        FEEDBACK_DB[("Resolution Feedback")]
+    end
+
+    PERSIST --> TICKETS_DB
+    CATEGORY_REVIEW --> CONFIRM_DB
+    PRIORITY_REVIEW --> CONFIRM_DB
+    CSV_PROCESS --> BATCH_DB
+    APPROVED --> KNOWLEDGE_DB
+    CONFIRMED --> FEEDBACK_DB
+    REOPEN --> TICKETS_DB
+
+    classDef entry fill:#DCEBFF,stroke:#356AC3,stroke-width:3px,color:#17345B,font-size:22px;
+    classDef process fill:#E1E8F8,stroke:#5269A5,stroke-width:3px,color:#26375F,font-size:21px;
+    classDef ai fill:#EDE1F8,stroke:#8253AD,stroke-width:3px,color:#40255D,font-size:20px;
+    classDef review fill:#F8E1E6,stroke:#B65B70,stroke-width:3px,color:#632A39,font-size:21px;
+    classDef decision fill:#FFF0D8,stroke:#C18A31,stroke-width:3px,color:#63420E,font-size:21px;
+    classDef success fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:21px;
+    classDef storage fill:#DDF1E2,stroke:#3D8A59,stroke-width:3px,color:#1B4B2C,font-size:20px;
+    class START,CLIENT,SUPPORT,CSV entry;
+    class CLIENT_SAVE,SUPPORT_PROCESS,CSV_PROCESS,QUEUE,ANALYZE,WAIT,PIPELINE,OUTPUT,PERSIST process;
+    class BART,GEMINI,COMPARE,CONFIRM_CAT,CATEGORY_SOURCE,TEAM,DENSE,BM25,RRF,FILTER,VERIFIED,DRAFT,RESULTS,EXTRACT,ENGINE,PRIORITY_RESULT,SENTIMENT,SUMMARY ai;
+    class REVIEW_TICKET,CATEGORY_REVIEW,PRIORITY_REVIEW,TEAM_REVIEW,KB_REVIEW,RECORD,VERIFY,CANDIDATE,SUP_REVIEW review;
+    class ROLE,MANUAL,STATUS,OUTCOME,DECISION,CLIENT_FEEDBACK decision;
+    class READY,CONFIRMED,APPROVED,RESOLVED success;
+    class TICKETS_DB,CONFIRM_DB,KNOWLEDGE_DB,BATCH_DB,FEEDBACK_DB storage;
+    style SUBMISSION fill:#EAF2FF,stroke:#356AC3,stroke-width:3px
+    style PROCESSING fill:#F4EDFB,stroke:#8253AD,stroke-width:3px
+    style AI_ANALYSIS fill:#FAF7FD,stroke:#A68BC0,stroke-width:2px
+    style CLASSIFICATION fill:#F0E9FA,stroke:#8253AD,stroke-width:2px
+    style RETRIEVAL fill:#F0E9FA,stroke:#8253AD,stroke-width:2px
+    style PRIORITY fill:#F0E9FA,stroke:#8253AD,stroke-width:2px
+    style OTHER fill:#F0E9FA,stroke:#8253AD,stroke-width:2px
+    style REVIEW fill:#FDF0F2,stroke:#B65B70,stroke-width:3px
+    style RESOLUTION fill:#FFF7E9,stroke:#C18A31,stroke-width:3px
+    style STORAGE fill:#ECF7EF,stroke:#3D8A59,stroke-width:3px
+    linkStyle default stroke:#53677D,stroke-width:2px
+```
+
+
 
 **Request flow:** The operator submits a ticket through the React interface. FastAPI validates and routes the request to the ticket service, which orchestrates the analysis stages. The AI/ML layer produces classification, sentiment, priority signals, summary, retrieval results, and team recommendations. The deterministic priority engine converts validated signals into a priority. Knowledge-base retrieval combines dense candidates from pgvector with BM25 lexical candidates using Reciprocal Rank Fusion (RRF), while Gemini-dependent tasks call the external Gemini API. The frontend presents role-specific screens and actions; the API enforces record-level and operation-level authorization. The ticket service then persists the ticket and available analysis results in PostgreSQL and returns the response to the frontend.
 
