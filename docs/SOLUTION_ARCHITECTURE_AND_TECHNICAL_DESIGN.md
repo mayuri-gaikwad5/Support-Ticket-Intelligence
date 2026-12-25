@@ -1785,34 +1785,85 @@ flowchart TB
 
 #### 7.5.5 Feature 3.4 — Automatic ticket priority detection
 
-**Purpose:** Extract five impact signals with Gemini and use deterministic rules to assign Low, Medium, High, Critical, or Review. A supervisor can correct signals and save the recalculated priority.
+**Purpose:** Extract evidence-based impact signals from a ticket and apply deterministic rules to calculate its priority. Support Team members and Supervisors can review the signals, correct them when necessary, and confirm the recalculated result.
+
+**Diagram 6A — Priority Detection and Decision Workflow**
+
+The initial priority calculation separates AI-assisted signal extraction from the rule-based priority decision.
 
 ```mermaid
 flowchart TD
-    T["Ticket text"] --> GEM["Gemini extracts security, scope, severity, business impact, workaround"]
-    GEM --> VALID["Validate signal names and allowed values"]
-    VALID --> ENGINE["Deterministic priority engine"]
-    ENGINE --> RESULT["Priority + rule / reason + signal values"]
-    RESULT --> DB[("submitted_tickets: priority and priority_signals")]
-    DB --> INTERNAL["Supervisor / Support Team ticket details"]
-    INTERNAL --> REVIEW{"Supervisor edits or confirms signals?"}
-    REVIEW -->|"No"| KEEP["Keep extracted result for review"]
-    REVIEW -->|"Yes"| FORM["Edit five signals in priority review UI"]
-    FORM --> API["POST /api/tickets/{ticket_id}/confirm-priority"]
-    API --> GUARD{"Supervisor authorized?"}
-    GUARD -->|"No"| DENY["403 Forbidden"]
-    GUARD -->|"Yes"| REVALIDATE["Validate confirmed signals"]
-    REVALIDATE --> ENGINE
-    ENGINE --> SAVE["Persist confirmed_priority_signals and recalculated priority"]
-    SAVE --> DB
-    DB --> REFRESH["Reopen / refresh ticket"]
-    REFRESH --> VERIFY["Display saved priority and confirmed signals"]
-    SENT["Sentiment output"] -. "Not an input to priority rules" .-> ENGINE
+    A["Ticket Description"] --> B["Gemini: Impact Signal Extraction"]
+
+    B --> C["Extract Five Signals"]
+
+    C --> D["Security"]
+    C --> E["Scope"]
+    C --> F["Severity"]
+    C --> G["Business Impact"]
+    C --> H["Workaround"]
+
+    D --> I["Signal Validation"]
+    E --> I
+    F --> I
+    G --> I
+    H --> I
+
+    I --> J["Deterministic Priority Engine"]
+
+    J --> K{"Evidence Sufficient?"}
+
+    K -->|Yes| L["Calculate Priority"]
+    K -->|No| M["Priority: Review"]
+
+    L --> N["Critical / High / Medium / Low"]
+    M --> O["Priority Result"]
+
+    N --> O
 ```
 
-**UI sequence:** Open ticket → inspect five extracted signals and calculated priority → supervisor corrects/ confirms signals → save → backend validates and recalculates using the same deterministic engine → refresh/reopen and verify both original and confirmed signals.
+Gemini extracts five signals from evidence explicitly supported by the ticket description: Security, Scope, Severity, Business Impact, and Workaround. The extraction instructions prohibit unsupported assumptions and do not ask Gemini to assign a priority. The validated signals are passed to the deterministic priority engine, which applies the configured rules and produces Critical, High, Medium, Low, or Review. Insufficient evidence results in Review. Sentiment and emotional wording are not inputs to the priority rules.
 
-**Data and API:** Gemini extracts Security, Scope, Severity, Business Impact, and Workaround. `priority_engine.py` assigns the final priority; sentiment is intentionally excluded. `POST /api/tickets/{ticket_id}/confirm-priority` persists confirmed signals and recalculated priority. The ticket stores both `priority_signals` and `confirmed_priority_signals` so the original extraction and human correction remain distinguishable.
+**Diagram 6B — Priority Review, Confirmation and Persistence**
+
+This workflow shows the division of responsibility between the React interface, FastAPI confirmation endpoint, and PostgreSQL persistence layer.
+
+```mermaid
+flowchart TD
+    A["Ticket Analysis Completed"] --> B["Open Ticket Details"]
+
+    subgraph UI["React Frontend — Ticket Details"]
+        B --> C{"Authorized Review Role?"}
+        C -->|Client| D["Priority Review Hidden"]
+        C -->|Support Team / Supervisor| E["Display Priority Review"]
+
+        E --> F["Load Extracted or Previously Confirmed Signals"]
+        F --> G["Review Five Impact Signals"]
+        G --> H{"Modify Signals?"}
+
+        H -->|Yes| I["Edit Signal Values"]
+        H -->|No| J["Submit Confirmation"]
+        I --> J
+    end
+
+    subgraph API["FastAPI — Priority Confirmation"]
+        J --> K["POST /api/tickets/{ticket_id}/confirm-priority"]
+        K --> L["Validate Role and Ticket Access"]
+        L --> M["Recalculate Priority Using Deterministic Engine"]
+    end
+
+    subgraph DB["PostgreSQL — Ticket Persistence"]
+        M --> N[("Update submitted_tickets")]
+        N --> O["Save Confirmed Signals, Priority and Status"]
+    end
+
+    O --> P["Return Confirmation Result"]
+    P --> Q["Refresh Priority Details in UI"]
+```
+
+The priority review controls are displayed to Support Team members and Supervisors after ticket analysis is no longer pending; they are hidden from Clients. The confirmation endpoint independently enforces authorization: Supervisors can confirm priority, while Support Team members can confirm only tickets assigned to them. The backend recalculates priority from the submitted signal values rather than accepting a priority selected by the user.
+
+**Data and API:** The ticket record retains the extracted `priority_signals` and, after human confirmation, the `confirmed_priority_signals`. The confirmation operation updates `priority`, `priority_status`, and `confirmed_priority_signals` in `submitted_tickets`. The API returns the confirmed signals and recalculated result so the Ticket Details interface can update its displayed priority and status.
 
 #### 7.5.6 Feature 3.5 — Automatic support team recommendation
 
