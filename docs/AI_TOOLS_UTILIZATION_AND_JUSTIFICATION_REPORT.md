@@ -2,145 +2,333 @@
 
 **Project:** Support Ticket Intelligence & Resolution Recommendation System (SupportIQ)  
 **Document:** AI Tools Utilization and Justification Report  
-**Purpose:** Record how AI tools contributed to development, how their outputs were reviewed, and what was learned.
+**Scope:** Developer-facing AI assistance and AI/ML technologies implemented in the application  
+**Repository baseline:** Main branch after integration of dynamic classification, hybrid retrieval, and role-aware workflows  
+**Purpose:** Explain which AI tools are used, where they are used, why they were selected, how their outputs are controlled, and how their behaviour is validated.
 
 ---
 
 ## 1. Purpose and responsible-use statement
 
-AI tools can accelerate software development, debugging, documentation, and analysis. Their outputs are suggestions, not proof of correctness. The developer remains responsible for understanding the implementation, checking generated content against the repository, testing behaviour, and correcting or rejecting inaccurate output.
+SupportIQ uses AI in two distinct ways:
 
-This report distinguishes two different uses of AI in SupportIQ:
+1. **Development assistance:** AI tools used by the developer while analysing requirements, debugging, reviewing implementation approaches, planning tests, interpreting evaluation results, and preparing technical documentation.
+2. **Application functionality:** AI/ML models and retrieval algorithms called by SupportIQ at runtime to analyse support tickets and retrieve relevant support knowledge.
 
-1. **AI tools used by the developer during software development**, such as ChatGPT.
-2. **AI/ML models integrated into SupportIQ as application functionality**, such as Gemini, BART, the sentiment model, and Sentence Transformers.
+These uses must not be confused. A model integrated into SupportIQ is an application dependency; its presence does not prove that the developer used the model provider's consumer chat product as a coding assistant.
 
-An AI model integrated into the product is not automatically evidence that the developer used that product as a coding assistant. These categories are documented separately to avoid overstating tool usage.
+AI-generated code, explanations, predictions, summaries, and recommendations are not accepted as proof of correctness. The developer remains responsible for understanding the implementation, checking it against the repository, testing relevant behaviour, and correcting or rejecting inaccurate results. The application also validates model output and retains human decision points for decisions that require confirmation or approval.
 
 ## 2. Developer-facing AI tools
 
-### 2.1 ChatGPT
+### 2.1 ChatGPT (OpenAI)
 
-| Required item | Recorded usage |
+| Item | Actual use in the SupportIQ project |
 |---|---|
-| Tool name | ChatGPT (OpenAI) |
-| Purpose | Development assistance, debugging support, code review/refactoring discussion, test planning, evaluation interpretation, and technical documentation support. |
-| Specific development activity | Used during SupportIQ frontend debugging and refactoring, including work on the presentation/formatting of similar-ticket results. Also used to reason through backend/API behaviour, AI/ML evaluation evidence, and project documentation structure. |
-| Why it was needed | To accelerate investigation of unfamiliar code paths, explore implementation approaches, identify potential defects, structure test cases, and explain technical concepts during development. |
-| Was output used directly or modified? | Suggestions were treated as drafts rather than authoritative changes. In a frontend formatting task, an assistant-proposed formatting function was applied for testing, but the output still produced visible formatting artefacts (including repeated punctuation/bullet-like fragments). It was therefore not accepted as a verified fix. Other code and documentation suggestions were reviewed against the project context before use. |
-| How was it validated? | By inspecting the affected frontend behaviour, testing the returned similar-ticket display, checking API responses and source code, and using the project's automated backend/API tests where relevant. The formatting issue demonstrates why visual/manual validation is necessary in addition to accepting generated code. |
-| Could the task have been done without the tool? | Yes. The developer could inspect the code, consult official documentation, debug manually, write tests, and prepare the report independently. ChatGPT reduced investigation and drafting time; it was not a required runtime dependency of SupportIQ. |
-| What was learned? | Generated code can be syntactically plausible but fail on real data or edge cases. A developer must trace inputs and outputs, understand the function being changed, test representative examples, inspect the UI, and reject or revise output that does not meet requirements. AI assistance does not transfer implementation responsibility away from the developer. |
+| Tool | ChatGPT |
+| Role | Development and engineering assistance; not a runtime dependency of the deployed application. |
+| Activities supported | Understanding existing code paths, discussing backend/API behaviour, debugging and refactoring approaches, planning unit/API/UI and end-to-end tests, interpreting model-evaluation evidence, and structuring technical documentation. |
+| Example recorded activity | Assistance was used during frontend debugging and discussion of the presentation of similar-ticket results. A proposed formatting approach produced visible punctuation/bullet artefacts when checked in the UI, so it was not accepted as a verified fix. |
+| How suggestions were handled | Suggestions were treated as proposals. They were checked against the existing code, data structures, API contracts, and user requirements. Changes that did not behave correctly were revised or rejected. |
+| Validation | Source inspection, execution of relevant backend/API tests, review of API responses, and browser-based inspection of rendered UI behaviour. |
+| Why it was useful | It reduced investigation and drafting time, helped organise unfamiliar implementation details, and provided a second perspective when planning tests or explaining technical decisions. |
+| Could the work be completed without it? | Yes. The same work could be performed through source inspection, official documentation, manual debugging, and independently written tests. ChatGPT accelerated parts of the workflow but is not required for SupportIQ to run. |
+| Main lesson | Plausible generated code can still fail with real data or UI edge cases. The developer must understand and verify every accepted change. |
 
-**Responsible-use example:** The similar-ticket formatting attempt was not treated as complete merely because generated code had been applied. Manual testing exposed formatting artefacts, so the result was not accepted as a validated solution. This is an example of evaluating generated output rather than blindly copying it.
+**Responsible-use example:** The similar-ticket formatting attempt was not marked complete simply because a suggested implementation had been applied. Browser inspection exposed formatting defects, demonstrating the need to validate generated suggestions against actual application behaviour.
 
-### 2.2 Other developer-facing AI assistants
+### 2.2 Other developer-facing assistants
 
-The available project conversation evidence does not establish that Claude, GitHub Copilot, or Cursor were used to generate or modify SupportIQ source code. They are therefore not listed as tools used in this project.
+The available project records do not establish that Claude, GitHub Copilot, Cursor, or the Gemini consumer chat interface were used to generate or modify SupportIQ source code. They are therefore not claimed as tools used in this report. If the developer used any additional assistant independently, its actual task, contribution, and validation should be added only after confirming that use.
 
-If any of these tools were used independently outside the recorded development sessions, add a separate entry describing the actual task, output, changes, validation, and learning. Do not claim usage simply because a tool was available.
+## 3. AI/ML technologies integrated into SupportIQ
 
-## 3. AI/ML services and models integrated into SupportIQ
+The following components are part of the application itself. Their model outputs are intermediate evidence for the application workflow; they do not all make final business decisions.
 
-The following technologies are application dependencies, not automatically developer-facing coding assistants. They are documented here because they are important AI components of the solution.
+### 3.1 Google Gemini API — contextual language analysis and generation
 
-### 3.1 Google Gemini
-
-| Required item | Recorded usage |
+| Item | Implementation |
 |---|---|
-| Tool/model | Google Gemini API, accessed by the backend through the `google-genai` SDK. The configured default model is `gemini-3.5-flash-lite`. |
-| Purpose in SupportIQ | Contextual ticket-category analysis, extraction of priority signals, ticket summarization, and support-team recommendation. |
-| Specific development activity | Integrated as an external inference service called by backend AI-engine modules. Outputs are consumed by the ticket-processing workflow and validated where structured output is required. |
-| Why it was needed | These tasks require contextual interpretation and natural-language generation beyond simple fixed keyword matching. |
-| Was output used directly or modified? | Model responses are not treated as trusted instructions or automatically correct decisions. Structured outputs are parsed/validated and used as inputs to application logic. Priority assignment is performed separately by deterministic rules rather than accepting a Gemini-generated priority as the final decision. |
-| How was it validated? | Through component-specific synthetic evaluation sets, API tests, output-structure checks, retry/error testing, and manual review. The Testing and Evaluation Report records the measured results and limitations. |
-| Could the task have been done without the tool? | Some tasks could be implemented using rules or other locally hosted models, but contextual language analysis and generation would require a different model or substantial additional engineering. Gemini is an external dependency, not the only theoretically possible implementation. |
-| What was learned? | External LLMs can return useful contextual results but can also be unavailable, inconsistent, or overconfident. Structured validation, bounded allowed values, retries, human confirmation, and a deterministic fallback/decision layer are important. |
+| Service | Google Gemini API, called from the backend using the google-genai Python SDK. |
+| Model selection | Read from the GEMINI_MODEL_NAME environment variable; the code default is gemini-3.5-flash-lite. The configured deployment value should be checked in the environment rather than assumed from the code default. |
+| Runtime tasks | Multi-label ticket classification, extraction of ticket-impact signals, support-team recommendation, and ticket-summary generation. |
+| Output format | Classification, priority-signal extraction, and team recommendation request JSON responses and validate the returned structure and allowed values. Summarization returns grounded text. |
+| Why it was selected | These tasks require contextual interpretation of natural-language tickets, identification of multiple issues, and concise language generation. |
+| Controls | Inputs are checked; structured responses are parsed and validated; category/team/signal values are constrained to configured or explicitly allowed values; failures are surfaced as unavailable/partial analysis rather than silently treated as valid decisions. |
+| Limitations | Responses can be incomplete, unavailable, inconsistent, or incorrect. JSON validity does not guarantee factual correctness. The model may require retries or human review, and external API availability and credentials are operational dependencies. |
 
-**Important distinction:** Gemini is used by SupportIQ at runtime as an AI service. This report does not claim that the developer used the Gemini web application as a coding assistant unless separately confirmed.
+#### 3.1.1 Dynamic multi-label ticket classification
 
-### 3.2 BART — `facebook/bart-large-mnli`
+Gemini analyses the original ticket and can return:
+- one primary category;
+- zero or more secondary categories;
+- identified issues and their categories;
+- a status of classified, out_of_scope, or review; and
+- a short reason.
 
-| Required item | Recorded usage |
+The prompt is generated from the current category names and descriptions stored in the PostgreSQL classification_categories table. This means category configuration is data-driven: adding or changing a category in the database can update the allowed classification vocabulary without editing a hard-coded prompt list. The response is checked against the current configured categories, including primary/secondary consistency and identified-issue structure.
+
+Gemini classification is compared with an independent BART zero-shot prediction. A match, disagreement, out-of-scope result, or unavailable model is represented explicitly. Human confirmation is available for classifications that require review; model agreement is not a substitute for ground-truth validation.
+
+**Relevant implementation:** ai_engine/classification/gemini_classifier.py, ai_engine/classification/prompt_library.py, ai_engine/classification/category_store.py, and ai_engine/knowledge_base/pipeline.py.
+
+#### 3.1.2 Priority-signal extraction (not final priority assignment)
+
+Gemini extracts five evidence fields from the ticket:
+
+- security;
+- scope;
+- severity;
+- business impact; and
+- workaround availability.
+
+Each field is restricted to a defined set of values. The extractor rejects missing, unexpected, or invalid fields. The model does **not** return the authoritative ticket priority.
+
+A separate deterministic Python rules engine evaluates the validated signals and category context to assign Critical, High, Medium, Low, or Review. Security concerns, business impact, service severity, scope, and evidence completeness are handled by explicit rules. Insufficient or conflicting evidence can result in Review. Sentiment is deliberately excluded from the priority decision, and workaround availability is contextual evidence rather than an automatic gate that suppresses a high priority.
+
+This separation makes the operational priority decision more explainable and testable than accepting a free-form LLM priority label.
+
+**Relevant implementation:** ai_engine/priority/gemini_extractor.py and ai_engine/priority/priority_engine.py.
+
+#### 3.1.3 Support-team recommendation
+
+Gemini recommends a primary support team and, when justified, additional teams from a fixed list of available teams and their responsibilities. The prompt asks the model to use evidence from the ticket, avoid unsupported root-cause assumptions, avoid duplicate teams, and return no recommendation when the information is insufficient.
+
+The response is checked for the exact expected fields, allowed team names, role values, duplicate recommendations, and consistency between the primary team and the recommendation list. The recommendation is advisory routing information; it does not determine ticket priority or replace assignment and access-control rules.
+
+**Relevant implementation:** ai_engine/team_recommendation/team_recommender.py and ai_engine/knowledge_base/pipeline.py.
+
+#### 3.1.4 Ticket summarization
+
+Gemini produces a concise two-to-three-sentence summary. The original ticket is the sole factual source. Category labels and identified issues are supplied only as auxiliary context and must not introduce facts absent from the original ticket.
+
+The prompt explicitly prohibits inventing root causes, severity, urgency, business impact, affected users, attempted fixes, or recommendations. It requires uncertainty to be preserved and unsupported aspects to be omitted. Empty model output is treated as an error.
+
+**Relevant implementation:** ai_engine/summarization/ticket_summarizer.py.
+
+### 3.2 BART — facebook/bart-large-mnli
+
+| Item | Implementation |
 |---|---|
-| Tool/model | Hugging Face Transformers model `facebook/bart-large-mnli`. |
-| Purpose in SupportIQ | Zero-shot ticket-category prediction and comparison with Gemini category analysis. |
-| Specific development activity | Integrated into the classification pipeline and evaluated against expected category labels. |
-| Why it was needed | It provides an independent pretrained classification approach for category prediction and model comparison. |
-| Was output used directly or modified? | The predicted category and score are inference outputs. They are retained as model results and used according to the application's category-processing logic; human confirmation remains available. |
-| How was it validated? | Evaluated on 120 synthetic tickets across eight categories; results are documented in the Testing and Evaluation Report. |
-| Could the task have been done without the tool? | Yes, with another classifier, a fine-tuned model, or a rule-based baseline, but the project would lose this independent pretrained-model comparison. |
-| What was learned? | Zero-shot classification performance depends on label definitions and input wording. A model prediction should be evaluated per category and compared with labelled examples rather than assumed correct. |
+| Model | facebook/bart-large-mnli, loaded through the Hugging Face Transformers zero-shot-classification pipeline. |
+| Runtime task | Independent ticket-scope assessment and zero-shot category prediction. |
+| Category source | Candidate category descriptions are loaded from the current PostgreSQL classification_categories configuration. |
+| Output | In-scope/out-of-scope result, predicted category, category score, and score details. |
+| Why it was selected | It provides an independent pretrained natural-language classification approach that can be compared with Gemini rather than relying on one model alone. |
+| Controls | The model first assesses whether a request is within the organisational support scope. Out-of-scope requests do not proceed to category prediction. Its result is compared with Gemini and can be sent for human review when the models disagree. |
+| Limitations | Zero-shot results depend on label descriptions and ticket wording. A score is a model confidence-like output, not proof that a category is correct. |
 
-### 3.3 Sentiment model — `Horizon-Labs/multilingual-sentiment-small`
+BART and Gemini serve different but complementary roles: BART supplies an independent zero-shot prediction, while Gemini identifies primary and secondary categories and distinct issues. The comparison layer records match, disagreement, review, out-of-scope, and validation-unavailable states.
 
-| Required item | Recorded usage |
+**Relevant implementation:** ai_engine/classification/category_classifier.py and ai_engine/knowledge_base/pipeline.py.
+
+### 3.3 Horizon multilingual sentiment model — Horizon-Labs/multilingual-sentiment-small
+
+| Item | Implementation |
 |---|---|
-| Tool/model | Pretrained sentiment model `Horizon-Labs/multilingual-sentiment-small`. |
-| Purpose in SupportIQ | Predict positive, neutral, or negative sentiment from ticket text. |
-| Specific development activity | Integrated into the sentiment inference module and compared with a CardiffNLP baseline during evaluation. |
-| Why it was needed | Sentiment provides an additional signal about the tone of a customer message. |
-| Was output used directly or modified? | The model label and score are returned as sentiment-analysis output. Sentiment is intentionally not used by the deterministic priority engine. |
-| How was it validated? | Evaluated on 30 labelled synthetic examples and compared on a set of 507 real tickets without human labels; a six-ticket manual spot check was also recorded. The report distinguishes accuracy on labelled examples from agreement on unlabelled real tickets. |
-| Could the task have been done without the tool? | Yes, using another pretrained model or a rule-based sentiment approach, but model-based multilingual inference would need an alternative implementation. |
-| What was learned? | Agreement between models on unlabelled data is not the same as accuracy. Reliable quality claims require human-labelled ground truth, and sentiment should not be treated as a proxy for operational urgency. |
+| Model | Horizon-Labs/multilingual-sentiment-small, loaded through Transformers text-classification pipeline. |
+| Runtime task | Predict positive, neutral, or negative sentiment from ticket text and extracted clauses. |
+| Why it was selected | It provides pretrained multilingual sentiment inference without training a new sentiment model for the project. |
+| Controls | The text is validated and truncated to the model's configured maximum input length. The overall ticket prediction is retained, and clause-level predictions are used to identify mixed sentiment. |
+| Limitations | Sentiment is an estimate of language tone, not a measurement of operational urgency, customer impact, or priority. Model scores are not a substitute for labelled evaluation data. |
 
-### 3.4 Sentence Transformers — `sentence-transformers/all-MiniLM-L6-v2`
+#### Clause-level sentiment handling
 
-| Required item | Recorded usage |
+SupportIQ uses spaCy with the en_core_web_sm dependency parser to identify independent clauses. The Horizon sentiment model analyses the complete ticket and each extracted clause. If clause predictions contain more than one distinct sentiment label, the aggregated result is Mixed; if they agree, the shared label is used. The whole-ticket prediction is the fallback when no clauses are extracted.
+
+This design helps avoid hiding contrasting statements in a single ticket—for example, a positive statement followed by a negative issue report. The overall model score is retained as the ticket-level score; it should not be interpreted as a calibrated confidence score for the Mixed aggregation label.
+
+Sentiment is displayed as a separate analysis signal and is intentionally not used by the deterministic priority engine.
+
+**Relevant implementation:** ai_engine/sentiment/models/horizon_sentiment.py, ai_engine/sentiment/clause_sentiment.py, and ai_engine/sentiment/sentiment_analyzer.py.
+
+### 3.4 Sentence Transformers — sentence-transformers/all-MiniLM-L6-v2
+
+| Item | Implementation |
 |---|---|
-| Tool/model | Sentence Transformers pretrained embedding model `sentence-transformers/all-MiniLM-L6-v2`. |
-| Purpose in SupportIQ | Generate normalized 384-dimensional embeddings for semantic knowledge-base retrieval. |
-| Specific development activity | Integrated into embedding generation and retrieval, with vectors stored and queried through PostgreSQL/pgvector. |
-| Why it was needed | Keyword matching alone can miss semantically related tickets expressed with different wording. |
-| Was output used directly or modified? | The embedding vectors are used as retrieval representations. Similarity scores are ranked and passed through the application's threshold and manual-review logic; a high score is not treated as proof of relevance. |
-| How was it validated? | Tested using six synthetic knowledge-base queries and a separate historical retrieval experiment. Retrieval ranking and threshold behaviour are described in the Testing and Evaluation Report. |
-| Could the task have been done without the tool? | Yes, using keyword/full-text search or another embedding model, but semantic vector retrieval would require an alternative representation and index. |
-| What was learned? | Embedding similarity is useful for ranking but does not guarantee that the top result is the exact answer. Thresholds and ranking need evaluation against human relevance judgements. |
+| Model | sentence-transformers/all-MiniLM-L6-v2. |
+| Runtime task | Convert knowledge-base query text and incoming ticket descriptions into semantic embedding vectors. |
+| Vector size | 384 dimensions; embeddings are normalized before storage or similarity comparison. |
+| Storage/search | PostgreSQL with pgvector; dense retrieval ranks records by vector similarity. |
+| Why it was selected | Semantic embeddings can retrieve related support issues even when the wording differs from the incoming ticket. |
+| Controls | Similarity is used for ranking, not as proof that a result is correct. The pipeline applies a Dense similarity threshold of 0.70 before displaying resolution guidance from eligible knowledge records. |
+| Limitations | Semantically similar text may still refer to a different cause or context. Relevance depends on the knowledge-base content, embedding model, threshold, and evaluation examples. |
 
-## 4. Validation practices used in the project
+The model powers the dense component of the production hybrid retrieval pipeline. It is not itself a generative answer model and does not create a resolution.
 
-Generated code, model outputs, and documentation were reviewed using multiple forms of validation:
+**Relevant implementation:** ai_engine/knowledge_base/embedding_generator.py and ai_engine/knowledge_base/retriever.py.
 
-1. **Source inspection:** Check that a proposed change fits the existing module boundaries, schemas, database fields, and API contracts.
-2. **Automated tests:** Run backend and API test suites. The recorded project test status is 70 backend tests and 74 API tests passing (144 total) at the documented checkpoint.
-3. **Component evaluation:** Compare model predictions with prepared expected labels and calculate relevant metrics rather than relying on a few successful examples.
-4. **Manual review:** Inspect summaries, team recommendations, retrieval results, UI rendering, and human-confirmation workflows for unsupported or confusing outputs.
-5. **Failure testing:** Check invalid requests, missing/ambiguous inputs, and transient external model errors.
-6. **Evidence-based reporting:** Keep synthetic accuracy, real unlabelled model agreement, API test results, and manual observations distinct.
+### 3.5 BM25 lexical retrieval — rank-bm25
 
-Passing software tests demonstrates that the tested software behaviour worked for those test cases. It does not prove that every AI prediction is correct or that the application is production-ready.
+BM25 is a lexical information-retrieval algorithm, not a generative AI model. SupportIQ uses the rank-bm25 package to rank knowledge records based on overlapping terms after lowercase alphanumeric tokenization.
 
-## 5. What the developer learned
+The BM25 retriever searches curated knowledge-base records and Supervisor-approved historical resolutions. It complements dense retrieval: lexical matching can preserve important product names, error terms, and technical phrases that may be diluted by semantic similarity.
 
-The use of AI tools and AI/ML services reinforced the following engineering practices:
+The index is built from the current database records for a retrieval call. It does not modify source records or embeddings.
 
-- Treat generated code as a proposal that must be understood, reviewed, and tested.
-- Do not paste code into a project without understanding its inputs, outputs, side effects, and dependencies.
-- Validate UI changes in the browser using realistic data; unit tests alone may not reveal display defects.
-- Validate LLM output formats and allowed values before using the results in business logic.
-- Keep deterministic business decisions separate from generative model output when auditability is important.
-- Preserve human review for uncertain categories, priorities, and recommendations.
-- Distinguish model accuracy from model agreement and distinguish both from API/software test pass rates.
-- Record model limitations and failed cases rather than reporting only successful examples.
-- Keep API credentials and customer data out of prompts, source control, and public documentation unless their use is explicitly approved and protected.
+**Relevant implementation:** ai_engine/knowledge_base/bm25_retriever.py.
 
-## 6. Developer understanding and accountability
+### 3.6 Reciprocal Rank Fusion (RRF)
 
-The developer is responsible for explaining the significant implementation decisions in SupportIQ, including:
-- why the frontend communicates with FastAPI rather than directly with the database;
-- how the ticket service coordinates the analysis pipeline;
-- what each model contributes and what it does not decide;
-- how Gemini priority signals are validated and passed to the deterministic priority engine;
-- how embeddings and pgvector retrieve similar knowledge-base issues;
-- how partial AI failures differ from database persistence failures;
-- how human confirmation is stored; and
-- how the evaluation evidence supports, or limits, each quality claim.
+RRF is a ranking-fusion algorithm, not a machine-learning model. SupportIQ combines the ranked outputs from dense MiniLM retrieval and BM25 retrieval. The default fusion constant is 60. Each source contributes a reciprocal-rank score, and the fused score determines the final hybrid ordering. Source ranks and retrieval-source metadata are retained for inspection.
 
-AI assistance does not replace the need to understand these components. Before submitting or presenting this report, the developer should be able to explain each listed workflow, identify the corresponding source modules, and demonstrate the relevant test or UI behaviour.
+The production hybrid retriever requests candidate pools from both retrieval methods and fuses them. This reduces dependence on either semantic similarity or exact lexical overlap alone.
 
-## 7. Scope and accuracy note
+**Relevant implementation:** ai_engine/knowledge_base/hybrid_retriever.py and ai_engine/knowledge_base/rrf_fusion.py.
 
-This report records developer-facing ChatGPT assistance and the AI/ML models known to be integrated into SupportIQ based on available project evidence. It does not assert use of Claude, GitHub Copilot, Cursor, or the Gemini consumer chat interface as coding assistants. If additional tools were used outside the recorded project sessions, their actual use should be added by the developer before final submission.
+### 3.7 Resolution recommendation: retrieval and human approval, not autonomous generation
 
-The companion [Solution Architecture and Technical Design Document](SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md) describes the system design. The [Testing and Evaluation Report](TESTING_AND_EVALUATION_REPORT.md) contains the detailed model metrics and test evidence.
+SupportIQ's resolution guidance is retrieval-based. It does not use a separate generative model to invent a fix. The application retrieves candidate knowledge from:
+- the curated knowledge_base corpus; and
+- a separate corpus of Supervisor-approved historical ticket resolutions.
+
+The hybrid retrieval pipeline combines dense and BM25 rankings using RRF. A Dense similarity score of at least 0.70 is required before an eligible candidate can expose resolution guidance. Verified historical resolutions must have verified status and valid source-ticket/resolution references. Curated Draft entries remain explicitly unverified even when they meet the threshold. Candidates that do not qualify for guidance can still be shown for discovery/manual review, without exposing their resolution steps.
+
+The resolution workflow also records a Support Team member's attempted resolution and verification notes. A Supervisor separately approves or rejects the resulting knowledge candidate. Only approved, verified current resolutions enter the separate approved historical-resolution corpus. Client feedback can indicate whether a resolution worked, but this feedback is not itself Supervisor approval.
+
+This is an important boundary: retrieval surfaces existing knowledge; SupportIQ does not claim that a generative model independently diagnosed the root cause or authored a verified solution.
+
+**Relevant implementation:** ai_engine/knowledge_base/pipeline.py, ai_engine/knowledge_base/retriever.py, ai_engine/knowledge_base/bm25_retriever.py, backend/app/api/routes/resolutions.py, and the resolution-workflow database migrations.
+
+## 4. Application workflow and separation of responsibilities
+
+The main ticket-processing service coordinates the runtime analysis components. For an analysed ticket, the service attempts the following operations:
+
+1. BART and Gemini classification comparison, plus hybrid knowledge retrieval and provisional team recommendation.
+2. Gemini extraction of the five priority evidence signals, followed by deterministic priority assignment.
+3. Horizon sentiment analysis with spaCy clause extraction and aggregation.
+4. Gemini summary generation grounded in the original ticket.
+5. Persistence of the ticket, model outputs, statuses, warnings, and recommendation data.
+
+The analysis steps are isolated so that an unavailable AI component can produce a warning and a partial analysis state instead of automatically preventing every other analysis step from running. Ticket persistence is handled separately; a database insertion failure is reported as a ticket-save failure.
+
+### Responsibility boundaries
+
+| Component | What it does | What it does not do |
+|---|---|---|
+| Gemini classification | Identifies primary/secondary categories and issues from ticket context. | Does not make an unreviewable final classification decision when review is required. |
+| BART | Supplies independent zero-shot scope/category predictions. | Does not establish ground truth. |
+| Gemini priority extractor | Extracts five bounded impact signals. | Does not assign final priority. |
+| Deterministic priority engine | Applies explicit rules to validated signals and category context. | Does not use sentiment as a priority input. |
+| Horizon + spaCy | Analyses overall and clause-level sentiment. | Does not decide urgency or priority. |
+| Gemini summarizer | Produces a concise summary of stated ticket facts. | Must not invent causes, impact, or fixes. |
+| Gemini team recommender | Suggests teams from a bounded responsibility list. | Does not set priority or override authorisation. |
+| MiniLM + BM25 + RRF | Retrieves and ranks similar knowledge records. | Does not generate or verify a resolution. |
+| Support Team and Supervisor workflow | Records attempts, verification, approval/rejection, and knowledge promotion. | Does not treat an unapproved candidate as verified knowledge. |
+
+## 5. Human oversight, security, and responsible operation
+
+AI output and user authorisation are separate concerns. SupportIQ implements role-based access using backend authentication and authorisation checks. The application defines Client, Support Team, and Supervisor roles; backend route dependencies enforce permitted actions. Passwords are hashed, and authenticated sessions use signed bearer tokens with expiry. These security controls are conventional application logic, not AI features.
+
+Human decision points include:
+- confirming or correcting ticket classification when required;
+- reviewing a priority result whose evidence is insufficient or conflicting;
+- inspecting similar-ticket and resolution candidates before relying on them;
+- recording resolution attempts and verification evidence; and
+- Supervisor approval or rejection before a verified resolution is promoted into approved historical knowledge.
+
+Model output must not bypass these controls. Team recommendations do not grant access or assign permissions. A model response cannot authorise a user, approve a resolution, or change a role.
+
+Operational safeguards include environment-based API credentials, structured-output validation, bounded labels and values, error handling, retry handling for selected transient Gemini team-recommendation errors, and partial-analysis warnings. Secrets must not be committed to source control. Real customer information should not be sent to external AI services unless the applicable privacy, consent, and organisational requirements permit it.
+
+## 6. Validation and evidence
+
+The project uses different forms of evidence because software correctness, model quality, and human workflow correctness are different questions.
+
+### 6.1 Source and contract validation
+
+- Inspect model wrappers, prompts, allowed values, API schemas, and database persistence paths.
+- Check that dynamic category and team values are validated against the authoritative configured lists.
+- Check that retrieval metadata and verification status are retained when candidates are fused.
+- Check that resolution guidance is withheld when the Dense relevance threshold or verification conditions are not satisfied.
+
+### 6.2 Automated software testing
+
+After the feature-branch integration was merged into main, the full backend automated test suite was run from the updated main branch:
+
+| Evidence | Result |
+|---|---:|
+| Command | pytest tests -v |
+| Passed | 289 |
+| Failed | 0 |
+| Skipped | 0 reported |
+| Recorded execution time | 3.36 seconds |
+| Result | PASS |
+
+This is the recorded post-merge regression run. It verifies the automated test cases included in the repository at that checkpoint. It does not prove that every possible production scenario works, that every AI prediction is correct, or that every browser-based end-to-end workflow has been exercised.
+
+### 6.3 Model and retrieval evaluation
+
+Model-quality evidence is maintained separately in the Testing and Evaluation Report and evaluation artefacts. The project uses labelled synthetic examples for controlled checks, model comparisons, retrieval baselines, confusion matrices, and manual inspection where applicable.
+
+The following distinctions must be preserved when reporting results:
+
+- Accuracy on labelled examples is not the same as agreement between two models.
+- Agreement on unlabelled real tickets is not proof of correctness.
+- Retrieval rank or similarity is not the same as human-confirmed relevance.
+- A valid JSON response is not proof that its contents are factually correct.
+- Passing API or unit tests is not proof of model accuracy.
+- A passing automated regression suite does not replace browser-based workflow validation.
+
+### 6.4 Manual and failure-path review
+
+Manual checks are used to inspect generated summaries, category disagreements, priority Review outcomes, sentiment clauses, team recommendations, retrieved candidates, and rendered UI output. Failure-path tests examine invalid inputs, missing configuration, unavailable model responses, malformed structured output, and database or retrieval errors where covered by the test suite.
+
+The similar-ticket formatting example in Section 2.1 is retained as a practical reminder that UI output must be inspected with realistic data.
+
+## 7. Why the selected tools are appropriate
+
+| Need | Selected approach | Justification |
+|---|---|---|
+| Contextual, multi-issue category analysis | Gemini + dynamic database-backed category prompt | Handles natural-language context and secondary issues while respecting the configured category vocabulary. |
+| Independent category comparison | BART zero-shot classification | Provides a second pretrained prediction path and exposes disagreement for review. |
+| Evidence extraction for priority | Gemini structured extraction + deterministic Python rules | Uses contextual extraction while keeping the final operational decision explicit, bounded, and testable. |
+| Customer tone analysis | Horizon multilingual sentiment model + spaCy clause parsing | Supports multilingual sentiment inference and preserves mixed sentiment across independent clauses. |
+| Concise ticket summaries | Gemini with original-ticket-only grounding instructions | Produces readable summaries while explicitly limiting unsupported inference. |
+| Support-team routing suggestions | Gemini with a fixed team/responsibility catalogue | Allows context-aware recommendations while constraining output to known teams and requiring evidence. |
+| Similar knowledge discovery | MiniLM dense retrieval + BM25 + RRF | Combines semantic similarity with exact lexical relevance and a transparent rank-fusion method. |
+| Reusable resolution guidance | Curated and Supervisor-approved knowledge retrieval | Uses reviewed existing knowledge instead of presenting unverified generative output as a confirmed fix. |
+
+## 8. Limitations and lessons learned
+
+- Generative models can hallucinate, omit details, return malformed output, or become temporarily unavailable.
+- Model predictions depend on the wording and coverage of evaluation examples. Synthetic datasets do not fully represent production traffic.
+- BART zero-shot performance depends on the category descriptions and the way a ticket is written.
+- Dynamic categories require meaningful names and descriptions; database configurability does not guarantee good category design.
+- Gemini priority signals can be wrong or incomplete. The deterministic rules engine can only make a sound decision when the extracted evidence is sound; otherwise it should return Review.
+- Sentiment can be mixed or context-dependent. It must not be interpreted as urgency or business impact.
+- Embedding similarity and BM25 scores have different meanings and scales. RRF combines ranks rather than pretending those raw scores are directly comparable.
+- The 0.70 Dense threshold is an application relevance gate, not a universal guarantee of correctness.
+- Draft curated knowledge is not verified knowledge. Supervisor approval is required before historical resolutions are promoted to the approved corpus.
+- External model services introduce network, quota, credential, latency, and availability dependencies.
+- Automated tests verify defined behaviours, not all possible inputs or all model outputs.
+
+The main engineering lessons are to validate model output at system boundaries, separate extraction from deterministic decisions, retain uncertainty, preserve human approval for knowledge promotion, and report evaluation evidence without overstating what it proves.
+
+## 9. Developer understanding and accountability
+
+The developer should be able to explain and demonstrate:
+- how FastAPI routes call the ticket-processing service;
+- how BART and Gemini predictions are combined and how dynamic category definitions are loaded;
+- how Gemini's five priority signals are validated and passed to deterministic priority rules;
+- why sentiment is independent of priority;
+- how spaCy extracts clauses and how mixed sentiment is aggregated;
+- how Gemini summaries are constrained to facts in the original ticket;
+- how team recommendations are restricted to the configured team catalogue;
+- how MiniLM dense retrieval, BM25, and RRF work together;
+- why a retrieval candidate is not automatically a verified resolution;
+- how Support Team verification and Supervisor approval control knowledge promotion;
+- how role checks protect API operations; and
+- what the 289-test post-merge result does and does not demonstrate.
+
+AI assistance does not replace the developer's responsibility to understand, explain, test, and maintain these components.
+
+## 10. Scope and companion documentation
+
+This report records the developer-facing ChatGPT assistance evidenced in the project history and the AI/ML and retrieval technologies present in the repository. It does not claim unverified use of other developer assistants.
+
+For detailed system architecture, see the [Solution Architecture and Technical Design Document](SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md). For model metrics, datasets, retrieval comparisons, limitations, and broader test evidence, see the [Testing and Evaluation Report](TESTING_AND_EVALUATION_REPORT.md). For feature-level execution evidence, see the [End-to-End Testing Plan and Execution Checklist](END_TO_END_TESTING_PLAN_AND_EXECUTION_CHECKLIST.md).
+
+---
+
+**Accuracy note:** Model names, code defaults, validation behaviour, retrieval thresholds, and the post-merge automated test result in this report are based on the repository implementation and recorded test output at the documented main-branch checkpoint. Environment-specific values and future code changes must be rechecked before later submissions.
