@@ -105,8 +105,12 @@ flowchart LR
 ## Documentation
 
 - [Solution Architecture and Technical Design](docs/SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md)
+- [Authentication, RBAC, and Resolution Workflow](docs/AUTHENTICATION_RBAC_RESOLUTION_WORKFLOW.md)
+- [Database Entity-Relationship Diagram](docs/DATABASE_ERD.md)
 - [AI Tools Utilization and Justification Report](docs/AI_TOOLS_UTILIZATION_AND_JUSTIFICATION_REPORT.md)
 - [Testing and Evaluation Report](docs/TESTING_AND_EVALUATION_REPORT.md)
+- [End-to-End Testing Plan and Execution Checklist](docs/END_TO_END_TESTING_PLAN_AND_EXECUTION_CHECKLIST.md)
+- [Implementation History and Verification Record](docs/IMPLEMENTATION_HISTORY_AND_VERIFICATION_RECORD.md)
 - [API Documentation](docs/api_documentation.md)
 - [Dataset preprocessing report](docs/dataset_analysis/preprocessing_report.md)
 - [Retrieval model evaluation](docs/dataset_analysis/retrieval_model_evaluation.md)
@@ -140,7 +144,7 @@ python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-**Dependency verification:** the Python dependency list has been reconciled with the active application modules. In the development environment, all 15 listed packages were present, `python -m pip check` reported no broken requirements, and the automated test suite completed with 144 passing tests on 19 December 2026. This verifies the current environment; a fresh installation in a clean environment has not been independently validated.
+**Dependency verification:** the Python dependency list has been reconciled with the active application modules. In the development environment, all 15 listed packages were present and `python -m pip check` reported no broken requirements. The full backend regression suite most recently completed with 289 passing tests in 4.66 seconds on 25 December 2026; an earlier run recorded 144 passing tests on 19 December 2026. These results verify the development environment; a fresh installation in a clean environment has not been independently validated.
 
 ### 3. Configure environment variables
 
@@ -199,12 +203,12 @@ The Vite development server runs at http://localhost:5173. The current FastAPI C
 
 The API router groups endpoints for:
 
-- Ticket classification and sentiment analysis
-- Priority analysis and priority confirmation
-- Knowledge-base recommendations and feedback
-- Ticket summarisation
-- Ticket submission, listing, detail retrieval, status updates, and accepted resolutions
-- Classification confirmation
+- Authentication, Support Team account management, and role-based access
+- Ticket submission, listing, detail retrieval, status updates, assignment, and accepted resolutions
+- Category classification, dynamic classification category management, and human category confirmation
+- Sentiment analysis, priority analysis, and priority confirmation
+- Knowledge-base recommendations, similar-ticket feedback, and resolution lifecycle operations
+- Ticket summarisation and re-running analysis on existing tickets
 - CSV bulk upload, batch history, batch details, and export
 
 For exact methods, paths, request schemas, and response fields, see the [API documentation](docs/api_documentation.md) and the running Swagger UI.
@@ -233,4 +237,4 @@ Software tests verify implemented code paths and API behaviour. They do not esta
 
 ## Project status
 
-SupportIQ contains implemented ticket-management, AI-assisted analysis, knowledge-base retrieval, human-confirmation, and CSV batch workflows. Its architecture and measured model results are documented in the linked technical reports. Known setup-manifest and documentation inconsistencies are identified above and remain separate follow-up tasks.
+SupportIQ contains implemented ticket-management, authentication and role-based access, AI-assisted analysis, knowledge-base retrieval, human-confirmation, resolution-feedback, and CSV batch workflows. Its architecture, API behaviour, testing evidence, and measured model results are documented in the linked project reports.
