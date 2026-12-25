@@ -141,34 +141,42 @@ The pipeline isolates failures for several analysis stages: if an AI analysis st
 
 ## 3. Technology stack
 
-| Layer | Technology | Purpose and justification |
-|---|---|---|
-| Programming language | Python 3.12.3 | Backend APIs, AI/ML orchestration, data processing, and evaluation scripts. |
-| Frontend | React 19 | Component-based user interface for ticket operations and analysis views. |
-| Frontend tooling | Vite 7 | Local development server and frontend build tooling. |
-| Backend framework | FastAPI 0.166.0 | Typed HTTP API, request validation integration, route modularity, and API documentation support. |
-| API/schema validation | Pydantic | Validates ticket submissions and other request payloads. |
-| Database | PostgreSQL 19 | Persistent relational storage for tickets, batches, confirmations, feedback, and knowledge-base records. |
-| Vector search and hybrid retrieval | pgvector 1.0.0 + BM25 lexical retrieval + Reciprocal Rank Fusion | Combines dense semantic and lexical candidate rankings; Dense similarity remains a separate evidence threshold for resolution guidance. |
-| Python database driver | psycopg | PostgreSQL connections, parameterized queries, row mapping, and JSONB handling. |
-| LLM service | Google Gemini via `google-genai` | Category analysis, priority-signal extraction, summarization, and team recommendation. The configured default model is `gemini-3.5-flash-lite`. |
-| Zero-shot classification | Hugging Face Transformers; `facebook/bart-large-mnli` | BART-based ticket category prediction and model comparison. |
-| Sentiment analysis | `Horizon-Labs/multilingual-sentiment-small` | Configured production sentiment model for positive, neutral, and negative sentiment analysis. |
-| Embeddings | Sentence Transformers; `sentence-transformers/all-MiniLM-L6-v2` | Converts ticket and knowledge-base text into normalized 384-dimensional vectors for similarity retrieval. |
-| Frontend charting | Recharts | Dashboard data visualisation. |
-| Testing | pytest and API test clients | Unit/integration/API verification and AI/ML evaluation support. |
-| Version control | Git and GitHub | Source control and technical documentation storage. |
+The table distinguishes the versions recorded for the development environment from the versions declared or locked by the project manifests. Backend `requirements.txt` uses minimum-version constraints for most packages; the frontend lockfile records the resolved package versions.
+
+| Layer | Technology | Version / configuration | Purpose |
+|---|---|---|---|
+| Programming language | Python | 3.12.3 (development environment) | Backend APIs, AI/ML orchestration, data processing and evaluation scripts. |
+| Frontend framework | React | 19.3.1 (lockfile) | Component-based user interface for ticket operations and analysis views. |
+| Frontend rendering | React DOM | 19.3.1 (lockfile) | Renders the React application in the browser. |
+| Frontend tooling | Vite | 7.3.8 (lockfile) | Frontend development server and production build tooling. |
+| Frontend charting | Recharts | 3.11.3 (lockfile) | Dashboard charts and data visualisation. |
+| Backend framework | FastAPI | 0.166.0 (recorded environment) | Typed HTTP API, route modularity and API documentation support. |
+| ASGI server | Uvicorn | `uvicorn[standard]` declared in requirements | Runs the FastAPI application as an ASGI service. |
+| API/schema validation | Pydantic | Used through FastAPI and application schemas | Validates ticket submissions and other request payloads. |
+| Database | PostgreSQL | 19 (recorded development environment) | Persistent relational storage for tickets, batches, confirmations, feedback and knowledge-base records. |
+| Vector extension | pgvector | 1.0.0 (recorded environment); requirements declare `pgvector>=0.3` | Stores and queries embedding vectors within PostgreSQL. |
+| Python database driver | Psycopg | `psycopg[binary]>=3.2` declared in requirements | PostgreSQL connectivity, parameterized queries, row mapping and JSONB handling. |
+| Hybrid retrieval | Dense retrieval, BM25 and Reciprocal Rank Fusion | `rank-bm25==0.2.2`; pgvector for dense similarity | Combines semantic and lexical candidate rankings; Dense similarity remains a separate evidence threshold for resolution guidance. |
+| LLM service | Google Gemini via `google-genai` | Default configured model: `gemini-3.5-flash-lite` | Contextual category analysis, priority-signal extraction, summarization and team recommendation. |
+| Zero-shot classification | Hugging Face Transformers; `facebook/bart-large-mnli` | Model identifier configured in the application | BART-based ticket category prediction and comparison with Gemini classification. |
+| Sentiment analysis | `Horizon-Labs/multilingual-sentiment-small` | Configured production model | Positive, neutral and negative sentiment analysis. |
+| Embeddings | Sentence Transformers; `sentence-transformers/all-MiniLM-L6-v2` | Configured embedding model | Converts ticket and knowledge-base text into normalized 384-dimensional vectors for similarity retrieval. |
+| NLP preprocessing | spaCy | `spacy>=3.7,<4.0`; `en_core_web_sm` model | Sentence/clause segmentation used by the sentiment-analysis workflow. |
+| ML runtime | PyTorch | `torch>=2.2` declared in requirements | Runtime dependency for transformer-based machine-learning models. |
+| Testing | pytest and HTTPX | `pytest>=7.4`; `httpx>=0.27` | Unit, integration and API testing. |
+| Version control | Git and GitHub | — | Source control, collaboration and technical documentation storage. |
+
+**Version note:** Exact frontend versions above are taken from `frontend/package-lock.json`. Backend package constraints are taken from the root `requirements.txt`; the recorded Python, FastAPI, PostgreSQL and pgvector versions describe the development environment and are not all pinned by that manifest. SQLAlchemy appears in the dependency manifest, but it is not listed as an application technology here because its active use in the current application code has not been established.
 
 ### 3.1 Stack selection rationale
 
-- **FastAPI + Pydantic** provide a clear boundary between HTTP input validation and business logic.
-- **React + Vite** support a responsive, modular single-page frontend and a straightforward local development workflow.
-- **PostgreSQL** provides durable structured records, while **pgvector** enables semantic retrieval without requiring a separate vector database.
-- **Gemini** is used for language tasks requiring contextual interpretation and structured generation.
-- **BART** provides a separate classification model for comparison rather than making the category pipeline dependent on one model alone.
-- **Sentence Transformers** provide local embedding generation for knowledge-base retrieval.
+- **FastAPI + Pydantic** provide a clear boundary between HTTP input validation and application logic.
+- **React + Vite** support a modular single-page frontend and a straightforward development/build workflow.
+- **PostgreSQL + pgvector** provide persistent relational storage and vector similarity retrieval without a separate vector database.
+- **Gemini** handles language tasks requiring contextual interpretation and structured generation.
+- **BART** provides an independent classification model for comparison rather than making category analysis dependent on a single model.
+- **Sentence Transformers + BM25 + Reciprocal Rank Fusion** combine semantic and lexical retrieval signals for knowledge-base discovery.
 - **A deterministic priority engine** keeps final priority assignment rule-based and auditable after Gemini extracts the input signals. Sentiment is intentionally excluded from priority assignment.
-
 ---
 
 ## 4. System architecture
