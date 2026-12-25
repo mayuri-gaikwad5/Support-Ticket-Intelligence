@@ -219,7 +219,7 @@ It will be used to:
 - Retrieve the most similar historical tickets for a newly submitted ticket.
 - Evaluate retrieval relevance using representative test queries.
 
-The corpus has been prepared, but retrieval quality has not yet been evaluated. Its usefulness will be assessed during the embedding and retrieval evaluation stages.
+Initial retrieval evaluations have been conducted. A historical experiment compared Sentence Transformer retrieval with experimental Cross-Encoder reranking using seven queries. A separate six-query manual evaluation examined the knowledge-base retrieval feature. Both evaluations provide preliminary evidence, but their small query sets do not establish performance across representative real-world support tickets. Further evaluation using a larger, representative, and consistently labelled query set is required.
 
 ## 7. Preprocessing Status
 
