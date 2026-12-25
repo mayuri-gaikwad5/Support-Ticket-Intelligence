@@ -821,66 +821,13 @@ flowchart TB
 
 #### 4.6.4 Data model / entity relationship view
 
-```mermaid
-erDiagram
-    UPLOAD_BATCHES ||--o{ SUBMITTED_TICKETS : contains
-    SUBMITTED_TICKETS ||--o{ CLASSIFICATION_CONFIRMATIONS : has_review_history
-    SUBMITTED_TICKETS ||--o{ RECOMMENDATION_FEEDBACK : receives
-    KNOWLEDGE_BASE {
-        int id
-        string issue_code
-        string canonical_issue
-        string query_variation
-        vector embedding
-    }
-    UPLOAD_BATCHES {
-        uuid batch_id
-        string filename
-        int total_rows
-        int successful_rows
-        int failed_rows
-        int skipped_rows
-        string status
-        datetime created_at
-    }
-    SUBMITTED_TICKETS {
-        int id
-        string ticket_id
-        string title
-        text description
-        string customer_name
-        string customer_email
-        string status
-        jsonb bart_category
-        jsonb gemini_category
-        jsonb confirmed_category
-        jsonb priority_signals
-        jsonb confirmed_priority_signals
-        string priority
-        string sentiment
-        text summary
-        jsonb team_recommendation
-        uuid upload_batch_id
-    }
-    CLASSIFICATION_CONFIRMATIONS {
-        int id
-        string ticket_id
-        jsonb model_categories
-        jsonb confirmed_categories
-        datetime created_at
-    }
-    RECOMMENDATION_FEEDBACK {
-        int id
-        string ticket_id
-        string feedback_type
-        text feedback
-        datetime created_at
-    }
-```
+The SupportIQ PostgreSQL database uses a relational model with `submitted_tickets` as the central operational ticket table. The current schema contains 13 tables. Nine tables participate in declared foreign-key relationships, while four tables remain independent of those relationships.
 
-**How to explain it:** “Submitted tickets are the central operational records. A CSV upload batch can contain many tickets. A ticket can have multiple category-confirmation history records and recommendation feedback records. Knowledge-base rows are a separate retrieval corpus with embeddings; the diagram does not imply that every ticket has a direct foreign-key relationship to every knowledge-base row.”
+The detailed database ERD, including the verified foreign-key mappings and table notes, is maintained separately to keep the full schema readable:
 
-*The diagram is a logical relationship view, not a replacement for the database DDL. Confirm exact foreign-key names and cardinalities against the active schema before using this as a physical database specification.*
+**[SupportIQ Database ERD](DATABASE_ERD.md)**
+
+The ERD documents the 19 foreign-key constraints observed in the active `public` schema. It distinguishes database-enforced relationships from application-level associations and does not infer relationships solely from matching field values.
 
 #### 4.6.5 Category review and human confirmation workflow
 
