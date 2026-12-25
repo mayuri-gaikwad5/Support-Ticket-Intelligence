@@ -1150,7 +1150,7 @@ The service uses parameterized SQL statements. JSON-like fields are stored using
 
 ### 6.4 Database design
 
-The primary persisted entities used by the application include:
+The following table summarizes selected primary operational tables used by SupportIQ. It is not a complete inventory of the database schema.
 
 | Table | Purpose | Main data |
 |---|---|---|
@@ -1159,6 +1159,8 @@ The primary persisted entities used by the application include:
 | `upload_batches` | CSV upload tracking | Batch ID, source filename, total/successful/failed/skipped row counts, batch status, upload/completion timestamps. |
 | `classification_confirmations` | Human category-review history | Original description, model category outputs, confirmed primary/secondary categories, and creation timestamp. |
 | `recommendation_feedback` | Recommendation feedback | Feedback associated with a recommendation/ticket workflow. |
+
+The complete database ERD documents all 13 tables and the 19 foreign-key relationships verified in the active `public` schema. It also distinguishes database-enforced relationships from application-level associations. Refer to the [SupportIQ Database ERD](DATABASE_ERD.md) for the complete documented database structure.
 
 The ticket record also maintains references to its upload batch and classification confirmation where applicable. JSONB is used for nested outputs such as category lists, priority signals, team recommendations, similar-ticket results, and accepted resolutions. The knowledge-base embeddings are queried using pgvector.
 
