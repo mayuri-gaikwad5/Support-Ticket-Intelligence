@@ -742,54 +742,82 @@ flowchart LR
 
 #### 4.6.3 Component view — how is the backend divided?
 
+The backend is organised into API route modules, application coordination, and AI engine modules. These are logical code components within the FastAPI application, not independently deployed services.
+
 ```mermaid
 flowchart TB
-    CLIENT[React client]
-    subgraph API["backend/app/api"]
-        ROUTER["Central API router"]
-        TICKETS["Ticket and confirmation routes"]
-        ANALYSIS["Classification / sentiment / priority routes"]
-        KB["Knowledge-base and feedback routes"]
-        BULK["Bulk-upload and batch routes"]
+    subgraph API["API LAYER — backend/app/api"]
+        ROUTER["Central API Router"]
+        AUTH["Authentication & Access Routes"]
+        TICKETS["Ticket Management Routes"]
+        BULK["Bulk Upload Routes"]
+        ANALYSIS["Analysis & Confirmation Routes"]
+        KB["Knowledge Base & Resolution Routes"]
+
+        ROUTER --> AUTH
+        ROUTER --> TICKETS
+        ROUTER --> BULK
+        ROUTER --> ANALYSIS
+        ROUTER --> KB
     end
-    subgraph APP["Application layer"]
-        SCHEMA["Pydantic schemas"]
-        SERVICE["ticket_service.process_ticket"]
+
+    subgraph APP["APPLICATION COORDINATION"]
+        SECURITY["Security Dependencies<br/>JWT · Role Checks"]
+        SERVICE["Ticket Service<br/>Submission · Analysis · Persistence"]
     end
-    subgraph AI["ai_engine"]
-        CLASS["Classification"]
-        PRIORITY["Priority extraction and rules"]
-        SENTIMENT["Sentiment"]
-        SUMMARY["Summarization"]
-        RETRIEVAL["Hybrid retrieval<br/>Dense + BM25 + RRF"]
-        TEAM["Team recommendation"]
+
+    subgraph AI["AI ENGINE — ai_engine"]
+        PIPELINE["Classification & Knowledge Pipeline"]
+        PRIORITY["Priority Processing<br/>Gemini Signal Extraction + Python Rules"]
+        SENTIMENT["Sentiment Analysis"]
+        SUMMARY["Ticket Summarization"]
+        TEAM["Team Recommendation"]
+        RETRIEVAL["Hybrid Retrieval<br/>Dense Search · BM25 · RRF"]
     end
-    DATABASE[("PostgreSQL + pgvector")]
-    GEMINI["Gemini API"]
-    CLIENT <-->|HTTP| ROUTER
-    ROUTER --> TICKETS
-    ROUTER --> ANALYSIS
-    ROUTER --> KB
-    ROUTER --> BULK
-    TICKETS --> SCHEMA
-    ANALYSIS --> SCHEMA
+
+    subgraph MODELS["MODEL EXECUTION"]
+        BART["BART Classifier"]
+        LOCAL["Sentiment & Embedding Models"]
+    end
+
+    DB[("PostgreSQL<br/>pgvector")]
+    GEMINI["Google Gemini API"]
+
     TICKETS --> SERVICE
-    SERVICE --> CLASS
+    BULK --> SERVICE
+
+    AUTH --> SECURITY
+    TICKETS --> SECURITY
+    BULK --> SECURITY
+    ANALYSIS --> SECURITY
+    KB --> SECURITY
+
+    SERVICE --> PIPELINE
     SERVICE --> PRIORITY
     SERVICE --> SENTIMENT
     SERVICE --> SUMMARY
-    SERVICE --> RETRIEVAL
-    SERVICE --> TEAM
-    KB --> RETRIEVAL
-    CLASS --> GEMINI
+
+    PIPELINE --> BART
+    PIPELINE --> TEAM
+    PIPELINE --> RETRIEVAL
+    SENTIMENT --> LOCAL
+    RETRIEVAL --> LOCAL
+
+    PIPELINE --> GEMINI
     PRIORITY --> GEMINI
     SUMMARY --> GEMINI
     TEAM --> GEMINI
-    SERVICE <-->|SQL / JSONB| DATABASE
-    RETRIEVAL <-->|Vector similarity| DATABASE
+
+    AUTH --> DB
+    TICKETS --> DB
+    ANALYSIS --> DB
+    KB --> DB
+    SERVICE --> DB
+    RETRIEVAL --> DB
 ```
 
-**How to explain it:** “Routes handle HTTP concerns and validate inputs with schemas. The ticket service coordinates the end-to-end submission workflow. Each AI capability is isolated in its own module, which makes it easier to test and replace one capability without putting model logic inside route handlers.”
+**How to explain it:** “The central router registers the backend's API route modules. These routes handle HTTP requests and use security dependencies for authentication and role checks. Ticket submission and analysis are coordinated by the ticket service, while other route modules also perform their own database operations where required. The AI engine separates classification, priority, sentiment, summarization, team recommendation, and hybrid retrieval into focused modules. Local models run within the backend, while Gemini provides external inference. PostgreSQL and pgvector support operational data and semantic retrieval.”
+
 
 #### 4.6.4 Data model / entity relationship view
 
