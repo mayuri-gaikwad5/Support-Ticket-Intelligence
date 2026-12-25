@@ -347,7 +347,7 @@ flowchart TD
 - [Solution Architecture and Technical Design](SOLUTION_ARCHITECTURE_AND_TECHNICAL_DESIGN.md) — system components, architecture, and technical design.
 - [Testing and Evaluation Report](TESTING_AND_EVALUATION_REPORT.md) — model metrics, datasets, retrieval comparisons, and evaluation limitations.
 - [End-to-End Testing Plan and Execution Checklist](END_TO_END_TESTING_PLAN_AND_EXECUTION_CHECKLIST.md) — feature-level test scenarios and execution evidence.
-- [Implementation Progress and Pending Work](IMPLEMENTATION_PROGRESS_AND_PENDING_WORK.md) — implementation status and outstanding work.
+- [Implementation History and Verification Record](IMPLEMENTATION_HISTORY_AND_VERIFICATION_RECORD.md) — historical implementation and verification evidence.
 
 ---
 
