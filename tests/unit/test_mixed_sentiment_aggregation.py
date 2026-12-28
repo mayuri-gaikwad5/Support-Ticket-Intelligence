@@ -1,9 +1,9 @@
 import pytest
 
-from ai_engine.sentiment.evaluation.inspect_spacy_clause_sentiment import (
+from ai_engine.sentiment.clause_sentiment import (
     aggregate_clause_sentiment,
+    get_sentiment_breakdown,
 )
-from ai_engine.sentiment.clause_sentiment import get_sentiment_breakdown
 
 
 
