@@ -1,4 +1,4 @@
-IMPACT_EXTRACTION_PROMPT = """
+IMPACT_EXTRACTION_PROMPT = '''
 You are an information extraction component for an IT support ticket
 management system.
 
@@ -98,10 +98,10 @@ STRICT RULES:
 Return ONLY valid JSON using exactly this structure:
 
 {
-  \"security\": \"Unknown\",
-  \"scope\": \"Unknown\",
-  \"severity\": \"Unknown\",
-  \"business_impact\": \"Unknown\",
-  \"workaround\": \"Unknown\"
+  "security": "Unknown",
+  "scope": "Unknown",
+  "severity": "Unknown",
+  "business_impact": "Unknown",
+  "workaround": "Unknown"
 }
-\"\"\"
+'''
