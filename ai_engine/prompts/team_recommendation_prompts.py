@@ -3,7 +3,7 @@ import json
 
 def build_team_recommendation_prompt(context: dict) -> str:
     """Build the existing team-recommendation prompt without altering it."""
-    return f"""
+    return f'''
 You are an experienced IT support routing assistant.
 
 Your task is to recommend the most appropriate support teams
@@ -48,15 +48,15 @@ INSTRUCTIONS:
 Return valid JSON only, using this structure:
 
 {{
-    \"primary_team\": \"team name or null\",
-    \"recommended_teams\": [
+    "primary_team": "team name or null",
+    "recommended_teams": [
         {{
-            \"team\": \"team name\",
-            \"role\": \"Primary or Additional\",
-            \"related_issue\": \"issue handled by this team\",
-            \"reason\": \"explanation for recommending this team\",
-            \"evidence\": \"supporting information from the ticket\"
+            "team": "team name",
+            "role": "Primary or Additional",
+            "related_issue": "issue handled by this team",
+            "reason": "explanation for recommending this team",
+            "evidence": "supporting information from the ticket"
         }}
     ]
 }}
-\"\"\"
+'''
