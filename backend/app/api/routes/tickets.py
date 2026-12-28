@@ -130,6 +130,7 @@ def list_tickets(
                         priority_status,
                         sentiment,
                         sentiment_score,
+                        sentiment_breakdown,
                         bart_primary_category,
                         gemini_primary_category,
                         gemini_secondary_categories,
