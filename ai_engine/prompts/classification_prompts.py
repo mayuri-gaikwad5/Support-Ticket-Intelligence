@@ -11,7 +11,7 @@ def build_classification_prompt(ticket_text: str) -> str:
 
     category_names = ", ".join(categories)
 
-    return f"""
+    return f'''
 Classify the support ticket into one or more of the currently configured categories below.
 
 CATEGORIES:
@@ -25,8 +25,8 @@ RULES:
 - A failed operation, crash or unexpected error should be assigned to the category whose description best matches the malfunction.
 - Do not infer issues that are not stated.
 - If unrelated to organizational IT or support, mark out_of_scope.
-- If the issue cannot be confidently mapped to a category because essential details are missing, return status \"review\", with all categories null or empty.
-- Do not assume that vague phrases such as \"not working properly\" identify a particular category.
+- If the issue cannot be confidently mapped to a category because essential details are missing, return status "review", with all categories null or empty.
+- Do not assume that vague phrases such as "not working properly" identify a particular category.
 - Every category value must exactly match one of these configured names: {category_names}.
 - Do not invent, rename, or return categories that are not listed above.
 
@@ -35,15 +35,15 @@ TICKET:
 
 Return valid JSON only, using this structure:
 {{
-    \"status\": \"classified | out_of_scope | review\",
-    \"primary_category\": \"one configured category or null\",
-    \"secondary_categories\": [],
-    \"identified_issues\": [
+    "status": "classified | out_of_scope | review",
+    "primary_category": "one configured category or null",
+    "secondary_categories": [],
+    "identified_issues": [
         {{
-            \"issue\": \"brief description\",
-            \"category\": \"one configured category\"
+            "issue": "brief description",
+            "category": "one configured category"
         }}
     ],
-    \"reason\": \"brief explanation\"
+    "reason": "brief explanation"
 }}
-\"\"\".strip()
+'''.strip()
