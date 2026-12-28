@@ -1,9 +1,9 @@
 from ai_engine.classification.category_store import get_categories
 
 
-def build_classification_prompt(ticket_text: str) -> str:
+def build_classification_prompt(ticket_text: str, categories=None) -> str:
     """Build the existing classification prompt with live categories."""
-    categories = get_categories()
+    categories = get_categories() if categories is None else categories
     category_list = "\n".join(
         f"- {name}: {description}"
         for name, description in categories.items()
