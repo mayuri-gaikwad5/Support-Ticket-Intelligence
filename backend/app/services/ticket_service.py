@@ -52,6 +52,10 @@ def process_ticket(
             classification = kb_result.get("classification") or {}
             bart = classification.get("bart") or {}
             gemini = classification.get("gemini") or {}
+            if gemini.get("status") == "unavailable":
+                warnings.append(
+                    "Gemini classification validation unavailable; retry AI analysis when the service is available."
+                )
     
         except Exception:
             logger.exception("Ticket classification failed")
@@ -282,6 +286,10 @@ def analyze_existing_ticket(ticket_id: str, support_user_id: int):
                     classification = kb_result.get("classification") or {}
                     bart = classification.get("bart") or {}
                     gemini = classification.get("gemini") or {}
+                    if gemini.get("status") == "unavailable":
+                        warnings.append(
+                            "Gemini classification validation unavailable; retry AI analysis when the service is available."
+                        )
                 except Exception:
                     logger.exception("Ticket classification failed for %s", ticket_id)
                     warnings.append("Classification and knowledge-base analysis unavailable.")
