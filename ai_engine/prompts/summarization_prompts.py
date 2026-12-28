@@ -5,7 +5,7 @@ def build_ticket_summary_prompt(
     identified_issues=None,
 ) -> str:
     """Build the existing grounded ticket-summary prompt unchanged."""
-    return f"""
+    return f'''
 You are an IT support ticket summarizer. Produce a faithful, concise
 summary of the ORIGINAL TICKET.
 
@@ -16,7 +16,7 @@ summary of the ORIGINAL TICKET.
 The following fields are auxiliary classification context only. They may
 be model-generated, incomplete, or incorrect. They are NOT evidence and
 must never add facts to the summary:
-- Primary category: {primary_category or \"Not confirmed\"}
+- Primary category: {primary_category or "Not confirmed"}
 - Secondary categories: {secondary_categories}
 - Identified issues: {identified_issues}
 
@@ -48,4 +48,4 @@ GROUNDING RULES (MANDATORY):
   resolving it through assumptions.
 
 Return only the summary. Do not add headings, labels, or introductory text.
-\"\"\"
+'''
