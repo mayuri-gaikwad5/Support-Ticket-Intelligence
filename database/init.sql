@@ -302,6 +302,7 @@ CREATE TABLE public.submitted_tickets (
     priority_status character varying(30) DEFAULT 'pending'::character varying NOT NULL,
     sentiment character varying(30),
     sentiment_score double precision,
+    sentiment_breakdown jsonb DEFAULT '[]'::jsonb NOT NULL,
     ticket_summary text,
     team_recommendation jsonb,
     confirmation_id bigint,
