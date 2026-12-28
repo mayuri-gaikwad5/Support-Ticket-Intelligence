@@ -116,6 +116,7 @@ def process_ticket(
 
     sentiment = sentiment_result.get("sentiment")
     sentiment_score = sentiment_result.get("score")
+    sentiment_breakdown = sentiment_result.get("sentiment_breakdown") or []
 
     team_recommendation = kb_result.get("team_recommendation")
     similar_tickets = kb_result.get("results") or []
@@ -144,6 +145,7 @@ def process_ticket(
                         priority_status,
                         sentiment,
                         sentiment_score,
+                        sentiment_breakdown,
                         ticket_summary,
                         team_recommendation,
                         similar_tickets,
@@ -156,7 +158,7 @@ def process_ticket(
                     VALUES (
                         %s, %s, %s, %s, %s, %s, %s, %s, %s,
                         %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s, %s
+                        %s, %s, %s, %s, %s, %s, %s
                     )
                     RETURNING id, ticket_id, ticket_status,
                               created_at, updated_at
@@ -178,6 +180,7 @@ def process_ticket(
                         priority_status,
                         sentiment,
                         sentiment_score,
+                        Jsonb(sentiment_breakdown),
                         ticket_summary,
                         Jsonb(team_recommendation) if team_recommendation else None,
                         Jsonb(similar_tickets),
@@ -323,6 +326,7 @@ def analyze_existing_ticket(ticket_id: str, support_user_id: int):
                 priority_status = priority_result.get("status", "unavailable")
                 sentiment = sentiment_result.get("sentiment")
                 sentiment_score = sentiment_result.get("score")
+                sentiment_breakdown = sentiment_result.get("sentiment_breakdown") or []
                 team_recommendation = kb_result.get("team_recommendation")
                 similar_tickets = kb_result.get("results") or []
                 ticket_summary = summary_result.get("summary")
@@ -342,6 +346,7 @@ def analyze_existing_ticket(ticket_id: str, support_user_id: int):
                         priority_status = %s,
                         sentiment = %s,
                         sentiment_score = %s,
+                        sentiment_breakdown = %s,
                         ticket_summary = %s,
                         team_recommendation = %s,
                         similar_tickets = %s,
@@ -362,6 +367,7 @@ def analyze_existing_ticket(ticket_id: str, support_user_id: int):
                         priority_status,
                         sentiment,
                         sentiment_score,
+                        Jsonb(sentiment_breakdown),
                         ticket_summary,
                         Jsonb(team_recommendation) if team_recommendation else None,
                         Jsonb(similar_tickets),

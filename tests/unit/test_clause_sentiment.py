@@ -25,6 +25,7 @@ def test_analyze_ticket_sentiment_returns_positive_when_all_clauses_agree(monkey
 
     assert result["sentiment"] == "Positive"
     assert result["is_mixed_sentiment"] is False
+    assert result["sentiment_breakdown"] == ["Positive"]
     assert len(result["clause_sentiments"]) == 2
 
 
@@ -52,6 +53,7 @@ def test_analyze_ticket_sentiment_returns_mixed_for_different_clause_labels(monk
     assert result["overall_sentiment"] == "Neutral"
     assert result["sentiment"] == "Mixed"
     assert result["is_mixed_sentiment"] is True
+    assert result["sentiment_breakdown"] == ["Positive", "Negative"]
     assert [item["sentiment"] for item in result["clause_sentiments"]] == [
         "Positive", "Negative"
     ]
@@ -68,6 +70,7 @@ def test_analyze_ticket_sentiment_falls_back_to_whole_ticket_when_no_clauses(mon
 
     assert result["sentiment"] == "Neutral"
     assert result["is_mixed_sentiment"] is False
+    assert result["sentiment_breakdown"] == ["Neutral"]
     assert result["clause_sentiments"] == []
 
 

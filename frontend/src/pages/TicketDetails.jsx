@@ -510,7 +510,11 @@ export default function TicketDetails({ ticket, onBack, onRefreshTicket, role = 
 
           <div className="detail-row">
             <span>Sentiment</span>
-            <strong>{ticket.sentiment || "Pending"}</strong>
+            <strong>
+              {asArray(ticket.sentiment_breakdown).length > 0
+                ? asArray(ticket.sentiment_breakdown).join(" + ")
+                : ticket.sentiment || "Pending"}
+            </strong>
           </div>
 
           <div className="detail-row">

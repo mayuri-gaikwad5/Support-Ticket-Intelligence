@@ -136,12 +136,33 @@ def extract_clauses(doc: Doc) -> list[dict]:
     return extracted
 
 
-def aggregate_clause_sentiment(clause_labels: list[str], fallback_label: str) -> str:
-    labels = {label.strip().capitalize() for label in clause_labels if label.strip()}
+def get_sentiment_breakdown(
+    clause_labels: list[str],
+    fallback_label: str,
+) -> list[str]:
+    """Return distinct sentiment labels in the order they first appear."""
+    labels = []
+    seen = set()
+
+    for raw_label in clause_labels:
+        label = raw_label.strip().capitalize()
+        if label and label not in seen:
+            labels.append(label)
+            seen.add(label)
+
     if not labels:
-        return fallback_label.strip().capitalize()
+        fallback = fallback_label.strip().capitalize()
+        return [fallback] if fallback else []
+
+    return labels
+
+
+def aggregate_clause_sentiment(clause_labels: list[str], fallback_label: str) -> str:
+    labels = get_sentiment_breakdown(clause_labels, fallback_label)
+    if not labels:
+        return ""
     if len(labels) == 1:
-        return next(iter(labels))
+        return labels[0]
     return "Mixed"
 
 
@@ -166,22 +187,29 @@ def analyze_ticket_sentiment(text: str) -> dict:
         })
 
     overall_label = overall["sentiment"].strip().capitalize()
+    clause_labels = [item["sentiment"] for item in clause_results]
+    sentiment_breakdown = get_sentiment_breakdown(
+        clause_labels,
+        overall_label,
+    )
     final_label = aggregate_clause_sentiment(
-        [item["sentiment"] for item in clause_results],
+        clause_labels,
         overall_label,
     )
 
     return {
         "sentiment": final_label,
+        "sentiment_breakdown": sentiment_breakdown,
         "score": overall["score"],
         "overall_sentiment": overall_label,
         "overall_score": overall["score"],
         "is_mixed_sentiment": final_label == "Mixed",
         "clause_sentiments": clause_results,
         "aggregation_method": (
-            "Mixed when clause predictions contain more than one distinct label; "
-            "otherwise the shared clause label. Whole-ticket Horizon prediction "
-            "is used only when no clauses are extracted."
+            "Distinct clause sentiment labels are preserved in sentiment_breakdown; "
+            "the legacy sentiment field remains Mixed when more than one distinct "
+            "label is present. Whole-ticket Horizon prediction is used only when "
+            "no clauses are extracted."
         ),
         "model": overall.get("model"),
     }

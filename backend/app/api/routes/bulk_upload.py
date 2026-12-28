@@ -422,6 +422,7 @@ def get_upload_batch(batch_id: str, user: dict = Depends(require_roles('supervis
                         priority_signals,
                         confirmed_priority_signals,
                         sentiment,
+                        sentiment_breakdown,
                         submission_source,
                         source_row_number,
                         created_at
@@ -484,6 +485,7 @@ def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('super
         "priority_status",
         "confirmed_priority_signals",
         "sentiment",
+        "sentiment_breakdown",
         "sentiment_score",
         "ticket_summary",
         "team_recommendation",
@@ -518,6 +520,7 @@ def export_upload_batch(batch_id: str, user: dict = Depends(require_roles('super
             priority_status,
             confirmed_priority_signals,
             sentiment,
+            sentiment_breakdown,
             sentiment_score,
             ticket_summary,
             team_recommendation,
