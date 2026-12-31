@@ -169,8 +169,18 @@ def _fetch_approved_resolution_records(categories=None):
             k.source_ticket_id,
             k.resolution_id AS source_resolution_id,
             chunk.id AS matched_chunk_id,
-            chunk.chunk_index AS matched_chunk_index
+            chunk.chunk_index AS matched_chunk_index,
+            json_agg(
+                json_build_object(
+                    'chunk_id', sibling.id,
+                    'chunk_index', sibling.chunk_index,
+                    'chunk_text', sibling.chunk_text
+                )
+                ORDER BY sibling.chunk_index
+            ) OVER (PARTITION BY k.id) AS chunks
         FROM approved_ticket_resolution_chunks chunk
+        JOIN approved_ticket_resolution_chunks sibling
+          ON sibling.approved_resolution_id = chunk.approved_resolution_id
         JOIN approved_ticket_resolutions k
           ON k.id = chunk.approved_resolution_id
         JOIN ticket_resolutions r ON r.id = k.resolution_id
@@ -213,6 +223,7 @@ def _fetch_approved_resolution_records(categories=None):
         "source_resolution_id",
         "matched_chunk_id",
         "matched_chunk_index",
+        "chunks",
     )
     return [dict(zip(columns, row)) for row in rows]
 
