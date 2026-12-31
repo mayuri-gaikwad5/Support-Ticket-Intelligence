@@ -8,6 +8,7 @@ from psycopg.rows import dict_row
 from ai_engine.database.connection import get_connection
 from backend.app.core.security import get_current_user, require_roles
 from ai_engine.knowledge_base.retriever import load_model
+from ai_engine.knowledge_base.text_chunker import split_text_into_chunks
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -341,13 +342,14 @@ def verify_resolution(
         with conn.cursor(row_factory=dict_row) as cursor:
             cursor.execute(
                 """
-                SELECT ticket_id FROM submitted_tickets
+                SELECT ticket_id, ticket_title, ticket_description FROM submitted_tickets
                 WHERE ticket_id = %s AND assigned_to = %s
                 FOR UPDATE
                 """,
                 (ticket_id, user["id"]),
             )
-            if not cursor.fetchone():
+            ticket = cursor.fetchone()
+            if not ticket:
                 raise HTTPException(status_code=404, detail="Ticket not found.")
             cursor.execute(
                 """
@@ -387,7 +389,10 @@ def verify_resolution(
                 )
             # Ticket remains open/in progress until a Supervisor approves.
             searchable = (
-                f"Ticket: {ticket_id}\nRoot cause: {resolution['root_cause']}\n"
+                f"Ticket ID: {ticket_id}\n"
+                f"Title: {ticket['ticket_title']}\n"
+                f"Description: {ticket['ticket_description']}\n"
+                f"Root cause: {resolution['root_cause']}\n"
                 f"Resolution: {resolution['resolution_steps']}\n"
                 f"Verification: {request.verification_notes}"
             )
@@ -456,17 +461,29 @@ def decide_knowledge_candidate(
                 raise HTTPException(status_code=404, detail="Pending knowledge candidate not found.")
 
             embedding_vector = None
-            if request.decision == "approved" and pending["embedding"] is None:
+            chunk_records = []
+            if request.decision == "approved":
                 try:
                     model = load_model()
-                    values = model.encode(
-                        [pending["searchable_text"]],
+                    chunks = split_text_into_chunks(
+                        pending["searchable_text"],
+                        model.tokenizer,
+                        chunk_size=180,
+                        overlap=30,
+                    )
+                    vectors = model.encode(
+                        chunks,
                         convert_to_numpy=True,
                         normalize_embeddings=True,
-                    )[0].tolist()
-                    embedding_vector = "[" + ",".join(map(str, values)) + "]"
+                    )
+                    chunk_records = [
+                        (index, chunk, vector.tolist())
+                        for index, (chunk, vector) in enumerate(zip(chunks, vectors))
+                    ]
+                    first_vector = chunk_records[0][2]
+                    embedding_vector = "[" + ",".join(map(str, first_vector)) + "]"
                 except Exception:
-                    logger.exception("Could not generate embedding before knowledge approval")
+                    logger.exception("Could not generate resolution chunk embeddings before approval")
                     raise HTTPException(
                         status_code=503,
                         detail="Knowledge embedding is unavailable. Please retry approval later.",
@@ -516,24 +533,30 @@ def decide_knowledge_candidate(
                         status_code=409,
                         detail="Another approved resolution is already current for this ticket.",
                     )
-                searchable_text = (
-                    f"Ticket: {resolution['ticket_id']}\n"
-                    f"Root cause: {resolution['root_cause']}\n"
-                    f"Resolution: {resolution['resolution_steps']}\n"
-                    f"Verification: {resolution['verification_notes'] or ''}"
-                )
                 cursor.execute(
                     """
                     INSERT INTO approved_ticket_resolutions
                         (resolution_id, source_ticket_id, searchable_text, embedding, approved_by)
-                    VALUES (%s, %s, %s, COALESCE(%s::vector, (
-                        SELECT embedding FROM resolved_ticket_knowledge WHERE id = %s
-                    )), %s)
+                    VALUES (%s, %s, %s, %s::vector, %s)
                     ON CONFLICT (resolution_id) DO NOTHING
+                    RETURNING id
                     """,
-                    (resolution["id"], resolution["ticket_id"], searchable_text,
-                     embedding_vector, candidate_id, user["id"]),
+                    (resolution["id"], resolution["ticket_id"],
+                     pending["searchable_text"], embedding_vector, user["id"]),
                 )
+                approved_parent = cursor.fetchone()
+                if approved_parent:
+                    for chunk_index, chunk_text, chunk_vector in chunk_records:
+                        vector_value = "[" + ",".join(map(str, chunk_vector)) + "]"
+                        cursor.execute(
+                            """
+                            INSERT INTO approved_ticket_resolution_chunks
+                                (approved_resolution_id, chunk_index, chunk_text, embedding)
+                            VALUES (%s, %s, %s, %s::vector)
+                            ON CONFLICT (approved_resolution_id, chunk_index) DO NOTHING
+                            """,
+                            (approved_parent["id"], chunk_index, chunk_text, vector_value),
+                        )
                 cursor.execute(
                     """
                     UPDATE ticket_resolutions
