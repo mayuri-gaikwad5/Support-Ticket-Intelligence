@@ -120,7 +120,7 @@ def _retrieve_for_embedding(vector, top_k, categories):
                                  t.gemini_primary_category,
                                  t.bart_primary_category, 'Other') AS category,
                         'SupportIQ Resolved Ticket' AS application,
-                        k.searchable_text AS query_text,
+                        k.searchable_text AS matched_query,
                         'verified_resolution' AS query_type,
                         t.ticket_description AS symptoms,
                         r.root_cause AS possible_causes,
@@ -153,7 +153,14 @@ def _retrieve_for_embedding(vector, top_k, categories):
                           t.bart_primary_category, 'Other'
                       ) = ANY(%s::text[]))
                 )
-                SELECT *
+                SELECT
+                    approved_resolution_id, issue_id, issue_title, category,
+                    application, matched_query, query_type, symptoms,
+                    possible_causes, diagnostic_steps, resolution_steps,
+                    escalation_conditions, verification_status, ticket_status,
+                    similarity_score, source_ticket_id, source_resolution_id,
+                    matched_chunk_id, matched_chunk_index, matched_chunk_text,
+                    chunk_rank
                 FROM ranked_chunks
                 WHERE chunk_rank = 1
                 ORDER BY similarity_score DESC
@@ -183,9 +190,9 @@ def _retrieve_for_embedding(vector, top_k, categories):
                         "chunk_text": chunk_text,
                     })
 
-    approved_columns = columns + [
-        "approved_resolution_id", "matched_chunk_id",
-        "matched_chunk_index", "matched_chunk_text", "chunk_rank",
+    approved_columns = ["approved_resolution_id"] + columns + [
+        "matched_chunk_id", "matched_chunk_index",
+        "matched_chunk_text", "chunk_rank",
     ]
 
     for row in approved_rows:
