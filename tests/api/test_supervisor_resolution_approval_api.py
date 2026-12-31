@@ -65,7 +65,7 @@ class FakeEmbeddingModel:
 def test_supervisor_approval_creates_approved_corpus_and_resolves_ticket(monkeypatch):
     pending = {
         "id": 31,
-        "searchable_text": "Root cause: connection timeout. Resolution: restart service.",
+        "searchable_text": " ".join(f"resolution-token-{index}" for index in range(400)),
         "embedding": None,
     }
     candidate = {
@@ -98,11 +98,16 @@ def test_supervisor_approval_creates_approved_corpus_and_resolves_ticket(monkeyp
     statements = [call.args[0] for call in cursor.execute.call_args_list]
     assert any("INSERT INTO approved_ticket_resolutions" in sql for sql in statements)
     assert any("INSERT INTO approved_ticket_resolution_chunks" in sql for sql in statements)
-    chunk_insert = next(
+    chunk_inserts = [
         call for call in cursor.execute.call_args_list
         if "INSERT INTO approved_ticket_resolution_chunks" in call.args[0]
+    ]
+    assert len(chunk_inserts) == 3
+    assert [call.args[1][1] for call in chunk_inserts] == [0, 1, 2]
+    assert all(
+        len(call.args[1][3].strip("[]").split(",")) == 384
+        for call in chunk_inserts
     )
-    assert chunk_insert.args[1][1] == 0
     assert any(
         "SET resolution_status = 'verified'" in sql and "is_current = TRUE" in sql
         for sql in statements
