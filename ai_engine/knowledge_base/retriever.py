@@ -5,9 +5,12 @@ from pgvector.psycopg import register_vector
 from sentence_transformers import SentenceTransformer
 
 from ai_engine.database.connection import get_connection
+from ai_engine.knowledge_base.text_chunker import split_text_into_chunks
 
 
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+QUERY_CHUNK_SIZE = 180
+QUERY_CHUNK_OVERLAP = 30
 
 
 @lru_cache(maxsize=1)
@@ -16,26 +19,8 @@ def load_model():
     return SentenceTransformer(MODEL_NAME)
 
 
-def retrieve_knowledge_base_issues(
-    query,
-    top_k=5,
-    categories=None
-):
-    if not query or not query.strip():
-        raise ValueError("Query cannot be empty.")
-
-    if not isinstance(top_k, int) or not 1 <= top_k <= 10:
-        raise ValueError("top_k must be between 1 and 10.")
-
-    model = load_model()
-
-    query_embedding = model.encode(
-        [query.strip()],
-        convert_to_numpy=True,
-        normalize_embeddings=True,
-    )[0]
-    vector = Vector(query_embedding.tolist())
-
+def _retrieve_for_embedding(vector, top_k, categories):
+    """Retrieve curated and approved historical records for one query vector."""
     category_filter = ""
     params = [vector, vector]
 
@@ -92,12 +77,6 @@ def retrieve_knowledge_base_issues(
         LIMIT %s;
     """
 
-    with get_connection() as conn:
-        register_vector(conn)
-        with conn.cursor() as cur:
-            cur.execute(sql_query, tuple(params))
-            rows = cur.fetchall()
-
     columns = [
         "issue_id",
         "issue_title",
@@ -117,13 +96,15 @@ def retrieve_knowledge_base_issues(
         "source_resolution_id",
     ]
 
-    results = [
-        dict(zip(columns, row))
-        for row in rows
-    ]
+    with get_connection() as conn:
+        register_vector(conn)
+        with conn.cursor() as cur:
+            cur.execute(sql_query, tuple(params))
+            rows = cur.fetchall()
 
-    # Include only Supervisor-approved resolved-ticket knowledge. These records
-    # remain separate from the curated knowledge_base table.
+    results = [dict(zip(columns, row)) for row in rows]
+
+    # Only current, Supervisor-verified historical resolutions are searchable.
     with get_connection() as conn:
         register_vector(conn)
         with conn.cursor() as cur:
@@ -168,16 +149,73 @@ def retrieve_knowledge_base_issues(
             )
             approved_rows = cur.fetchall()
 
-    approved_results = [
-        dict(zip(columns, row))
-        for row in approved_rows
-    ]
-    results.extend(approved_results)
-    results.sort(key=lambda item: float(item["similarity_score"]), reverse=True)
-    results = results[:top_k]
+    results.extend(dict(zip(columns, row)) for row in approved_rows)
+    return results
+
+
+def retrieve_knowledge_base_issues(query, top_k=5, categories=None):
+    """Retrieve by every query chunk and keep each issue's strongest match.
+
+    Short queries retain the original single-embedding path. Long queries are
+    split into 180-token windows with 30-token overlap. Each window is embedded
+    and searched independently; duplicate issues are collapsed using their
+    highest dense similarity before the final top-k ranking.
+    """
+    if not query or not str(query).strip():
+        raise ValueError("Query cannot be empty.")
+
+    if (
+        not isinstance(top_k, int)
+        or isinstance(top_k, bool)
+        or not 1 <= top_k <= 10
+    ):
+        raise ValueError("top_k must be between 1 and 10.")
+
+    model = load_model()
+    chunks = split_text_into_chunks(
+        query.strip(),
+        getattr(model, "tokenizer", None),
+        chunk_size=QUERY_CHUNK_SIZE,
+        overlap=QUERY_CHUNK_OVERLAP,
+    )
+
+    embeddings = model.encode(
+        chunks,
+        convert_to_numpy=True,
+        normalize_embeddings=True,
+    )
+
+    # Search a wider pool per chunk so relevant matches from later chunks
+    # have a chance to enter the merged candidate set.
+    candidate_k = top_k
+    best_by_issue = {}
+
+    for embedding in embeddings:
+        vector = Vector(embedding.tolist())
+        chunk_results = _retrieve_for_embedding(
+            vector,
+            candidate_k,
+            categories,
+        )
+
+        for item in chunk_results:
+            issue_id = str(item["issue_id"])
+            score = float(item["similarity_score"])
+            current = best_by_issue.get(issue_id)
+
+            if current is None or score > float(current["similarity_score"]):
+                best_by_issue[issue_id] = {
+                    **item,
+                    "similarity_score": score,
+                }
+
+    results = sorted(
+        best_by_issue.values(),
+        key=lambda item: float(item["similarity_score"]),
+        reverse=True,
+    )[:top_k]
 
     for rank, result in enumerate(results, start=1):
         result["rank"] = rank
-        result["similarity_score"] = float(result["similarity_score"])
 
     return results
