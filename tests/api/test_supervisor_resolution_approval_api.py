@@ -40,16 +40,26 @@ def setup_database(monkeypatch, fetchone_results):
     return cursor
 
 
+class FakeTokenizer:
+    def encode(self, text, add_special_tokens=False):
+        return list(range(len(text.split())))
+
+    def decode(self, token_ids, **kwargs):
+        return " ".join(f"token-{token_id}" for token_id in token_ids)
+
+
 class FakeEmbedding:
     def tolist(self):
-        return [0.1, 0.2, 0.3]
+        return [0.1] * 384
 
 
 class FakeEmbeddingModel:
+    tokenizer = FakeTokenizer()
+
     def encode(self, texts, **kwargs):
-        assert len(texts) == 1
+        assert texts
         assert kwargs["normalize_embeddings"] is True
-        return [FakeEmbedding()]
+        return [FakeEmbedding() for _ in texts]
 
 
 def test_supervisor_approval_creates_approved_corpus_and_resolves_ticket(monkeypatch):
@@ -87,6 +97,12 @@ def test_supervisor_approval_creates_approved_corpus_and_resolves_ticket(monkeyp
     assert response.json()["candidate"]["approval_status"] == "approved"
     statements = [call.args[0] for call in cursor.execute.call_args_list]
     assert any("INSERT INTO approved_ticket_resolutions" in sql for sql in statements)
+    assert any("INSERT INTO approved_ticket_resolution_chunks" in sql for sql in statements)
+    chunk_insert = next(
+        call for call in cursor.execute.call_args_list
+        if "INSERT INTO approved_ticket_resolution_chunks" in call.args[0]
+    )
+    assert chunk_insert.args[1][1] == 0
     assert any(
         "SET resolution_status = 'verified'" in sql and "is_current = TRUE" in sql
         for sql in statements
