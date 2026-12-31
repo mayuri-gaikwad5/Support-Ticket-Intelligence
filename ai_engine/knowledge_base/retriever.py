@@ -114,7 +114,7 @@ def _retrieve_for_embedding(vector, top_k, categories):
                 WITH ranked_chunks AS (
                     SELECT
                         k.id AS approved_resolution_id,
-                        'RES-' || k.resolution_id::text AS issue_id,
+                        'RES-' || k.id::text AS issue_id,
                         t.ticket_title AS issue_title,
                         COALESCE(t.confirmed_primary_category,
                                  t.gemini_primary_category,
