@@ -148,7 +148,7 @@ def _fetch_curated_records(categories=None):
 def _fetch_approved_resolution_records(categories=None):
     query = """
         SELECT
-            'RES-' || k.id::text AS issue_id,
+            'RES-' || k.resolution_id::text AS issue_id,
             t.ticket_title AS issue_title,
             COALESCE(
                 t.confirmed_primary_category,
