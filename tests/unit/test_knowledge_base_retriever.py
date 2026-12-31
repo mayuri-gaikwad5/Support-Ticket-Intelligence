@@ -26,6 +26,7 @@ class FakeCursor:
         self.fetchall_count = 0
         self.query = None
         self.params = None
+        self.queries = []
 
     def __enter__(self):
         return self
@@ -36,6 +37,7 @@ class FakeCursor:
     def execute(self, query, params):
         self.query = query
         self.params = params
+        self.queries.append(query)
 
     def fetchall(self):
         self.fetchall_count += 1
@@ -178,12 +180,12 @@ def test_retrieves_only_approved_ticket_resolution_corpus(monkeypatch):
     assert results[0]["issue_id"] == "RES-21"
     assert results[0]["source_ticket_id"] == "TKT-SOURCE"
     assert results[0]["ticket_status"] == "Resolved"
-    assert "t.ticket_status" in approved_connection.fake_cursor.query
+    assert any("t.ticket_status" in query for query in approved_connection.fake_cursor.queries)
     assert results[0]["source_resolution_id"] == 21
-    assert "FROM approved_ticket_resolution_chunks" in approved_connection.fake_cursor.query
+    assert any("FROM approved_ticket_resolution_chunks" in query for query in approved_connection.fake_cursor.queries)
     assert results[0]["chunks"][0]["chunk_index"] == 0
-    assert "approval_status = 'approved'" not in approved_connection.fake_cursor.query
-    assert "r.is_current = TRUE" in approved_connection.fake_cursor.query
+    assert all("approval_status = 'approved'" not in query for query in approved_connection.fake_cursor.queries)
+    assert any("r.is_current = TRUE" in query for query in approved_connection.fake_cursor.queries)
 
 
 def test_applies_category_filter(monkeypatch):
