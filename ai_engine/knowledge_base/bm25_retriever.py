@@ -157,7 +157,7 @@ def _fetch_approved_resolution_records(categories=None):
                 'Other'
             ) AS category,
             'SupportIQ Resolved Ticket' AS application,
-            k.searchable_text AS query_text,
+            chunk.chunk_text AS query_text,
             'verified_resolution' AS query_type,
             t.ticket_description AS symptoms,
             r.root_cause AS possible_causes,
@@ -167,13 +167,28 @@ def _fetch_approved_resolution_records(categories=None):
             'verified' AS verification_status,
             t.ticket_status,
             k.source_ticket_id,
-            k.resolution_id AS source_resolution_id
-        FROM approved_ticket_resolutions k
+            k.resolution_id AS source_resolution_id,
+            chunk.id AS matched_chunk_id,
+            chunk.chunk_index AS matched_chunk_index,
+            (
+                SELECT json_agg(
+                    json_build_object(
+                        'chunk_id', sibling.id,
+                        'chunk_index', sibling.chunk_index,
+                        'chunk_text', sibling.chunk_text
+                    )
+                    ORDER BY sibling.chunk_index
+                )
+                FROM approved_ticket_resolution_chunks sibling
+                WHERE sibling.approved_resolution_id = k.id
+            ) AS chunks
+        FROM approved_ticket_resolution_chunks chunk
+        JOIN approved_ticket_resolutions k
+          ON k.id = chunk.approved_resolution_id
         JOIN ticket_resolutions r ON r.id = k.resolution_id
         JOIN submitted_tickets t ON t.ticket_id = k.source_ticket_id
         WHERE r.resolution_status = 'verified'
           AND r.is_current = TRUE
-          AND k.embedding IS NOT NULL
           AND (
               %s::text[] IS NULL
               OR COALESCE(
@@ -183,6 +198,7 @@ def _fetch_approved_resolution_records(categories=None):
                   'Other'
               ) = ANY(%s::text[])
           )
+        ORDER BY k.id, chunk.chunk_index
     """
 
     category_values = list(categories) if categories else None
@@ -207,6 +223,9 @@ def _fetch_approved_resolution_records(categories=None):
         "ticket_status",
         "source_ticket_id",
         "source_resolution_id",
+        "matched_chunk_id",
+        "matched_chunk_index",
+        "chunks",
     )
     return [dict(zip(columns, row)) for row in rows]
 

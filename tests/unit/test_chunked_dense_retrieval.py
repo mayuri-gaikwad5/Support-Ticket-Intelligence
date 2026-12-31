@@ -122,3 +122,100 @@ def test_long_query_embeds_chunks_and_keeps_best_similarity_per_issue(monkeypatc
     ]
     assert results[0]["similarity_score"] == 0.91
     assert [item["rank"] for item in results] == [1, 2, 3]
+
+
+class MultiFetchCursor:
+    def __init__(self, result_sets):
+        self.result_sets = iter(result_sets)
+        self.queries = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def execute(self, query, params):
+        self.queries.append((query, params))
+
+    def fetchall(self):
+        return next(self.result_sets)
+
+
+class MultiFetchConnection:
+    def __init__(self, result_sets):
+        self.fake_cursor = MultiFetchCursor(result_sets)
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def cursor(self):
+        return self.fake_cursor
+
+
+def test_dense_retrieval_reconstructs_all_sibling_chunks_in_order(monkeypatch):
+    approved_parent_row = (
+        42,
+        "RES-42",
+        "Issue 42",
+        "Technical Issue",
+        "SupportIQ Resolved Ticket",
+        "Complete searchable resolution",
+        "verified_resolution",
+        "Ticket description",
+        "Root cause",
+        "Verification notes",
+        "Resolution steps",
+        "",
+        "verified",
+        "resolved",
+        0.93,
+        "TKT-42",
+        7,
+        102,
+        1,
+        "best matching child chunk",
+        1,
+    )
+    sibling_rows = [
+        (42, 100, 0, "first resolution chunk"),
+        (42, 101, 1, "second resolution chunk"),
+        (42, 102, 2, "third resolution chunk"),
+    ]
+    approved_connection = MultiFetchConnection([[approved_parent_row], sibling_rows])
+    connections = iter([
+        FakeConnection([]),  # curated knowledge query
+        approved_connection,  # approved parent search and sibling reconstruction
+    ])
+
+    monkeypatch.setattr(
+        retriever, "get_connection", lambda: next(connections)
+    )
+    monkeypatch.setattr(retriever, "register_vector", lambda connection: None)
+    monkeypatch.setattr(retriever, "Vector", lambda values: values)
+
+    results = retriever._retrieve_for_embedding(
+        vector=[0.1] * 384,
+        top_k=5,
+        categories=None,
+    )
+
+    assert len(results) == 1
+    result = results[0]
+    assert result["issue_id"] == "RES-42"
+    assert result["matched_chunk_index"] == 1
+    assert [chunk["chunk_index"] for chunk in result["chunks"]] == [0, 1, 2]
+    assert [chunk["chunk_text"] for chunk in result["chunks"]] == [
+        "first resolution chunk",
+        "second resolution chunk",
+        "third resolution chunk",
+    ]
+    approved_search_sql = approved_connection.fake_cursor.queries[0][0]
+    assert "PARTITION BY k.id" in approved_search_sql
+    assert "ORDER BY approved_resolution_id, chunk_index" in (
+        approved_connection.fake_cursor.queries[1][0]
+    )
+

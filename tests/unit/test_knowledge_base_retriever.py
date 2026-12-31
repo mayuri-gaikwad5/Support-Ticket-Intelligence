@@ -20,10 +20,13 @@ class FakeModel:
 
 
 class FakeCursor:
-    def __init__(self, rows):
+    def __init__(self, rows, followup_rows=None):
         self.rows = rows
+        self.followup_rows = followup_rows or []
+        self.fetchall_count = 0
         self.query = None
         self.params = None
+        self.queries = []
 
     def __enter__(self):
         return self
@@ -34,14 +37,18 @@ class FakeCursor:
     def execute(self, query, params):
         self.query = query
         self.params = params
+        self.queries.append(query)
 
     def fetchall(self):
-        return self.rows
+        self.fetchall_count += 1
+        if self.fetchall_count == 1:
+            return self.rows
+        return self.followup_rows
 
 
 class FakeConnection:
-    def __init__(self, rows):
-        self.fake_cursor = FakeCursor(rows)
+    def __init__(self, rows, followup_rows=None):
+        self.fake_cursor = FakeCursor(rows, followup_rows)
 
     def __enter__(self):
         return self
@@ -72,12 +79,12 @@ def sample_row(score=0.92):
     )
 
 
-def setup_retrieval(monkeypatch, rows=None, approved_rows=None):
+def setup_retrieval(monkeypatch, rows=None, approved_rows=None, approved_chunks=None):
     model = FakeModel()
     # The retriever intentionally opens one connection for curated KB records
     # and a second connection for Supervisor-approved resolved-ticket knowledge.
     curated_connection = FakeConnection(rows or [])
-    approved_connection = FakeConnection(approved_rows or [])
+    approved_connection = FakeConnection(approved_rows or [], approved_chunks or [])
     connections = iter([curated_connection, approved_connection])
 
     monkeypatch.setattr(
@@ -134,11 +141,12 @@ def test_retrieves_knowledge_base_results(monkeypatch):
 
 def approved_sample_row(score=0.91):
     return (
+        21,
         "RES-21",
         "Approved ticket resolution",
         "Technical Issue",
         "SupportIQ Resolved Ticket",
-        "Ticket: TKT-SOURCE\\nRoot cause: Timeout\\nResolution: Restart service",
+        "Ticket title and description with root cause and resolution",
         "verified_resolution",
         "API request timeout",
         "Database connection timeout",
@@ -150,6 +158,10 @@ def approved_sample_row(score=0.91):
         score,
         "TKT-SOURCE",
         21,
+        301,
+        0,
+        "Ticket title and description with root cause and resolution",
+        1,
     )
 
 
@@ -158,6 +170,8 @@ def test_retrieves_only_approved_ticket_resolution_corpus(monkeypatch):
         monkeypatch,
         [],
         [approved_sample_row()],
+        [(21, 301, 0,
+          "Ticket title and description with root cause and resolution")],
     )
 
     results = retriever.retrieve_knowledge_base_issues("API timeout", top_k=5)
@@ -166,11 +180,12 @@ def test_retrieves_only_approved_ticket_resolution_corpus(monkeypatch):
     assert results[0]["issue_id"] == "RES-21"
     assert results[0]["source_ticket_id"] == "TKT-SOURCE"
     assert results[0]["ticket_status"] == "Resolved"
-    assert "t.ticket_status" in approved_connection.fake_cursor.query
+    assert any("t.ticket_status" in query for query in approved_connection.fake_cursor.queries)
     assert results[0]["source_resolution_id"] == 21
-    assert "FROM approved_ticket_resolutions" in approved_connection.fake_cursor.query
-    assert "approval_status = 'approved'" not in approved_connection.fake_cursor.query
-    assert "r.is_current = TRUE" in approved_connection.fake_cursor.query
+    assert any("FROM approved_ticket_resolution_chunks" in query for query in approved_connection.fake_cursor.queries)
+    assert results[0]["chunks"][0]["chunk_index"] == 0
+    assert all("approval_status = 'approved'" not in query for query in approved_connection.fake_cursor.queries)
+    assert any("r.is_current = TRUE" in query for query in approved_connection.fake_cursor.queries)
 
 
 def test_applies_category_filter(monkeypatch):
@@ -274,8 +289,8 @@ def test_applies_category_filter_to_approved_ticket_resolutions(monkeypatch):
     query = approved_connection.fake_cursor.query
     params = approved_connection.fake_cursor.params
 
-    assert "approved_ticket_resolutions" in query
+    assert "approved_ticket_resolution_chunks" in query
     assert "ANY(%s::text[])" in query
-    assert params[1] == ["Payment / Billing"]
     assert params[2] == ["Payment / Billing"]
+    assert params[3] == ["Payment / Billing"]
     assert params[4] == 4

@@ -104,52 +104,102 @@ def _retrieve_for_embedding(vector, top_k, categories):
 
     results = [dict(zip(columns, row)) for row in rows]
 
-    # Only current, Supervisor-verified historical resolutions are searchable.
+    # Search approved historical knowledge at child-chunk level, then attach
+    # every sibling chunk so the parent document can be reconstructed.
     with get_connection() as conn:
         register_vector(conn)
         with conn.cursor() as cur:
             cur.execute(
                 """
+                WITH ranked_chunks AS (
+                    SELECT
+                        k.id AS approved_resolution_id,
+                        'RES-' || k.id::text AS issue_id,
+                        t.ticket_title AS issue_title,
+                        COALESCE(t.confirmed_primary_category,
+                                 t.gemini_primary_category,
+                                 t.bart_primary_category, 'Other') AS category,
+                        'SupportIQ Resolved Ticket' AS application,
+                        k.searchable_text AS matched_query,
+                        'verified_resolution' AS query_type,
+                        t.ticket_description AS symptoms,
+                        r.root_cause AS possible_causes,
+                        r.verification_notes AS diagnostic_steps,
+                        r.resolution_steps,
+                        '' AS escalation_conditions,
+                        'verified' AS verification_status,
+                        t.ticket_status,
+                        1 - (chunk.embedding <=> %s::vector) AS similarity_score,
+                        k.source_ticket_id,
+                        k.resolution_id AS source_resolution_id,
+                        chunk.id AS matched_chunk_id,
+                        chunk.chunk_index AS matched_chunk_index,
+                        chunk.chunk_text AS matched_chunk_text,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY k.id
+                            ORDER BY chunk.embedding <=> %s::vector ASC,
+                                     chunk.chunk_index ASC
+                        ) AS chunk_rank
+                    FROM approved_ticket_resolution_chunks chunk
+                    JOIN approved_ticket_resolutions k
+                      ON k.id = chunk.approved_resolution_id
+                    JOIN ticket_resolutions r ON r.id = k.resolution_id
+                    JOIN submitted_tickets t ON t.ticket_id = k.source_ticket_id
+                    WHERE r.resolution_status = 'verified'
+                      AND r.is_current = TRUE
+                      AND (%s::text[] IS NULL OR COALESCE(
+                          t.confirmed_primary_category,
+                          t.gemini_primary_category,
+                          t.bart_primary_category, 'Other'
+                      ) = ANY(%s::text[]))
+                )
                 SELECT
-                    'RES-' || k.id::text AS issue_id,
-                    t.ticket_title AS issue_title,
-                    COALESCE(t.confirmed_primary_category,
-                             t.gemini_primary_category,
-                             t.bart_primary_category, 'Other') AS category,
-                    'SupportIQ Resolved Ticket' AS application,
-                    k.searchable_text AS query_text,
-                    'verified_resolution' AS query_type,
-                    t.ticket_description AS symptoms,
-                    r.root_cause AS possible_causes,
-                    r.verification_notes AS diagnostic_steps,
-                    r.resolution_steps,
-                    '' AS escalation_conditions,
-                    'verified' AS verification_status,
-                    t.ticket_status,
-                    1 - (k.embedding <=> %s::vector) AS similarity_score,
-                    k.source_ticket_id,
-                    k.resolution_id AS source_resolution_id
-                FROM approved_ticket_resolutions k
-                JOIN ticket_resolutions r ON r.id = k.resolution_id
-                JOIN submitted_tickets t ON t.ticket_id = k.source_ticket_id
-                WHERE r.resolution_status = 'verified'
-                  AND r.is_current = TRUE
-                  AND k.embedding IS NOT NULL
-                  AND (%s::text[] IS NULL OR COALESCE(
-                      t.confirmed_primary_category,
-                      t.gemini_primary_category,
-                      t.bart_primary_category,
-                      'Other'
-                  ) = ANY(%s::text[]))
-                ORDER BY k.embedding <=> %s::vector
+                    approved_resolution_id, issue_id, issue_title, category,
+                    application, matched_query, query_type, symptoms,
+                    possible_causes, diagnostic_steps, resolution_steps,
+                    escalation_conditions, verification_status, ticket_status,
+                    similarity_score, source_ticket_id, source_resolution_id,
+                    matched_chunk_id, matched_chunk_index, matched_chunk_text,
+                    chunk_rank
+                FROM ranked_chunks
+                WHERE chunk_rank = 1
+                ORDER BY similarity_score DESC
                 LIMIT %s
                 """,
-                (vector, list(categories) if categories else None,
-                 list(categories) if categories else None, vector, top_k),
+                (vector, vector, list(categories) if categories else None,
+                 list(categories) if categories else None, top_k),
             )
             approved_rows = cur.fetchall()
 
-    results.extend(dict(zip(columns, row)) for row in approved_rows)
+            parent_ids = [row[0] for row in approved_rows]
+            chunks_by_parent = {}
+            if parent_ids:
+                cur.execute(
+                    """
+                    SELECT approved_resolution_id, id, chunk_index, chunk_text
+                    FROM approved_ticket_resolution_chunks
+                    WHERE approved_resolution_id = ANY(%s)
+                    ORDER BY approved_resolution_id, chunk_index
+                    """,
+                    (parent_ids,),
+                )
+                for parent_id, chunk_id, chunk_index, chunk_text in cur.fetchall():
+                    chunks_by_parent.setdefault(parent_id, []).append({
+                        "chunk_id": chunk_id,
+                        "chunk_index": chunk_index,
+                        "chunk_text": chunk_text,
+                    })
+
+    approved_columns = ["approved_resolution_id"] + columns + [
+        "matched_chunk_id", "matched_chunk_index",
+        "matched_chunk_text", "chunk_rank",
+    ]
+
+    for row in approved_rows:
+        item = dict(zip(approved_columns, row))
+        item["chunks"] = chunks_by_parent.get(item["approved_resolution_id"], [])
+        item.pop("chunk_rank", None)
+        results.append(item)
     return results
 
 

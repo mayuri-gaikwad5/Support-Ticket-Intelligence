@@ -136,3 +136,74 @@ def test_database_retriever_combines_curated_and_approved_sources(monkeypatch):
     approved_result = next(item for item in results if item["issue_id"] == "RES-7")
     assert approved_result["verification_status"] == "verified"
     assert approved_result["source_ticket_id"] == "TKT-7"
+
+
+def test_approved_resolution_fetch_preserves_all_ordered_sibling_chunks(monkeypatch):
+    from ai_engine.knowledge_base import bm25_retriever
+
+    chunks = [
+        {"chunk_id": 100, "chunk_index": 0, "chunk_text": "first chunk"},
+        {"chunk_id": 101, "chunk_index": 1, "chunk_text": "second chunk"},
+        {"chunk_id": 102, "chunk_index": 2, "chunk_text": "third chunk"},
+    ]
+    row = (
+        "RES-42",
+        "Approved resolution title",
+        "Technical Issue",
+        "SupportIQ Resolved Ticket",
+        "second chunk",
+        "verified_resolution",
+        "Ticket description",
+        "Root cause",
+        "Verification notes",
+        "Resolution steps",
+        "",
+        "verified",
+        "resolved",
+        "TKT-42",
+        7,
+        101,
+        1,
+        chunks,
+    )
+
+    class Cursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def execute(self, query, params):
+            self.query = query
+            self.params = params
+
+        def fetchall(self):
+            return [row]
+
+    class Connection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def cursor(self):
+            return Cursor()
+
+    monkeypatch.setattr(
+        bm25_retriever, "get_connection", lambda: Connection()
+    )
+
+    results = bm25_retriever._fetch_approved_resolution_records()
+
+    assert len(results) == 1
+    assert results[0]["issue_id"] == "RES-42"
+    assert results[0]["matched_chunk_index"] == 1
+    assert [chunk["chunk_index"] for chunk in results[0]["chunks"]] == [0, 1, 2]
+    assert [chunk["chunk_text"] for chunk in results[0]["chunks"]] == [
+        "first chunk",
+        "second chunk",
+        "third chunk",
+    ]
+
