@@ -88,10 +88,12 @@ def dense_row(issue_id, score):
 
 def test_long_query_embeds_chunks_and_keeps_best_similarity_per_issue(monkeypatch):
     model = FakeModel()
-    # Each query chunk triggers one curated query and one approved-resolution
-    # query. These rows simulate the same issue matching multiple chunks.
+    # Three query chunks each trigger one curated query and one
+    # approved-resolution query. These rows simulate repeated issue matches.
     rows_by_connection = [
         [dense_row("KB-1", 0.74), dense_row("KB-2", 0.82)],
+        [],
+        [dense_row("KB-1", 0.91), dense_row("KB-3", 0.79)],
         [],
         [dense_row("KB-1", 0.91), dense_row("KB-3", 0.79)],
         [],
