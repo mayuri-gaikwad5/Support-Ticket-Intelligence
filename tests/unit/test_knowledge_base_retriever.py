@@ -214,7 +214,7 @@ def test_returns_empty_list_when_no_matches(monkeypatch):
 def test_assigns_sequential_ranks(monkeypatch):
     rows = [
         sample_row(0.95),
-        sample_row(0.88),
+        ("KB-002", *sample_row(0.88)[1:]),
     ]
 
     setup_retrieval(monkeypatch, rows)
