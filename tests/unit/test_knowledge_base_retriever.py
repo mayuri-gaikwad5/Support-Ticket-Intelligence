@@ -170,8 +170,8 @@ def test_retrieves_only_approved_ticket_resolution_corpus(monkeypatch):
         monkeypatch,
         [],
         [approved_sample_row()],
-        [{"approved_resolution_id": 21, "id": 301, "chunk_index": 0,
-          "chunk_text": "Ticket title and description with root cause and resolution"}],
+        [(21, 301, 0,
+          "Ticket title and description with root cause and resolution")],
     )
 
     results = retriever.retrieve_knowledge_base_issues("API timeout", top_k=5)
