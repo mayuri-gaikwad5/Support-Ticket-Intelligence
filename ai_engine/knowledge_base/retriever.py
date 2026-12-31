@@ -187,7 +187,7 @@ def retrieve_knowledge_base_issues(query, top_k=5, categories=None):
 
     # Search a wider pool per chunk so relevant matches from later chunks
     # have a chance to enter the merged candidate set.
-    candidate_k = max(top_k, 10)
+    candidate_k = top_k
     best_by_issue = {}
 
     for embedding in embeddings:
