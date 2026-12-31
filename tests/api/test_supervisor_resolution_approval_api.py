@@ -83,7 +83,7 @@ def test_supervisor_approval_creates_approved_corpus_and_resolves_ticket(monkeyp
     }
     cursor = setup_database(
         monkeypatch,
-        [pending, candidate, resolution, None, {"id": 44}],
+        [pending, candidate, resolution, {"id": 55}, None, {"id": 44}],
     )
     monkeypatch.setitem(app.dependency_overrides, get_current_user, supervisor_user)
     monkeypatch.setattr(resolutions, "load_model", lambda: FakeEmbeddingModel())
